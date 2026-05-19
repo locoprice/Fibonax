@@ -900,7 +900,7 @@ function _proceedInsert(el, snip, fieldSnapshot) {
       // The celebration is then purely informational; onConfirm only logs.
       // onUndo calls execCommand('undo') to restore the trigger via the native stack.
       insertText(el, text);
-      fieldSnapshot.syncInserted = true;
+      fieldSnapshot.syncInserted = text;
       showCelebration(
         text,
         function onConfirm() {           // timer expired or user clicked OK
@@ -1493,10 +1493,33 @@ function restoreFieldState(snapshot) {
       if (snapshot.syncInserted) {
         // Snippet was already inserted synchronously before the celebration.
         // Undo via the browser's native undo stack to restore the trigger text.
-        if (document.activeElement !== el && !document.activeElement.contains(el)) {
+        //
+        // Bug: after the celebration card is removed from the DOM, focus lands
+        // on document.body. The old check `!document.activeElement.contains(el)`
+        // evaluated to `!body.contains(el)` = false (body contains everything),
+        // so el.focus() was silently skipped and execCommand('undo') fired on
+        // body — a no-op. Fix: treat body as "not focused on the editor."
+        var ae = document.activeElement;
+        var editorHasFocus = ae === el || (ae && ae !== document.body &&
+          ae !== document.documentElement && ae.contains && ae.contains(el) &&
+          (ae.isContentEditable || (ae.getAttribute &&
+            (ae.getAttribute('contenteditable') === 'true' ||
+             ae.getAttribute('contenteditable') === ''))));
+        if (!editorHasFocus) {
           try { el.focus(); } catch(_) {}
         }
-        try { document.execCommand('undo', false, null); } catch(_) {}
+        // Defer execCommand('undo') one tick so CE focus-event handlers (Gmail,
+        // Slack) have run their synchronous setup before undo is dispatched.
+        // For multi-line snippets, insertText emits one execCommand per line plus
+        // one per line-break, so issue a matching number of undo steps.
+        var insertedText = typeof snapshot.syncInserted === 'string' ? snapshot.syncInserted : '';
+        var lineCount = insertedText ? insertedText.split('\n').length : 1;
+        var undoSteps = Math.max(1, 2 * lineCount - 1);
+        setTimeout(function() {
+          for (var i = 0; i < undoSteps; i++) {
+            try { document.execCommand('undo', false, null); } catch(_) {}
+          }
+        }, 0);
         return;
       }
       // deleteChars for CE only SET the selection spanning the trigger (no DOM
@@ -1890,7 +1913,7 @@ function selectTriggerItem(idx) {
         if (_isCE2) {
           // Same sync-insert fix as _proceedInsert: insert while selection is live.
           insertText(el, text);
-          fieldSnapshot.syncInserted = true;
+          fieldSnapshot.syncInserted = text;
           showCelebration(
             text,
             function onConfirm() {     // timer expired or user clicked OK
