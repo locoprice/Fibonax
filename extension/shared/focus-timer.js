@@ -7,6 +7,7 @@
 //                                        through reduce(), the alarm sits on
 //                                        the end of the current phase, and the
 //                                        chime plays through offscreen/chime.html
+//                                        (in the tab in front, on Safari)
 //   extension/popup/popup.js             the Pomodoro timer pane and the header button
 //   extension/content/focus-break.js     the break screen on every web page
 //

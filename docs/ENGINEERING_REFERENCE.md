@@ -81,7 +81,9 @@ npm ci && npm run build   # tsc -b && vite build → app/dist/
 ```
 
 ### Extension (no build)
-Chrome MV3 extension loads directly from `extension/` — no compilation, no bundling. Manual reload always required: `chrome://extensions` → Reload.
+Chrome MV3 extension loads directly from `extension/`: no compilation, no bundling. Manual reload always required: `chrome://extensions` → Reload.
+
+Safari runs the same `extension/` folder inside a Mac app built by Xcode: `node scripts/build-safari.js` on a Mac, and `node scripts/check-safari.js` (CI) keeps Chrome-only APIs behind a check. Steps and known differences: `docs/SAFARI.md`.
 
 ## 🧪 Testing Standards
 

@@ -1508,9 +1508,14 @@ function sbFocusSchedule(state) {
 // The chime. A service worker has no audio, so an offscreen page plays it
 // (offscreen/chime.html plays on load). A page left from the last chime is
 // closed first, so every chime is a fresh page; Chrome closes it by itself
-// after 30 silent seconds.
+// after 30 silent seconds. Safari has no offscreen pages, so there the tab in
+// front plays it (content/focus-break.js answers 'sb_focus_chime').
 var SB_CHIME_PAGE = 'offscreen/chime.html';
 function sbFocusChime() {
+  if (!chrome.offscreen) {
+    sbFocusChimeInTab();
+    return;
+  }
   var url = chrome.runtime.getURL(SB_CHIME_PAGE);
   chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [url] })
     .then(function(contexts) {
@@ -1526,6 +1531,20 @@ function sbFocusChime() {
     .catch(function(e) {
       console.error('[Fibonax] Could not play the Pomodoro timer chime:', e);
     });
+}
+function sbFocusChimeInTab() {
+  chrome.tabs.query({ active: true, lastFocusedWindow: true }, function(tabs) {
+    var tab = !chrome.runtime.lastError && tabs && tabs[0];
+    if (!tab || tab.id == null) {
+      console.error('[Fibonax] Could not play the Pomodoro timer chime: no open tab.');
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: 'sb_focus_chime' }, function() {
+      if (chrome.runtime.lastError) {
+        console.error('[Fibonax] Could not play the Pomodoro timer chime in this tab:', chrome.runtime.lastError.message);
+      }
+    });
+  });
 }
 
 chrome.alarms.onAlarm.addListener(function(alarm) {

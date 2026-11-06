@@ -44,6 +44,7 @@
         "shared/interactive-steps.js",
         "shared/focus-timer.js",
         "shared/focus-carousel.js",
+        "shared/chime.js",
         "content/memory-picker.js",
         "content/chat-capture.js",
         "content/save-selection.js",
