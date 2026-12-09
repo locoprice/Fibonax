@@ -1395,9 +1395,34 @@ function _fieldTriggerSpan(el, span) {
   } catch(_) { return span; }
 }
 
+// ── SNIPPET INSIDE A SNIPPET ───────────────────────────────────────
+// A copy of a snippet with every {import: ::shortcut} in it put in place from
+// the library on this page, so its fields join one form and a ready snippet
+// that takes in one with a field opens the form like any snippet to fill.
+// Decided in shared/fill-form.js (inlineSnippet); the stored snippet is never
+// changed. An import that cannot be put in prints nothing (the engine).
+function _withImports(snip) {
+  if (!snip || !_SBFF || !_SBFF.inlineSnippet) return snip;
+  var r = _SBFF.inlineSnippet(snip.body, snip.bodyHtml || null, snippets, {
+    lang: snip.lang || '', self: snip.shortcut ? [snip.shortcut] : []
+  });
+  if (!r.changed) return snip;
+  var copy = {};
+  for (var k in snip) copy[k] = snip[k];
+  copy.body = r.body;
+  copy.bodyHtml = r.html || '';
+  var cfg = {};
+  for (var a in r.fieldCfg) cfg[a] = r.fieldCfg[a];
+  var own = snip.fieldCfg || {};
+  for (var b in own) cfg[b] = own[b];
+  copy.fieldCfg = cfg;
+  return copy;
+}
+
 function handleMatch(el, snip, scLen) {
   if (processing) return;
   processing = true;
+  snip = _withImports(snip);
   scLen = _fieldTriggerSpan(el, scLen);
   var fieldSnapshot = captureFieldState(el, scLen);
   var vars = parsePlaceholders(snip.body);
@@ -4412,6 +4437,7 @@ function selectTriggerItem(idx) {
   }
 
   var fieldSnapshot = captureFieldState(el, dLen);
+  if (mode === 'snippet') item = _withImports(item);
 
   function doInsert() {
     if (mode === 'snippet') {
@@ -4993,7 +5019,7 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 // Receives snippet from background.js when user clicks context menu
 chrome.runtime.onMessage.addListener(function(msg) {
   if (msg.type !== 'SB_CONTEXT_INSERT') return;
-  var snip = msg.snippet;
+  var snip = _withImports(msg.snippet);
   if (!snip) return;
 
   var fields = extractFields(snip.body);

@@ -141,6 +141,23 @@ if (vmCursor.preview !== 'Hi Ada,\n\n\n\nBye' || vmCursor.cursor !== 9 || vmCurs
   fail('cursor position in a form: ' + JSON.stringify([vmCursor.preview, vmCursor.cursor, vmCursor.fields.length]));
 }
 if (vm1.cursor !== -1) fail('a text without {cursor} must report -1, got ' + vm1.cursor);
+// SNIPPET INSIDE A SNIPPET: put in before the form is built, so its fields
+// join the form; a circle and a missing shortcut are stopped and named.
+const importRows = [
+  { shortcut: '::sig', body: 'Regards,\n{formtext: name=Sender}' },
+  { shortcut: '::a', body: 'A{import: ::b}' }, { shortcut: '::b', body: 'B{import: ::a}' },
+];
+const inl = ff.inlineSnippet('Ready.\n{import: ::sig}', null, importRows, {});
+const vmImport = ff.fillForm(inl.body, { Sender: 'Ada' }, opt());
+if (vmImport.fields.length !== 1 || vmImport.preview !== 'Ready.\nRegards,\nAda') {
+  fail('a snippet inside a snippet must bring its field into the form: ' + JSON.stringify([vmImport.fields.length, vmImport.preview]));
+}
+const loop = ff.inlineSnippet('{import: ::a}', null, importRows, {});
+const miss = ff.inlineSnippet('{import: ::zz}', null, importRows, {});
+if (loop.problems.length !== 1 || loop.problems[0].why !== 'loop' || miss.problems[0].why !== 'missing' ||
+    ff.importProblemText(miss.problems[0]).indexOf('::zz') === -1) {
+  fail('a circle or a missing snippet inside a snippet must be stopped and named');
+}
 if (plan.picks.join(',') !== 'B') {
   fail('menu preselection is ' + JSON.stringify(plan.picks) + ', expected the declared default');
 }

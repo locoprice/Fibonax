@@ -1660,8 +1660,219 @@
     return !(snip && snip.check_unfinished === false);
   }
 
+  // ── SNIPPET INSIDE A SNIPPET ────────────────────────────────────
+  // {import: ::shortcut} stands for another snippet's whole text: a signature,
+  // an address, a standard closing, written once and used inside many
+  // snippets. It is put in HERE, before the engine reads the body, so the
+  // snippet that comes in brings its fields, rules and formulas along and
+  // joins one form with the snippet around it. That is also what keeps the
+  // difference between a snippet to fill and a snippet ready to send honest:
+  // a ready snippet that takes in one with a field becomes one to fill, on
+  // every surface, because every surface decides from the text this returns.
+  //
+  // The engine never sees the library, so each surface hands in its own list
+  // of snippets (inlineSnippet). An import that cannot be put in stays in the
+  // text, and the engine prints nothing for it (_isImportHead):
+  //   missing  no snippet has that shortcut
+  //   loop     the snippet would bring itself back in, directly or round a circle
+  //   deep     more than IMPORT_DEPTH snippets inside each other
+  // `problems` says which, in plain words, for the editor to show its author.
+  //
+  // Text Blaze writes the same token with its own prefix ({import: /sig}); the
+  // prefix in front of a shortcut is never part of the match, so both work.
+
+  // How many snippets may sit inside each other below the one being used.
+  var IMPORT_DEPTH = 5;
+
+  function importRe() { return /\{\s*import\s*:\s*([^{}]*)\}/gi; }
+
+  /** Whether a text holds a snippet inside it at all: the fast path. */
+  function hasImports(text) {
+    return /\{\s*import\s*:/i.test(String(text === null || text === undefined ? '' : text));
+  }
+
+  /**
+   * A shortcut as it is compared: no prefix (::, /, ;), no settings after a
+   * ';', no spaces, small letters. "::Sig", "/sig" and "sig" are one shortcut.
+   */
+  function bareShortcut(s) {
+    return trim(String(s === null || s === undefined ? '' : s).split(';')[0])
+      .replace(/^[^0-9a-zÀ-￿]+/i, '')
+      .toLowerCase();
+  }
+
+  /** The imports written in a text, in order: { start, end, raw, shortcut }. */
+  function importsIn(text) {
+    var src = String(text === null || text === undefined ? '' : text);
+    var out = [], re = importRe(), m;
+    while ((m = re.exec(src)) !== null) {
+      out.push({ start: m.index, end: m.index + m[0].length, raw: m[0], shortcut: trim(m[1].split(';')[0]) });
+    }
+    return out;
+  }
+
+  // The words for each problem, with the shortcut as the author wrote it.
+  var IMPORT_TEXT = {
+    missing: 'No snippet has the shortcut {s}, so nothing goes in its place.',
+    loop: '{s} is left out: it would put itself inside itself again and again.',
+    deep: '{s} is left out: snippets can go only ' + IMPORT_DEPTH + ' inside each other.'
+  };
+
+  function importProblemText(problem) {
+    var words = problem && IMPORT_TEXT[problem.why];
+    return words ? words.replace('{s}', problem.shortcut || '(no shortcut)') : '';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  /**
+   * Puts every {import:} in a text in place, and every import inside those.
+   * @param {string} text
+   * @param {function(string): ?{body: string, html: ?string, fieldCfg: ?Object, keys: ?string[]}} lookup
+   *        the snippet a bare shortcut names, or null
+   * @param {{ self?: string[], html?: boolean, depth?: number }} [opts]
+   *        self: the shortcuts of the snippet being used, so it cannot take
+   *        itself in; html: the text is a formatted layout, and what comes in
+   *        is the other snippet's layout, or its text made safe for one
+   * @returns {{ text: string, fieldCfg: Object, problems: Array, count: number }}
+   */
+  function inlineSnippets(text, lookup, opts) {
+    var o = opts || {};
+    var max = typeof o.depth === 'number' ? o.depth : IMPORT_DEPTH;
+    var problems = [], seen = {}, fieldCfg = {}, count = 0;
+    function problem(shortcut, why) {
+      var id = why + ':' + bareShortcut(shortcut);
+      if (seen[id]) return;
+      seen[id] = true;
+      problems.push({ shortcut: shortcut, why: why });
+    }
+    function walk(src, stack, depth) {
+      return String(src).replace(importRe(), function(raw, arg) {
+        var written = trim(String(arg).split(';')[0]);
+        var key = bareShortcut(written);
+        if (!key) { problem(written, 'missing'); return raw; }
+        if (stack.indexOf(key) !== -1) { problem(written, 'loop'); return raw; }
+        if (depth >= max) { problem(written, 'deep'); return raw; }
+        var hit = typeof lookup === 'function' ? lookup(key) : null;
+        if (!hit || typeof hit.body !== 'string') { problem(written, 'missing'); return raw; }
+        count++;
+        var cfg = hit.fieldCfg;
+        if (cfg && typeof cfg === 'object') {
+          for (var k in cfg) {
+            if (Object.prototype.hasOwnProperty.call(cfg, k) && !(k in fieldCfg)) fieldCfg[k] = cfg[k];
+          }
+        }
+        var keys = [key].concat((hit.keys || []).map(bareShortcut));
+        var inner = o.html
+          ? (hit.html ? hit.html : escapeHtml(hit.body).replace(/\r?\n/g, '<br>'))
+          : hit.body;
+        return walk(inner, stack.concat(keys), depth + 1);
+      });
+    }
+    var self = (o.self || []).map(bareShortcut).filter(function(k) { return !!k; });
+    var out = walk(text === null || text === undefined ? '' : text, self, 0);
+    return { text: out, fieldCfg: fieldCfg, problems: problems, count: count };
+  }
+
+  // A row's text in a language: its own body for that language when it has
+  // one, else its main body. Reads every surface's shape of a snippet row:
+  // the extension's cache (shortcut, body, bodies, bodyHtml, bodiesHtml,
+  // fieldCfg, lang), the database rows the phone reads (body_html,
+  // bodies_html, field_cfg) and the dashboard's (triggers, content, language).
+  function pickLang(map, lang) {
+    if (!map || typeof map !== 'object' || !lang) return null;
+    var want = String(lang).toUpperCase();
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && String(k).toUpperCase() === want &&
+          typeof map[k] === 'string' && trim(map[k]) !== '') return map[k];
+    }
+    return null;
+  }
+
+  function rowShortcuts(row) {
+    if (Array.isArray(row.triggers)) return row.triggers;
+    return row.shortcut ? [row.shortcut] : [];
+  }
+
+  function rowEntry(row, lang) {
+    var own = pickLang(row.bodies, lang);
+    var body = own !== null ? own
+      : (typeof row.body === 'string' ? row.body : (typeof row.content === 'string' ? row.content : ''));
+    var html = pickLang(row.bodiesHtml || row.bodies_html, lang);
+    if (html === null && own === null) html = row.bodyHtml || row.body_html || null;
+    return {
+      body: body,
+      html: html || null,
+      fieldCfg: row.fieldCfg || row.field_cfg || null,
+      keys: rowShortcuts(row)
+    };
+  }
+
+  /**
+   * The lookup inlineSnippets reads, over a surface's own list of snippets.
+   * Where two rows share a shortcut (one per language), the row in `lang` wins.
+   */
+  function snippetLookup(rows, lang) {
+    var list = Array.isArray(rows) ? rows : [];
+    var want = String(lang || '').toUpperCase();
+    return function(key) {
+      var first = null;
+      for (var i = 0; i < list.length; i++) {
+        var row = list[i];
+        if (!row) continue;
+        var names = rowShortcuts(row);
+        var hit = false;
+        for (var j = 0; j < names.length && !hit; j++) hit = bareShortcut(names[j]) === key;
+        if (!hit) continue;
+        var rowLang = String(row.lang || row.language || '').toUpperCase();
+        if (!want || rowLang === want) return rowEntry(row, lang);
+        if (!first) first = row;
+      }
+      return first ? rowEntry(first, lang) : null;
+    };
+  }
+
+  /**
+   * One snippet with every snippet inside it put in place: its text and, when
+   * it has one, its formatted layout. What each fill surface calls before it
+   * builds a form, copies or inserts.
+   * @param {string} body
+   * @param {?string} html   the formatted layout, or null
+   * @param {Array} rows     the surface's list of snippets
+   * @param {{ lang?: string, self?: string[] }} [opts]
+   * @returns {{ body: string, html: ?string, fieldCfg: Object, problems: Array, changed: boolean }}
+   */
+  function inlineSnippet(body, html, rows, opts) {
+    var o = opts || {};
+    var text = body === null || body === undefined ? '' : String(body);
+    var layout = html ? String(html) : null;
+    if (!hasImports(text) && !hasImports(layout)) {
+      return { body: text, html: layout, fieldCfg: {}, problems: [], changed: false };
+    }
+    var lookup = snippetLookup(rows, o.lang);
+    var plain = inlineSnippets(text, lookup, { self: o.self });
+    var rich = layout ? inlineSnippets(layout, lookup, { self: o.self, html: true }) : null;
+    return {
+      body: plain.text,
+      html: rich ? rich.text : null,
+      fieldCfg: plain.fieldCfg,
+      problems: plain.problems,
+      changed: plain.count > 0 || (!!rich && rich.count > 0)
+    };
+  }
+
   var API = {
     fillForm: fillForm,
+    IMPORT_DEPTH: IMPORT_DEPTH,
+    hasImports: hasImports,
+    bareShortcut: bareShortcut,
+    importsIn: importsIn,
+    importProblemText: importProblemText,
+    inlineSnippets: inlineSnippets,
+    snippetLookup: snippetLookup,
+    inlineSnippet: inlineSnippet,
     fieldTitle: fieldTitle,
     menuValue: menuValue,
     OTHER_PLACEHOLDER: OTHER_PLACEHOLDER,
