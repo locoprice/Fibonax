@@ -78,6 +78,6 @@ A separate Fibonax account, email and password, no two-step verification, holdin
 
 ## Open points for the owners
 
-- **Privacy policy and terms:** add a short paragraph on AI apps (what an app the person connects can read, that Fibonax sends it only on the person's request, how to switch it off). Claude can draft it; legal wording is the owners' to approve.
+- **Privacy policy and terms:** drafted 2026-12-09 (privacy section 08 AI Apps You Connect, terms section 07). Legal wording is the owners' to approve, and the policy's own rule asks for an email to registered users 14 days before a material change takes effect.
 - **Icon and listing pictures:** the Fibonax T and 2 or 3 captures, in the sizes each form asks for.
 - **Which inbox** receives the reviewers' questions.
