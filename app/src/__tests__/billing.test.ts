@@ -1,0 +1,132 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import {
+  allLookupKeys,
+  formEncode,
+  invoiceSubscription,
+  isFoundingMember,
+  isPlanId,
+  packTokens,
+  priceLookupKey,
+  proUntilFromInvoice,
+  PRO_GRACE_DAYS,
+  refundTokens,
+  verifyStripeSignature,
+} from '../../../services/supabase/functions/_shared/billing';
+
+// The payment functions decide what a person pays, what a payment gives and
+// whether a call really came from Stripe here. These tests pin those rules;
+// scripts/check-billing-config.js pins the numbers to the pricing page.
+
+const SECRET = 'whsec_test_secret';
+const sign = (body: string, t: number, secret = SECRET): string =>
+  `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+
+describe('verifyStripeSignature', () => {
+  const body = '{"id":"evt_1","type":"invoice.paid"}';
+  const now = 1_800_000_000;
+
+  it('accepts a body signed with the secret, within five minutes', async () => {
+    expect(await verifyStripeSignature(body, sign(body, now), SECRET, now)).toBe(true);
+    expect(await verifyStripeSignature(body, sign(body, now - 299), SECRET, now)).toBe(true);
+  });
+
+  it('accepts when any v1 entry matches, as during a secret roll', async () => {
+    const header = `t=${now},v1=${'0'.repeat(64)},${sign(body, now).split(',')[1]}`;
+    expect(await verifyStripeSignature(body, header, SECRET, now)).toBe(true);
+  });
+
+  it('refuses a changed body, another secret, an old or missing signature', async () => {
+    expect(await verifyStripeSignature(`${body} `, sign(body, now), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, sign(body, now, 'whsec_other'), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, sign(body, now - 301), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, null, SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, `t=${now}`, SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, sign(body, now), '', now)).toBe(false);
+  });
+});
+
+describe('plans and prices', () => {
+  it('knows the four plans and nothing else', () => {
+    expect(['pack25', 'pack50', 'pack100', 'pro'].every(isPlanId)).toBe(true);
+    expect(isPlanId('toString')).toBe(false);
+    expect(isPlanId('pack10')).toBe(false);
+    expect(isPlanId(25)).toBe(false);
+  });
+
+  it('gives FiboTokens for packs only', () => {
+    expect(packTokens('pack25')).toBe(2500);
+    expect(packTokens('pack50')).toBe(5250);
+    expect(packTokens('pack100')).toBe(11000);
+    expect(packTokens('pro')).toBe(0);
+    expect(packTokens('nope')).toBe(0);
+  });
+
+  it('picks the founding price only for packs', () => {
+    expect(priceLookupKey('pack50', true)).toBe('fibotoken_pack50_founding');
+    expect(priceLookupKey('pack50', false)).toBe('fibotoken_pack50');
+    expect(priceLookupKey('pro', true)).toBe('fibonax_pro_monthly');
+    expect(allLookupKeys()).toHaveLength(7);
+  });
+
+  it('counts accounts created by the deadline, Italian time, as Founding Members', () => {
+    expect(isFoundingMember('2026-12-31T22:59:59Z')).toBe(true);
+    expect(isFoundingMember('2026-12-31T23:00:00Z')).toBe(false);
+    expect(isFoundingMember(null)).toBe(false);
+    expect(isFoundingMember('not a date')).toBe(false);
+  });
+});
+
+describe('refundTokens', () => {
+  it('takes back the refunded share, rounded down', () => {
+    expect(refundTokens(2500, 2500, 2500)).toBe(2500);
+    expect(refundTokens(2500, 1000, 2000)).toBe(1250);
+    expect(refundTokens(5250, 1, 5000)).toBe(1);
+    expect(refundTokens(5250, 9999, 5000)).toBe(5250);
+    expect(refundTokens(0, 100, 100)).toBe(0);
+    expect(refundTokens(2500, 0, 2500)).toBe(0);
+  });
+});
+
+describe('reading a paid invoice', () => {
+  const invoice = {
+    id: 'in_1',
+    parent: {
+      subscription_details: {
+        subscription: 'sub_1',
+        metadata: { user_id: '0E0E0E0E-1111-2222-3333-444444444444', plan: 'pro' },
+      },
+    },
+    lines: { data: [{ period: { end: 1_800_000_000 } }, { period: { end: 1_700_000_000 } }] },
+  };
+
+  it('finds the subscription and the account', () => {
+    expect(invoiceSubscription(invoice)).toEqual({
+      subscription: 'sub_1',
+      userId: '0e0e0e0e-1111-2222-3333-444444444444',
+    });
+    expect(invoiceSubscription({ parent: null })).toEqual({ subscription: null, userId: null });
+  });
+
+  it('runs Pro to the latest period end plus the grace days', () => {
+    expect(proUntilFromInvoice(invoice)?.getTime()).toBe((1_800_000_000 + PRO_GRACE_DAYS * 86400) * 1000);
+    expect(proUntilFromInvoice({ lines: { data: [] } })).toBeNull();
+  });
+});
+
+describe('formEncode', () => {
+  it('writes nested objects and arrays the way Stripe reads them, without empty values', () => {
+    expect(
+      formEncode({
+        mode: 'payment',
+        line_items: [{ price: 'price_1', quantity: 1 }],
+        metadata: { user_id: 'u 1' },
+        automatic_tax: { enabled: false },
+        customer_update: null,
+      }),
+    ).toBe(
+      'mode=payment&line_items%5B0%5D%5Bprice%5D=price_1&line_items%5B0%5D%5Bquantity%5D=1' +
+        '&metadata%5Buser_id%5D=u%201&automatic_tax%5Benabled%5D=false',
+    );
+  });
+});
