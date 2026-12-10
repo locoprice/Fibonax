@@ -67,8 +67,8 @@
       "count": 1
     },
     {
-      "find": "<a href=\"mailto:fibonaxai@gmail.com\" class=\"nav-link\" id=\"nav-contact-open\">Contact us</a>",
-      "replace": "<a href=\"mailto:fibonaxai@gmail.com\" class=\"nav-link\" id=\"nav-contact-open\">Contacto</a>",
+      "find": "<a href=\"https://form.jotform.com/32942454514858\" class=\"nav-link\" id=\"nav-contact-open\" data-contact>Contact us</a>",
+      "replace": "<a href=\"https://form.jotform.com/32942454514858\" class=\"nav-link\" id=\"nav-contact-open\" data-contact>Contacto</a>",
       "count": 1
     },
     {
@@ -532,8 +532,8 @@
       "count": 1
     },
     {
-      "find": "<a href=\"mailto:fibonaxai@gmail.com\">Support</a>",
-      "replace": "<a href=\"mailto:fibonaxai@gmail.com\">Soporte</a>",
+      "find": "<a href=\"https://form.jotform.com/32942454514858\" data-contact>Support</a>",
+      "replace": "<a href=\"https://form.jotform.com/32942454514858\" data-contact>Soporte</a>",
       "count": 1
     },
     {
@@ -1252,8 +1252,8 @@
       "count": 1
     },
     {
-      "find": "Still have a question? <a href=\"mailto:fibonaxai@gmail.com\">Write to us</a> or read the <a href=\"https://docs.fibonax.com/\" target=\"_blank\" rel=\"noopener\">user guide</a>.",
-      "replace": "¿Todavía tienes una pregunta? <a href=\"mailto:fibonaxai@gmail.com\">Escríbenos</a> o lee la <a href=\"https://docs.fibonax.com/\" target=\"_blank\" rel=\"noopener\">guía de usuario</a>.",
+      "find": "Still have a question? <a href=\"https://form.jotform.com/32942454514858\" data-contact>Write to us</a> or read the <a href=\"https://docs.fibonax.com/\" target=\"_blank\" rel=\"noopener\">user guide</a>.",
+      "replace": "¿Todavía tienes una pregunta? <a href=\"https://form.jotform.com/32942454514858\" data-contact>Escríbenos</a> o lee la <a href=\"https://docs.fibonax.com/\" target=\"_blank\" rel=\"noopener\">guía de usuario</a>.",
       "count": 1
     },
     {
@@ -2242,11 +2242,6 @@
       "find": "Open the contact form",
       "replace": "Abrir el formulario de contacto",
       "count": 2
-    },
-    {
-      "find": "Email fibonaxai@gmail.com",
-      "replace": "Escribe a fibonaxai@gmail.com",
-      "count": 1
     },
     {
       "find": ">2,500<",
