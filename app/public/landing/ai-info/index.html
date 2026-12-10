@@ -81,16 +81,8 @@ img,svg{display:block;max-width:100%}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;
   letter-spacing:-.3px;flex-shrink:0}
 .brand-logo{display:flex;align-items:center;flex-shrink:0}
-.brand-logo img{height:28px;width:auto;display:block;
+.brand-logo img{height:24px;width:auto;display:block;
   pointer-events:none;user-select:none;flex-shrink:0}
-/* The bar needs ~417px to seat the wordmark, the CTA and the account menu in
-   the longer languages, and most phones are narrower than that (390, 375,
-   360). Below 440px the logo carries the brand on its own, which drops the
-   requirement to ~320px. The img's alt still names the link for screen
-   readers, so nothing is lost there. */
-@media (max-width:440px){
-  .brand-name{display:none}
-}
 .nav-links{margin-left:auto;min-width:0;display:flex;align-items:center;gap:8px}
 .nav-link{padding:8px 14px;font-size:14px;font-weight:500;color:var(--text2);
   white-space:nowrap;border-radius:var(--r-btn);transition:color .15s,background .15s}
@@ -324,8 +316,7 @@ footer{padding:28px 20px}
 <nav class="nav">
   <div class="nav-inner">
     <a href="../" class="brand">
-      <div class="brand-logo"><img src="../leib-tour-icon.png" alt="Fibonax" draggable="false"></div>
-      <span class="brand-name">Fibonax</span>
+      <div class="brand-logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></div>
     </a>
     <div class="nav-links">
       <div class="nav-product">
@@ -382,8 +373,7 @@ footer{padding:28px 20px}
 <div class="nav-drawer" id="nav-drawer" role="dialog" aria-modal="true" aria-labelledby="nav-drawer-title" aria-hidden="true">
   <div class="nav-drawer-head">
     <a href="../" class="brand">
-      <div class="brand-logo"><img src="../leib-tour-icon.png" alt="Fibonax" draggable="false"></div>
-      <span class="brand-name" id="nav-drawer-title">Fibonax</span>
+      <div class="brand-logo"><img src="../fibonax-wordmark.png" alt="Fibonax" id="nav-drawer-title" width="115" height="24" draggable="false"></div>
     </a>
     <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>

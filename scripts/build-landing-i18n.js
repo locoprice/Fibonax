@@ -29,6 +29,7 @@ const LOCALES = path.join(LANDING, 'locales');
 // deployments working.
 const RELATIVE_ASSETS = [
   'leib-tour-icon.png',
+  'fibonax-wordmark.png',
   'leibtour-logo.png',
   'locoprice-logo.png',
   'supported-aws-startups.png',
