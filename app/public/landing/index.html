@@ -1340,7 +1340,7 @@ body.cm-locked{overflow:hidden}
       <a href="#faq" class="nav-link">FAQ</a>
       <a href="pricing/" class="nav-link">Pricing</a>
       <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
-      <a href="mailto:fibonaxai@gmail.com" class="nav-link" id="nav-contact-open">Contact us</a>
+      <a href="https://form.jotform.com/32942454514858" class="nav-link" id="nav-contact-open" data-contact>Contact us</a>
       <a href="https://github.com/locoprice/Fibonax" class="btn btn-github btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Star on GitHub</a>
       <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
       <div class="nav-account">
@@ -2066,7 +2066,7 @@ body.cm-locked{overflow:hidden}
 
     </div>
 
-    <p class="faq-more">Still have a question? <a href="mailto:fibonaxai@gmail.com">Write to us</a> or read the <a href="https://docs.fibonax.com/" target="_blank" rel="noopener">user guide</a>.</p>
+    <p class="faq-more">Still have a question? <a href="https://form.jotform.com/32942454514858" data-contact>Write to us</a> or read the <a href="https://docs.fibonax.com/" target="_blank" rel="noopener">user guide</a>.</p>
 
   </div>
 </section>
@@ -2130,7 +2130,7 @@ body.cm-locked{overflow:hidden}
       <a href="#faq">FAQ</a>
       <a href="https://app.fibonax.com/mobile/">Mobile</a>
       <a href="https://github.com/locoprice/Fibonax" target="_blank" rel="noopener">GitHub</a>
-      <a href="mailto:fibonaxai@gmail.com" id="contact-open">Support</a>
+      <a href="https://form.jotform.com/32942454514858" data-contact>Support</a>
       <a href="/legal/privacy-policy.html">Privacy</a>
       <a href="/legal/terms-and-conditions.html">Terms</a>
       <a href="/legal/cookie-policy.html">Cookies</a>
@@ -2553,10 +2553,11 @@ body.cm-locked{overflow:hidden}
 })();
 
 /* Contact modal: frames the JotForm contact form so asking a question never
-   costs a page. Every opener keeps its mailto href as the no-JS fallback. */
+   costs a page. Every opener ([data-contact]) links to the form itself as the
+   no-JS fallback; contact is the form only, never an email address. */
 (function(){
   var FORM_SRC='https://form.jotform.com/32942454514858';
-  var triggers=document.querySelectorAll('#contact-open,#nav-contact-open');
+  var triggers=document.querySelectorAll('[data-contact]');
   var backdrop=document.getElementById('cm-backdrop');
   var closeBtn=document.getElementById('cm-close');
   var frame=document.getElementById('cm-frame');
@@ -2575,10 +2576,7 @@ body.cm-locked{overflow:hidden}
     opener=from;
     if(!frame.getAttribute('src'))frame.setAttribute('src',FORM_SRC);
     // Name the frame and the dialog from the control that opened them, so the
-    // accessible name is whatever that page's language already calls it. Uses
-    // aria-label, not aria-labelledby on an opener: they are mailto: anchors
-    // and name computation renders one as the raw address
-    // ("Mail to fibonaxai@gmail.com") instead of its text.
+    // accessible name is whatever that page's language already calls it.
     frame.setAttribute('title',from.textContent);
     backdrop.setAttribute('aria-label',from.textContent);
     backdrop.classList.add('cm-open');
@@ -2719,7 +2717,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.2';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.3';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.

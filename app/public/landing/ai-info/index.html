@@ -317,6 +317,50 @@ footer{padding:28px 20px}
   .facts-list div{display:grid;grid-template-columns:190px 1fr;gap:var(--space-4);padding:14px var(--space-6)}
   .facts-list dt{font-size:.9375rem;font-weight:500;color:var(--text2)}
 }
+/* SHARED:contact-css:BEGIN */
+/* ── CONTACT MODAL ───────────────────────────────────────
+   Deliberately light, unlike the dark .fm-* feature modals above: it frames a
+   JotForm embed, which renders on its own white ground, and a dark frame
+   around a white form reads as a rendering fault. Nothing here loads until
+   the visitor actually opens it — the iframe gets its src on first open, so
+   a reader who never asks for the form never pays for the third-party
+   request. */
+.cm-backdrop{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.45);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+  opacity:0;visibility:hidden;
+  transition:opacity .2s ease,visibility .2s ease}
+.cm-backdrop.cm-open{opacity:1;visibility:visible}
+body.cm-locked{overflow:hidden}
+.cm-dialog{
+  position:relative;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  width:100%;max-width:640px;
+  overflow:hidden;
+  box-shadow:0 24px 60px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.06);
+  transform:translateY(12px) scale(.98);
+  transition:transform .22s cubic-bezier(.23,1,.32,1)}
+.cm-backdrop.cm-open .cm-dialog{transform:none}
+.cm-close{
+  position:absolute;top:12px;right:12px;z-index:1;
+  width:32px;height:32px;border-radius:var(--r-btn);
+  background:var(--card);border:1px solid var(--border);
+  color:var(--text2);cursor:pointer;
+  display:grid;place-items:center;
+  transition:background .15s,color .15s}
+.cm-close:hover{background:var(--bg-alt);color:var(--text)}
+/* The embed scrolls inside its own box rather than growing the dialog, so the
+   modal never outgrows the viewport and needs no height-listener script. */
+.cm-frame{display:block;width:100%;height:min(85vh,720px);border:0;background:var(--card)}
+@media(max-width:600px){
+  .cm-backdrop{padding:12px}
+  .cm-frame{height:min(88vh,620px)}}
+/* SHARED:contact-css:END */
 </style>
 </head>
 <body>
@@ -342,7 +386,7 @@ footer{padding:28px 20px}
       <a href="../#faq" class="nav-link">FAQ</a>
       <a href="../pricing/" class="nav-link">Pricing</a>
       <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
-      <a href="mailto:fibonaxai@gmail.com" class="nav-link" id="nav-contact-open">Contact us</a>
+      <a href="https://form.jotform.com/32942454514858" class="nav-link" data-contact>Contact us</a>
       <a href="https://github.com/locoprice/Fibonax" class="btn btn-github btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Star on GitHub</a>
       <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
       <div class="nav-account">
@@ -503,7 +547,7 @@ footer{padding:28px 20px}
       <a href="../#faq">FAQ</a>
       <a href="https://app.fibonax.com/mobile/">Mobile</a>
       <a href="https://github.com/locoprice/Fibonax" target="_blank" rel="noopener">GitHub</a>
-      <a href="mailto:fibonaxai@gmail.com">Support</a>
+      <a href="https://form.jotform.com/32942454514858" data-contact>Support</a>
       <a href="../legal/privacy-policy.html">Privacy</a>
       <a href="../legal/terms-and-conditions.html">Terms</a>
       <a href="../legal/cookie-policy.html">Cookies</a>
@@ -534,6 +578,16 @@ footer{padding:28px 20px}
     </svg>
   </div>
 </footer>
+<!-- SHARED:contact:BEGIN -->
+<div class="cm-backdrop" id="cm-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="cm-dialog">
+    <button type="button" class="cm-close" id="cm-close" aria-label="Close">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <iframe class="cm-frame" id="cm-frame" loading="lazy" allow="geolocation; microphone; camera; fullscreen"></iframe>
+  </div>
+</div>
+<!-- SHARED:contact:END -->
 <script>
 // Desktop dropdowns (Product and Account). Opening one closes the other.
 (function(){
@@ -653,6 +707,53 @@ footer{padding:28px 20px}
   });
   window.addEventListener('resize',function(){
     if(isOpen()&&window.innerWidth>1000)closeDrawer();
+  });
+})();
+/* Contact modal: frames the JotForm contact form so asking a question never
+   costs a page. Every opener ([data-contact]) links to the form itself as the
+   no-JS fallback; contact is the form only, never an email address. */
+(function(){
+  var FORM_SRC='https://form.jotform.com/32942454514858';
+  var triggers=document.querySelectorAll('[data-contact]');
+  var backdrop=document.getElementById('cm-backdrop');
+  var closeBtn=document.getElementById('cm-close');
+  var frame=document.getElementById('cm-frame');
+  if(!triggers.length||!backdrop||!closeBtn||!frame)return;
+
+  var opener=null;
+
+  function isOpen(){return backdrop.classList.contains('cm-open');}
+  // Same two-frame deferral the drawer needs: a click's own focus default
+  // lands after one rAF and would otherwise steal focus back.
+  function focusAfterClick(el){
+    requestAnimationFrame(function(){requestAnimationFrame(function(){el.focus();});});
+  }
+
+  function openModal(from){
+    opener=from;
+    if(!frame.getAttribute('src'))frame.setAttribute('src',FORM_SRC);
+    // Name the frame and the dialog from the control that opened them, so the
+    // accessible name is whatever that page's language already calls it.
+    frame.setAttribute('title',from.textContent);
+    backdrop.setAttribute('aria-label',from.textContent);
+    backdrop.classList.add('cm-open');
+    backdrop.setAttribute('aria-hidden','false');
+    document.body.classList.add('cm-locked');
+    focusAfterClick(closeBtn);
+  }
+  function closeModal(){
+    backdrop.classList.remove('cm-open');
+    backdrop.setAttribute('aria-hidden','true');
+    document.body.classList.remove('cm-locked');
+  }
+
+  triggers.forEach(function(t){
+    t.addEventListener('click',function(e){e.preventDefault();openModal(t);});
+  });
+  closeBtn.addEventListener('click',function(){closeModal();if(opener)focusAfterClick(opener);});
+  backdrop.addEventListener('click',function(e){if(e.target===backdrop)closeModal();});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&isOpen()){closeModal();if(opener)opener.focus();}
   });
 })();
 </script>
