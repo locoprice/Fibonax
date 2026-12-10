@@ -647,6 +647,16 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
   },
 }));
 
+/** The list's sort, filters and folder as one string: a change re-sorts a held list (lib/frozenOrder.ts). */
+export function useSnippetListView(): string {
+  const folderId = useSnippetStore((s) => s.selectedFolderId);
+  const languageFilter = useSnippetStore((s) => s.languageFilter);
+  const labelFilter = useSnippetStore((s) => s.labelFilter);
+  const sortBy = useSnippetStore((s) => s.sortBy);
+  const sortDir = useSnippetStore((s) => s.sortDir);
+  return JSON.stringify([sortBy, sortDir, folderId, languageFilter, labelFilter]);
+}
+
 // Selector: filtered + sorted snippet list derived from current store state.
 export function useFilteredSnippets(): SnippetRow[] {
   const snippets = useSnippetStore((s) => s.snippets);

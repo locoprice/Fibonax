@@ -19,6 +19,7 @@ import { SpaceIcon } from '@/features/memory/spaceIcon';
 import { TrashPanel, type TrashPanelRow } from '@/features/memory/TrashPanel';
 import { useMemoryStore } from '@/stores/memoryStore';
 import { filterSpaces } from '@/lib/spaceFilter';
+import { useFrozenOrder } from '@/lib/frozenOrder';
 import { sortSpaces } from '@/lib/spaceSort';
 import { useUiStore } from '@/stores/uiStore';
 import type { MemorySpace } from '@/types/database';
@@ -119,6 +120,8 @@ function SpaceCard({
   );
 }
 
+const spaceId = (space: MemorySpace): string => space.id;
+
 export function MemoryPage() {
   const spaces = useMemoryStore((s) => s.spaces);
   const totals = useMemoryStore((s) => s.totals);
@@ -157,10 +160,14 @@ export function MemoryPage() {
     if (atlasOn && !allItemsLoaded) void loadAllItems();
   }, [atlasOn, allItemsLoaded, loadAllItems]);
 
-  const filtered = useMemo(
+  const sorted = useMemo(
     () => sortSpaces(filterSpaces(spaces, totals, filters), totals, sortBy, sortDir),
     [spaces, totals, filters, sortBy, sortDir],
   );
+  // Held in place once a Brain's window opens, so a rename does not move the
+  // card the person is about to click (lib/frozenOrder.ts).
+  const listView = JSON.stringify([sortBy, sortDir, filters]);
+  const filtered = useFrozenOrder(sorted, dialogTarget !== null, listView, spaceId);
 
   const atlasBrains = useMemo(
     () => (atlasOn ? toAtlasBrains(filtered, totals, allItemsLoaded ? allItems : null) : []),

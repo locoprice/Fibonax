@@ -392,6 +392,15 @@ export const usePromptStore = create<PromptStore>((set, get) => ({
   },
 }));
 
+/** The list's sort, filters and folder as one string: a change re-sorts a held list (lib/frozenOrder.ts). */
+export function usePromptListView(): string {
+  const filters = usePromptStore((s) => s.filters);
+  const selectedFolderId = usePromptStore((s) => s.selectedFolderId);
+  const sortBy = usePromptStore((s) => s.sortBy);
+  const sortDir = usePromptStore((s) => s.sortDir);
+  return JSON.stringify([sortBy, sortDir, selectedFolderId, filters]);
+}
+
 export function useFilteredPrompts(): Prompt[] {
   const prompts = usePromptStore((s) => s.prompts);
   const filters = usePromptStore((s) => s.filters);
