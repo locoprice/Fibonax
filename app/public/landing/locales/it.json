@@ -547,8 +547,8 @@
       "count": 1
     },
     {
-      "find": "<a href=\"mailto:fibonaxai@gmail.com\" id=\"contact-open\">Support</a>",
-      "replace": "<a href=\"mailto:fibonaxai@gmail.com\" id=\"contact-open\">Supporto</a>",
+      "find": "<a href=\"mailto:fibonaxai@gmail.com\">Support</a>",
+      "replace": "<a href=\"mailto:fibonaxai@gmail.com\">Supporto</a>",
       "count": 1
     },
     {

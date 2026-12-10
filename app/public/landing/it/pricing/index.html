@@ -931,7 +931,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
       <a href="../#faq">FAQ</a>
       <a href="https://app.fibonax.com/mobile/">Mobile</a>
       <a href="https://github.com/locoprice/Fibonax" target="_blank" rel="noopener">GitHub</a>
-      <a href="mailto:fibonaxai@gmail.com" id="contact-open">Supporto</a>
+      <a href="mailto:fibonaxai@gmail.com">Supporto</a>
       <a href="../../legal/privacy-policy.html">Privacy</a>
       <a href="../../legal/terms-and-conditions.html">Termini</a>
       <a href="../../legal/cookie-policy.html">Cookie</a>
@@ -1167,7 +1167,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.2';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.3';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
