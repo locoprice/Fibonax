@@ -2,15 +2,18 @@ import { supabase } from '@/lib/supabase';
 import { toApiError } from '@/lib/api/apiError';
 import {
   buildTeamCoverPath,
+  buildTeamIconPath,
   COVER_MAX_BYTES,
+  IMAGE_MAX_BYTES,
   objectPathFromPublicUrl,
   pickHttpsUrl,
   TEAM_COVER_BUCKET,
   validateCoverSource,
   validateImageFile,
 } from '@/lib/branding';
-import { COVER_MAX_WIDTH, downscaleImage } from '@/lib/imageResize';
+import { COVER_MAX_WIDTH, downscaleImage, TEAM_ICON_MAX_WIDTH } from '@/lib/imageResize';
 import { isImageCover } from '@/lib/teamCoverPresets';
+import { isUploadedTeamIcon } from '@/lib/teamIcons';
 import { normalizeDepartmentName, normalizeJobTitle } from '@/lib/orgChart';
 import type {
   MemberPlacement,
@@ -33,6 +36,7 @@ type OrgRel = {
   name: string;
   slug: string | null;
   cover: string | null;
+  icon: string | null;
   team_game: boolean | null;
 };
 type MembershipRow = {
@@ -110,6 +114,14 @@ export interface OrgApi {
   /** Upload a cover image, point the org at its public URL, drop the previous upload. */
   uploadCover(orgId: string, currentCover: string | null, file: File): Promise<string>;
   /**
+   * Set the team icon to a ready-made icon key or null (remove). Admin-only
+   * through the same `org_update` policy as the cover. Pass the previous icon
+   * so a replaced or removed upload is cleaned out of storage.
+   */
+  setIcon(orgId: string, icon: string | null, previousIcon?: string | null): Promise<void>;
+  /** Upload a team icon image, point the team at it, drop the previous upload. */
+  uploadIcon(orgId: string, currentIcon: string | null, file: File): Promise<string>;
+  /**
    * Switch the Team game on or off. Admin-only through the same `org_update`
    * policy as the cover, so a non-admin's write matches no row and says so.
    */
@@ -135,7 +147,7 @@ export const orgApi: OrgApi = {
 
     const { data, error } = await supabase
       .from('organization_members')
-      .select('role, organizations(id, name, slug, cover, team_game)')
+      .select('role, organizations(id, name, slug, cover, icon, team_game)')
       .eq('user_id', user.id)
       .order('created_at', { ascending: true });
     if (error) throw toApiError(error);
@@ -152,6 +164,7 @@ export const orgApi: OrgApi = {
         slug: org.slug,
         myRole: row.role,
         cover: org.cover,
+        icon: org.icon ?? null,
         teamGame: org.team_game === true,
       });
     }
@@ -167,7 +180,15 @@ export const orgApi: OrgApi = {
     if (typeof data !== 'string') throw new Error('Could not create the team. Try again.');
     // The caller is the only member, so the summary is fully determined here:
     // no round-trip needed to learn a role we just assigned.
-    return { id: data, name: trimmed, slug: null, myRole: 'admin', cover: null, teamGame: false };
+    return {
+      id: data,
+      name: trimmed,
+      slug: null,
+      myRole: 'admin',
+      cover: null,
+      icon: null,
+      teamGame: false,
+    };
   },
 
   async listMembers(orgId) {
@@ -296,6 +317,54 @@ export const orgApi: OrgApi = {
       await this.setCover(orgId, publicUrl, currentCover);
     } catch (err) {
       // The pointer never landed (e.g. not an admin) — drop the orphaned object.
+      void supabase.storage.from(TEAM_COVER_BUCKET).remove([path]);
+      throw toApiError(err);
+    }
+    return publicUrl;
+  },
+
+  async setIcon(orgId, icon, previousIcon = null) {
+    const { data, error } = await supabase
+      .from('organizations')
+      .update({ icon })
+      .eq('id', orgId)
+      .select('id');
+    if (error) throw toApiError(error);
+    // RLS (org_update, admin-only) matches 0 rows for non-admins.
+    if (!data || data.length === 0) {
+      throw new Error('Only a team admin can change the team icon.');
+    }
+    // Drop a replaced or removed upload (best-effort; a leftover is harmless).
+    if (isUploadedTeamIcon(previousIcon) && previousIcon !== icon) {
+      const prevPath = objectPathFromPublicUrl(previousIcon, TEAM_COVER_BUCKET);
+      if (prevPath) void supabase.storage.from(TEAM_COVER_BUCKET).remove([prevPath]);
+    }
+  },
+
+  async uploadIcon(orgId, currentIcon, file) {
+    const badSource = validateCoverSource(file);
+    if (badSource) throw new Error(badSource);
+
+    // An icon shows at 68 px: keep a sharp square, not a full-size photo.
+    const prepared = await downscaleImage(file, {
+      maxWidth: TEAM_ICON_MAX_WIDTH,
+      maxBytes: IMAGE_MAX_BYTES,
+    });
+    const invalid = validateImageFile(prepared, IMAGE_MAX_BYTES);
+    if (invalid) throw new Error(invalid);
+
+    const path = buildTeamIconPath(orgId, prepared.type, Date.now());
+    const { error: uploadErr } = await supabase.storage
+      .from(TEAM_COVER_BUCKET)
+      .upload(path, prepared, { contentType: prepared.type, cacheControl: '3600' });
+    if (uploadErr) throw toApiError(uploadErr);
+
+    const { publicUrl } = supabase.storage.from(TEAM_COVER_BUCKET).getPublicUrl(path).data;
+
+    try {
+      await this.setIcon(orgId, publicUrl, currentIcon);
+    } catch (err) {
+      // The pointer never landed (e.g. not an admin): drop the orphaned object.
       void supabase.storage.from(TEAM_COVER_BUCKET).remove([path]);
       throw toApiError(err);
     }

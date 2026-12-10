@@ -48,6 +48,10 @@ interface OrgStore {
   setCover: (cover: string | null) => Promise<void>;
   /** Upload a cover image for the active org; updates activeOrg in place. */
   uploadCover: (file: File) => Promise<void>;
+  /** Set the team icon to a ready-made icon key or null (remove); updates activeOrg in place. */
+  setIcon: (icon: string | null) => Promise<void>;
+  /** Upload a team icon image for the active org; updates activeOrg in place. */
+  uploadIcon: (file: File) => Promise<void>;
   /** Switch the Team game of the active org on or off (admins); updates activeOrg in place. */
   setTeamGame: (on: boolean) => Promise<void>;
   /** Add a department to the active team (admins). */
@@ -184,6 +188,27 @@ export const useOrgStore = create<OrgStore>((set, get) => ({
     set((s) => ({
       activeOrg: s.activeOrg ? { ...s.activeOrg, cover: url } : null,
       orgs: s.orgs.map((o) => (o.id === org.id ? { ...o, cover: url } : o)),
+    }));
+  },
+
+  setIcon: async (icon) => {
+    const org = get().activeOrg;
+    if (!org) throw new Error('No active team');
+    // Pass the current icon so a replaced/removed upload is cleaned up.
+    await orgApi.setIcon(org.id, icon, org.icon);
+    set((s) => ({
+      activeOrg: s.activeOrg?.id === org.id ? { ...s.activeOrg, icon } : s.activeOrg,
+      orgs: s.orgs.map((o) => (o.id === org.id ? { ...o, icon } : o)),
+    }));
+  },
+
+  uploadIcon: async (file) => {
+    const org = get().activeOrg;
+    if (!org) throw new Error('No active team');
+    const url = await orgApi.uploadIcon(org.id, org.icon, file);
+    set((s) => ({
+      activeOrg: s.activeOrg?.id === org.id ? { ...s.activeOrg, icon: url } : s.activeOrg,
+      orgs: s.orgs.map((o) => (o.id === org.id ? { ...o, icon: url } : o)),
     }));
   },
 

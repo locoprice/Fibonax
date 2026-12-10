@@ -415,6 +415,8 @@ export interface OrganizationSummary {
   myRole: OrgRole;
   /** Team-page cover (TEAM-COVER-001): a preset key, an https image URL, or null. */
   cover: string | null;
+  /** Team icon (TEAM-ICON-001): a ready-made icon key, an https image URL, or null. */
+  icon: string | null;
   /** The Team game (Team Leader and Black Sheep) is on. Admins switch it. */
   teamGame: boolean;
 }
