@@ -162,7 +162,7 @@ never waits for data.
 
 ### Brand mark (dashboard)
 
-The dashboard shows the Fibonax T, the same picture as the extension, the phone and the landing page: `components/layout/BrandMark.tsx` draws `/landing/leib-tour-icon.png` as a mask in `ink`, so it reads in light and dark. It replaced the SprintBrain "S" square on 2026-11-18 in the topbar, the login and signup pages and the Company branding preview. No new colour.
+The dashboard shows the Fibonax T, the same picture as the extension, the phone and the landing page: `components/layout/BrandMark.tsx` draws `/landing/leib-tour-icon.png` as a mask in `ink`, so it reads in light and dark. It replaced the SprintBrain "S" square on 2026-11-18 in the topbar, the login and signup pages and the Company branding preview. No new colour. Since 2026-12-10 the login and signup pages show the landing's "Fibonax" wordmark instead of the T and the typed name: `components/layout/BrandWordmark.tsx` draws `/landing/fibonax-wordmark.png` the same way, as a mask in `ink`, 28 px tall.
 
 ### Bot check box (login and signup)
 

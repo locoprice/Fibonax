@@ -9,7 +9,7 @@ import { securityApi } from '@/lib/api/securityApi';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { AuthBrandPanel } from '@/components/auth/AuthBrandPanel';
-import { BrandMark } from '@/components/layout/BrandMark';
+import { BrandWordmark } from '@/components/layout/BrandWordmark';
 import { ErrorBanner } from '@/components/auth/ErrorBanner';
 import { OtpInput, OTP_LENGTH } from '@/components/auth/OtpInput';
 import { RecentSignups } from '@/components/auth/RecentSignups';
@@ -192,11 +192,8 @@ export function SignupPage() {
       <main className="flex flex-1 flex-col items-center justify-center bg-card px-6 py-12">
 
         {/* Mobile logo — hidden when the brand panel is visible */}
-        <div className="mb-8 flex items-center gap-2 lg:hidden">
-          <BrandMark className="h-8 w-8" />
-          <span className="text-[16px] font-bold tracking-tight text-ink">
-            Fibonax
-          </span>
+        <div className="mb-8 flex items-center lg:hidden">
+          <BrandWordmark className="h-7" />
         </div>
 
         {/* The two sign-up tabs share one key, so switching tabs does not replay the fade-in. */}
