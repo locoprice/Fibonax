@@ -18,9 +18,9 @@
 <link rel="alternate" hreflang="es" href="https://fibonax.com/es/">
 <link rel="alternate" hreflang="it" href="https://fibonax.com/it/">
 <link rel="alternate" hreflang="x-default" href="https://fibonax.com/">
-<link rel="icon" type="image/png" sizes="128x128" href="/icon128.png">
-<link rel="icon" type="image/png" sizes="48x48" href="/icon48.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/icon16.png">
+<link rel="icon" type="image/png" sizes="128x128" href="/tab-icon-128.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/tab-icon-48.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/tab-icon-16.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -245,7 +245,7 @@ img,svg{display:block;max-width:100%}
   border-radius:var(--r-sm);box-shadow:var(--shadow-sm)}
 .context-source-brand{display:flex;align-items:center;justify-content:center;gap:var(--space-3);
   padding:var(--space-4);font-size:18px;font-weight:650;letter-spacing:-.5px}
-.context-source-brand img{width:28px;height:28px;object-fit:contain}
+.context-source-brand img{width:auto;height:24px;display:block}
 .context-source-layers{display:flex;justify-content:center;border-top:1px solid var(--border);
   padding:var(--space-3) var(--space-2);color:var(--text2);font-size:11px;font-family:var(--sb-mono)}
 .context-source-layers span{padding:0 var(--space-3)}
@@ -1236,7 +1236,7 @@ body.cm-locked{overflow:hidden}
 .hero-context .hc-visual{position:relative;border-left:1px solid var(--border);background:var(--bg);isolation:isolate}
 .hc-library{position:relative;background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-md);padding:16px}
 .hc-library-brand{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:15px;letter-spacing:-.025em}
-.hc-library-brand img{width:24px;height:24px;object-fit:contain}
+.hc-library-brand img{width:auto;height:20px;display:block}
 .hc-library-mark{display:none}
 .hc-library-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hc-library-item{display:flex;align-items:center;flex-direction:column;padding:8px 4px;border:1px solid var(--border);border-radius:var(--r-btn);background:var(--bg)}
@@ -1427,7 +1427,7 @@ body.cm-locked{overflow:hidden}
 
       <div class="hc-visual" aria-label="Interactive context portability demo">
         <div class="hc-library">
-          <div class="hc-library-brand"><img src="leib-tour-icon.png" alt="" width="28" height="28"><strong>Fibonax</strong><span class="hc-library-mark" aria-hidden="true">✳</span></div>
+          <div class="hc-library-brand"><img src="fibonax-wordmark.png" alt="Fibonax" width="96" height="20"><span class="hc-library-mark" aria-hidden="true">✳</span></div>
           <div class="hc-library-grid">
             <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg><strong>Snippets</strong><span>Your content</span></div>
             <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg><strong>Prompts</strong><span>Your instructions</span></div>
@@ -1498,7 +1498,7 @@ body.cm-locked{overflow:hidden}
       </div>
       <div class="context-map">
         <div class="context-source" aria-hidden="true">
-          <div class="context-source-brand"><img src="leib-tour-icon.png" width="28" height="28" alt="" loading="lazy"><span>Fibonax</span></div>
+          <div class="context-source-brand"><img src="fibonax-wordmark.png" width="115" height="24" alt="Fibonax" loading="lazy"></div>
           <div class="context-source-layers"><span>Snippets</span><span>Prompts</span><span>Brains</span></div>
         </div>
         <div class="context-connector" aria-hidden="true"></div>
@@ -2709,7 +2709,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.3';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.167.4';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.

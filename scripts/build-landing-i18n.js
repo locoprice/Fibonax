@@ -200,7 +200,7 @@ function buildPricing(langs, check) {
       const locale = JSON.parse(fs.readFileSync(path.join(LOCALES, `${lang}.json`), 'utf8'));
       if (!Array.isArray(locale.pricingEntries)) throw new Error(`[${lang}] missing pricing translations`);
       html = translate(template, { entries: locale.pricingEntries }, lang)
-        .replace('href="../icon128.png"', 'href="../../icon128.png"')
+        .replace('href="../tab-icon-128.png"', 'href="../../tab-icon-128.png"')
         .replace(`<link rel="canonical" href="${CANONICAL}pricing/">`,
           `<link rel="canonical" href="${CANONICAL}${lang}/pricing/">`);
       home = translate(homeSource, locale, lang);
