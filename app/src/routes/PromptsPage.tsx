@@ -15,12 +15,16 @@ import { PromptBlockEditor } from '@/features/prompts/PromptBlockEditor';
 import { PromptFilters } from '@/features/prompts/PromptFilters';
 import { PromptPreviewModal } from '@/features/prompts/PromptPreviewModal';
 import type { InactivityCandidate } from '@/lib/inactivity';
+import { useFrozenOrder } from '@/lib/frozenOrder';
 import { useInactivityMonths } from '@/lib/useInactivityMonths';
 import { PromptIcon } from '@/components/shared/PromptIcon';
 import { cn } from '@/lib/utils';
-import { useFilteredPrompts, usePromptStore } from '@/stores/promptStore';
+import { useFilteredPrompts, usePromptListView, usePromptStore } from '@/stores/promptStore';
 import { useLabelStore } from '@/stores/labelStore';
+import type { Prompt } from '@/types/database';
 import { useUiStore } from '@/stores/uiStore';
+
+const promptId = (prompt: Prompt): string => prompt.id;
 
 export function PromptsPage() {
   const load = usePromptStore((s) => s.load);
@@ -31,13 +35,15 @@ export function PromptsPage() {
   const error = usePromptStore((s) => s.error);
   const clearError = usePromptStore((s) => s.clearError);
   const resetFilters = usePromptStore((s) => s.resetFilters);
-  const filtered = useFilteredPrompts();
-  const openNewPrompt = useUiStore((s) => s.openNewPrompt);
-  // Stable across renders (zustand action), so PromptFilters stays memoized.
-  const openLabelManager = useUiStore((s) => s.openLabelManager);
   const editorOpen = useUiStore(
     (s) => s.newPromptOpen || s.editPromptId !== null,
   );
+  // Held in place once a prompt is opened, so a save does not move the card
+  // the person is about to click (lib/frozenOrder.ts).
+  const filtered = useFrozenOrder(useFilteredPrompts(), editorOpen, usePromptListView(), promptId);
+  const openNewPrompt = useUiStore((s) => s.openNewPrompt);
+  // Stable across renders (zustand action), so PromptFilters stays memoized.
+  const openLabelManager = useUiStore((s) => s.openLabelManager);
 
   // ── Unused-prompt notice (INACTIVE-001) ───────────────────────────────────
   // Identical component, identical slot and identical wording pattern to the

@@ -58,7 +58,7 @@ describe('isEmailLayout, as the previews decide it', () => {
   });
 
   it('lists the bar tags in the editor order', () => {
-    expect(api.LAYOUT_BAR_TAGS).toEqual(['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG']);
+    expect(api.LAYOUT_BAR_TAGS).toEqual(['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG', 'SPAN']);
   });
 });
 
