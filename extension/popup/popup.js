@@ -1951,6 +1951,56 @@ function statBadgeHtml(kind,title){
   return '<span class="sb-stat '+kind+'" role="img" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+STAT_SVG[kind]+'</span>';
 }
 
+// ── ROW: WHAT IT SAYS, WHAT KIND IT IS, ONE CLICK TO USE IT ────────
+// Snippets, prompts and Brains share the row's labelled button; only what
+// each one copies differs.
+var ROW_ICON={
+  copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  ready:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
+  fill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+};
+// The snippet's own language, read through the shared fill form with nothing
+// typed yet: whether it has text, and how many boxes it asks for. Kept per
+// body, so a list redrawn on every click does not read every snippet again.
+var rowSummaryCache={};
+function rowSummary(s){
+  var lang=s.lang||'EN';
+  var body=detailBody(s, lang, findVariants(s));
+  var key=lang+'\u0000'+body;
+  var hit=rowSummaryCache[s.id];
+  if(hit && hit.key===key) return hit;
+  var M=window.SBFillForm, vm=null;
+  try{ vm=(M&&body.trim())?M.fillForm(body, {}, { lang:lang }):null; }
+  catch(e){ console.error('[Fibonax] rowSummary: could not read the snippet', s.id, e); }
+  hit={ key:key, fields:vm?vm.fields.length:0, empty:!body.trim() };
+  rowSummaryCache[s.id]=hit;
+  return hit;
+}
+
+// The row's button. A snippet with boxes opens its form, the first box ready
+// to type in; one without is copied finished, the way Copy body copies it.
+function useFromRow(id){
+  var s=findSnip(id); if(!s) return;
+  if(rowSummary(s).fields){
+    if(expandedId!==id) toggleDetail(id);
+    var first=document.querySelector('.d-fields[data-fid="'+id+'"] [data-fkey]');
+    if(first) first.focus();
+    return;
+  }
+  var vars=findVariants(s), lang=s.lang||'EN';
+  var body=detailBody(s, lang, vars);
+  var M=window.SBFillForm, vm=null;
+  try{ vm=M?M.fillForm(body, {}, { lang:lang, formatted:detailLayout(s, lang, vars)||null }):null; }
+  catch(e){ console.error('[Fibonax] useFromRow: could not read the snippet', id, e); }
+  var text=vm?vm.preview:body;
+  checkThenCopy(s, text, vm, null, function(){
+    copyWithPictures(text, vm?vm.formatted:null);
+    logSnippetCopy(s, 0);
+    flashChip(id);
+    showToast(Object.keys(vars).length>1?'Copied ('+lang+')':'Copied');
+  });
+}
+
 function renderList(){
   var el=gi('list'); if(!el) return;
   selIdx=-1;
@@ -1978,17 +2028,26 @@ function renderList(){
   groups.forEach(function(g){
     var s=g.master;
     var variants=findVariants(s);
-    var langs=Object.keys(variants);
-    var lb=langs.length>1 ? 'MULTI' : (s.lang||'EN');
+    var langs=detailLangOrder(variants);
+    if(!langs.length) langs=[s.lang||'EN'];
+    var langHtml=langs.map(function(l){ return '<span class="lb '+esc(l)+'">'+esc(l)+'</span>'; }).join('');
     var groupUses=libTotals[libIdx.keyOf[s.id]]||0;
-    // "151 expansions" rather than a bare "\u00D7151": this list has no column
-    // header to explain the number, and "expansions" is the precise word \u2014
-    // snippet_stats counts popup copies, which is a different metric entirely.
-    // Number-first so the counts stay scannable down the list.
+    // Uses in a page and copies from here, in everyday words. Number-first so
+    // the counts stay scannable down the list.
     var n=Number(groupUses)||0;
-    var usesHtml=n
-      ? '<span class="i-usen">'+n.toLocaleString()+'</span> '+(n===1?'expansion':'expansions')
-      : 'Never expanded';
+    var usesHtml=n===1 ? 'Used once'
+      : (n ? 'Used <span class="i-usen">'+n.toLocaleString()+'</span> times' : 'Not used yet');
+    var sum=rowSummary(s);
+    var fillN=sum.fields;
+    // Which kind it is, in words and with an icon, never colour alone.
+    // A snippet with no text yet is neither, and has nothing to copy.
+    var kindHtml=sum.empty ? ''
+      : (fillN
+        ? '<span class="i-kind fill">'+ROW_ICON.fill+(fillN===1?'1 thing to fill in':fillN+' things to fill in')+'</span>'
+        : '<span class="i-kind ready">'+ROW_ICON.ready+'Ready to copy</span>');
+    var actHtml=sum.empty ? ''
+      : '<button class="i-act" type="button" data-rowact="'+esc(s.id)+'" aria-label="'+(fillN?'Fill in ':'Copy ')+esc(base)+'">'
+        +(fillN?'Fill in':ROW_ICON.copy+'Copy')+'</button>';
     // A fault in any language breaks the snippet, including one this row is
     // not showing \u2014 exactly the case a user cannot spot on their own.
     var issue=snipIssue(s,variants);
@@ -2001,9 +2060,10 @@ function renderList(){
       +'<div class="i-main">'
         +'<div class="i-r1"><span class="iname">'+esc(base)+'</span>'+reviewChipHtml(s.review_status)+statHtml
           +'<span class="isc"><span class="isc-pfx">'+esc(trig)+'</span>'+esc(shortWord(s.shortcut))+'</span></div>'
-        // usesHtml is built from a coerced Number plus literals — safe unescaped.
-        +'<div class="i-r2"><span class="lb '+esc(lb)+'">'+esc(lb)+'</span><span class="i-uses">'+usesHtml+'</span></div>'
+        // usesHtml and kindHtml are built from coerced Numbers plus literals — safe unescaped.
+        +'<div class="i-r2">'+kindHtml+langHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
       +'</div>'
+      +actHtml
       +'<button class="chev" type="button" data-chev="'+esc(s.id)+'" title="Details" aria-label="Show languages and body" aria-expanded="'+(open?'true':'false')+'"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>'
     +'</div>';
     if(open) h+=renderDetailHtml(s);
@@ -2043,6 +2103,9 @@ function reorderDetailDates(el, edited){
 function wireListRows(el){
   el.querySelectorAll('.item').forEach(function(row){
     row.addEventListener('click',function(){ toggleDetail(row.dataset.id); });
+  });
+  el.querySelectorAll('[data-rowact]').forEach(function(btn){
+    btn.addEventListener('click',function(e){ e.stopPropagation(); useFromRow(btn.dataset.rowact); });
   });
   el.querySelectorAll('[data-dlang]').forEach(function(p){
     p.addEventListener('click',function(e){ e.stopPropagation(); detailLang=p.dataset.dlang; renderList(); reSel(p.dataset.did); });
@@ -2546,7 +2609,7 @@ function renderPrompts() {
       + '<div class="p-meta">'+stratHtml+scHtml+'</div>'
       + (luLine ? '<div class="p-lastuse">'+esc(luLine)+'</div>' : '')
       + '</div>'
-      + '<button class="p-copy" type="button" title="Copy prompt" aria-label="Copy prompt"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'
+      + '<button class="i-act" type="button" aria-label="Copy '+esc(p.name||'prompt')+'">'+ROW_ICON.copy+'Copy</button>'
       + '</div>';
   });
   el.innerHTML = h;
@@ -2679,7 +2742,8 @@ function brainRowHtml(b){
     + '<div class="p-name" id="bname-'+esc(b.id)+'">'+esc(b.name || 'Brain')+'</div>'
     + '<div class="p-meta"><span class="b-info">'+esc(brainSize(n))+'</span></div>'
     + '</div>'
-    + '<button class="p-copy" type="button" data-copy-brain="'+esc(b.id)+'" title="Copy whole Brain" aria-label="Copy whole Brain">'+BRAIN_COPY_SVG+'</button>'
+    // An empty Brain has nothing to copy, like a snippet with no text yet.
+    + (n ? '<button class="i-act" type="button" data-copy-brain="'+esc(b.id)+'" aria-label="Copy whole Brain: '+esc(b.name || 'Brain')+'">'+ROW_ICON.copy+'Copy whole Brain</button>' : '')
     + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>'
     + '</div>';
 }
@@ -2691,7 +2755,7 @@ function brainItemRowHtml(it){
     + '<div class="p-name" id="bname-'+esc(it.id)+'">'+esc(it.name || 'Untitled')+reviewChipHtml(it.review_status)+'</div>'
     + '<div class="p-meta"><span class="b-info">'+esc(info)+'</span></div>'
     + '</div>'
-    + '<button class="p-copy" type="button" title="Copy text" aria-label="Copy text">'+BRAIN_COPY_SVG+'</button>'
+    + '<button class="i-act" type="button" aria-label="Copy '+esc(it.name || 'item')+'">'+ROW_ICON.copy+'Copy</button>'
     + '</div>';
 }
 
@@ -3513,6 +3577,10 @@ document.addEventListener('keydown', function(e){
   // typed while the search bar has focus, which goes into the window with it.
   if((e.ctrlKey||e.metaKey) && String(k).toLowerCase()==='k'){ e.preventDefault(); openSearchWindow(''); return; }
   if(ae===sq && String(k).length===1 && k!==' ' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); openSearchWindow(k); return; }
+
+  // A focused button keeps its own Enter: the row's Copy or Fill in, and the
+  // buttons in an open snippet, each do what they say once, not twice.
+  if(k==='Enter' && ae && ae.tagName==='BUTTON') return;
 
   if(activeMode==='prompts'){
     if(k==='ArrowDown'){ e.preventDefault(); setPSel(pSelIdx+1); }

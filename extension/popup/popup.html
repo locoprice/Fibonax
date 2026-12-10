@@ -166,6 +166,18 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 /* The count carries the weight; the unit stays muted, so a column of these reads
    as numbers with a label rather than as sentences. */
 .i-usen{font-weight:600;color:var(--sb-ink)}
+/* Shared by the snippet, prompt and Brain rows: the one button that uses it,
+   always in view and always labelled. */
+/* Ready or to fill in: said in words with an icon, never by colour alone. */
+.i-kind{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;font-size:var(--sb-fs-12);font-weight:600;margin-right:2px}
+.i-kind svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i-kind.ready{color:var(--sb-ok)}
+.i-kind.fill{color:var(--sb-azure)}
+.i-act{height:32px;flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--sb-line);border-radius:var(--sb-r-sm);background:var(--sb-bg);color:var(--sb-azure);font-family:inherit;font-size:var(--sb-fs-12);font-weight:600;white-space:nowrap;cursor:pointer;transition:background var(--sb-dur-fast),border-color var(--sb-dur-fast)}
+.i-act:hover{background:var(--sb-azure-bg);border-color:var(--sb-azure-bdr)}
+.i-act:active{transform:scale(.97)}
+.i-act:focus-visible{outline:2px solid var(--sb-azure);outline-offset:2px}
+.i-act svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ── STATUS BADGE (STATUS-ICONS-001) ──
    Mirrors the dashboard's StatusBadge component (app/src/components/shared/).
@@ -359,16 +371,12 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 .p-badge.p-strat-RAG{background:var(--sb-strat-rag-bg);color:var(--sb-strat-rag)}
 .p-badge.p-strat-Agentic{background:var(--sb-strat-agentic-bg);color:var(--sb-strat-agentic)}
 .p-sc{font-family:var(--sb-mono);font-size:var(--sb-fs-10);font-weight:600;color:var(--sb-lang-multi);background:var(--sb-lang-multi-bg);border-radius:var(--sb-r-pill);padding:2px 7px;flex-shrink:0}
-.p-copy{width:34px;height:34px;flex-shrink:0;border:1px solid var(--sb-line);background:transparent;border-radius:var(--sb-r-sm);color:var(--sb-ink-muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all var(--sb-dur-fast)}
-.p-copy:hover{border-color:var(--sb-lang-multi);color:var(--sb-lang-multi);background:var(--sb-lang-multi-bg)}
-.p-copy svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .p-empty{padding:36px 20px;text-align:center;color:var(--sb-ink-subtle);font-size:var(--sb-fs-13);line-height:1.7}
 
 /* ── BRAIN ROW ──
    The prompt row, in the brand azure: Brains carry no violet trigger pill. */
 .p-item.brain.sel{box-shadow:inset 2px 0 0 var(--sb-azure)}
 .p-item.brain:focus-visible{outline-color:var(--sb-azure)}
-.p-item.brain .p-copy:hover{border-color:var(--sb-azure);color:var(--sb-azure);background:var(--sb-azure-bg)}
 .b-info{font-size:var(--sb-fs-12);color:var(--sb-ink-muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The open Brain: the way back, its name and size, and Copy whole Brain. */
 .b-head{flex-shrink:0;padding:8px 16px 10px 8px;border-bottom:1px solid var(--sb-line)}
@@ -633,7 +641,7 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 
 @media (prefers-reduced-motion: reduce){
   .sk{animation:none;background:var(--sb-bg-muted)}
-  .seg-thumb,.item,.chev,.chip,.btn,.dash-link,.dash-link svg,.ic-btn,.isc{transition:none}
+  .seg-thumb,.item,.chev,.chip,.btn,.dash-link,.dash-link svg,.ic-btn,.isc,.i-act{transition:none}
   .dash-link:hover svg{transform:none}
   .list.anim .item{animation:none}
   .cl-box{animation:none}
