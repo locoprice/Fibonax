@@ -1407,16 +1407,21 @@ export function NewSnippetDialog() {
     }
 
     setSaving(true);
+    // The snippet this save belongs to. The person can open another one while
+    // it is on its way (the search window, a click that closed the editor); the
+    // answer then closes or reports on this one only, never the one now open.
+    const savedId = mode === 'edit' && editingSnippet ? editingSnippet.id : null;
+    const stillOpen = () => useUiStore.getState().editSnippetId === savedId;
     try {
-      if (mode === 'edit' && editingSnippet) {
+      if (savedId !== null) {
         // Every explicit "Save changes" creates a revision entry so the full
         // history is preserved. editSnippet is no longer called from the dialog.
         // No note is passed: the version list already names the editor, the
         // time and the diff. Restore still writes its own note (see
         // snippetStore.restoreRevision).
-        await editSnippetWithRevision(editingSnippet.id, parsed.data);
-        await setSnippetLabels(editingSnippet.id, labelIds);
-        closeEdit();
+        await editSnippetWithRevision(savedId, parsed.data);
+        await setSnippetLabels(savedId, labelIds);
+        if (stillOpen()) closeEdit();
       } else {
         const created = await addSnippet(
           parsed.data,
@@ -1427,7 +1432,11 @@ export function NewSnippetDialog() {
         closeNew();
       }
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Save failed');
+      // Moved on to another snippet: the page's own banner reports it, since
+      // this form now holds a different snippet.
+      if (savedId === null || stillOpen()) {
+        setSubmitError(err instanceof Error ? err.message : 'Save failed');
+      }
     } finally {
       setSaving(false);
     }
@@ -2747,6 +2756,9 @@ export function NewSnippetDialog() {
                 </div>
               </div>
               <FormattedBodyBox
+                // A new box for every snippet opened: nothing of the last one
+                // (its mode, its open windows, its pressed buttons) carries over.
+                key={bodyLoads}
                 id="snippet-content"
                 ref={contentRef}
                 value={form.content}
@@ -3039,6 +3051,9 @@ export function NewSnippetDialog() {
             <>
               <div className="w-px bg-line shrink-0" />
               <SnippetPreview
+                // A new preview for every snippet opened, so it never shows the
+                // last one's text, answers or size while the new one loads.
+                key={bodyLoads}
                 body={form.content}
                 layout={form.bodies_html?.[form.language] ?? null}
                 lang={form.language === 'MULTI' ? '' : form.language}

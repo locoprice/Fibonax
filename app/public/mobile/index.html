@@ -3957,11 +3957,20 @@ svg.brain-type-icon{stroke-width:1.8}
 
   // What the formatting bar writes (docToHtml in app/src/lib/formattedBody.ts),
   // in the editor's order. A layout holding anything else is an email's.
-  var LAYOUT_BAR_TAGS = ['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG'];
+  var LAYOUT_BAR_TAGS = ['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG', 'SPAN'];
+  // The bar's Text colour: a span holding one colour and nothing else
+  // (`<span style="color:#8B5E3C">`). Any other attribute makes it an email's.
+  var LAYOUT_BAR_COLOR_RE = /^\s*color\s*:\s*#[0-9a-f]{6}\s*;?\s*$/i;
+
+  function isBarAttributes(el, tag) {
+    if (el.attributes.length === 0 || tag === 'IMG') return true;
+    return tag === 'SPAN' && el.attributes.length === 1 && el.hasAttribute('style') &&
+      LAYOUT_BAR_COLOR_RE.test(el.getAttribute('style'));
+  }
 
   // Whether a layout is an email's rather than the bar's lines, lists and
   // marks: a tag outside the bar's set, or an attribute on anything but a
-  // picture. The editor decides the same in app/src/lib/emailLayout.ts, which
+  // picture or the bar's own colour. The editor decides the same in app/src/lib/emailLayout.ts, which
   // runs before this module has loaded; scripts/check-fill-form.js pins the
   // two lists to each other. Needs a browser; false without one.
   function isEmailLayout(html) {
@@ -3970,7 +3979,7 @@ svg.brain-type-icon{stroke-width:1.8}
     for (var i = 0; i < all.length; i++) {
       var tag = all[i].tagName.toUpperCase();
       if (LAYOUT_BAR_TAGS.indexOf(tag) === -1) return true;
-      if (tag !== 'IMG' && all[i].attributes.length > 0) return true;
+      if (!isBarAttributes(all[i], tag)) return true;
     }
     return false;
   }

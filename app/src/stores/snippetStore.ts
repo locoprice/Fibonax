@@ -561,18 +561,21 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       const folder = patch.folder_id
         ? get().folders.find((f) => f.id === patch.folder_id)
         : null;
+      // The row as it stands now: something else may have changed it (its
+      // review status, a refresh) while the save was on its way.
+      const current = get().snippets.find((s) => s.id === id) ?? snippet;
       const updatedRow: SnippetRow = {
-        ...snippet,
+        ...current,
         name: patch.name,
         content: patch.content,
         bodies: patch.bodies,
-        bodies_html: patch.bodies_html ?? snippet.bodies_html,
+        bodies_html: patch.bodies_html ?? current.bodies_html,
         triggers: [patch.trigger],
         language: patch.language,
         folder_id: patch.folder_id,
         folder_name:
-          patch.folder_id === snippet.folder_id
-            ? snippet.folder_name
+          patch.folder_id === current.folder_id
+            ? current.folder_name
             : (folder?.name ?? null),
         pinned: patch.pinned ?? false,
         alternative_queries: patch.alternative_queries ?? [],
@@ -580,7 +583,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
         updated_at: new Date().toISOString(),
         // The DB stamps updated_by = auth.uid() on this write; mirror it
         // locally so the attribution labels stay fresh without a refetch.
-        updated_by: useAuthStore.getState().user?.id ?? snippet.updated_by,
+        updated_by: useAuthStore.getState().user?.id ?? current.updated_by,
       };
       set((s) => ({
         snippets: s.snippets.map((sn) => (sn.id === id ? updatedRow : sn)),
