@@ -336,7 +336,43 @@ export interface SbUnfinishedItem {
   start: number;
 }
 
+/** Why a snippet inside a snippet could not be put in (`inlineSnippets`). */
+export interface SbImportProblem {
+  /** The shortcut as the author wrote it in the token. */
+  shortcut: string;
+  why: 'missing' | 'loop' | 'deep';
+}
+
+/**
+ * A snippet row as the shared module reads it to put one snippet inside
+ * another: the dashboard's own row shape, with its triggers and its bodies.
+ */
+export interface SbImportRow {
+  triggers: readonly string[];
+  content: string;
+  bodies?: Readonly<Partial<Record<string, string>>>;
+  bodies_html?: Readonly<Partial<Record<string, string>>>;
+  language?: string;
+}
+
+/** One snippet with every snippet inside it put in place. */
+export interface SbInlinedSnippet {
+  body: string;
+  html: string | null;
+  problems: SbImportProblem[];
+  changed: boolean;
+}
+
 interface SbFillFormApi {
+  /** Every `{import: ::shortcut}` put in place from `rows`, nested ones too. */
+  inlineSnippet(
+    body: string,
+    html: string | null,
+    rows: readonly SbImportRow[],
+    opts: { lang?: string; self?: readonly string[] },
+  ): SbInlinedSnippet;
+  /** A problem in plain words, for the author. */
+  importProblemText(problem: SbImportProblem): string;
   /** What in a finished text looks unfinished. Pure; see SbUnfinishedItem. */
   unfinished(text: string, fields: readonly SbFillField[]): SbUnfinishedItem[];
   /** The shared words for the warning, with {name} slots filled in. */
@@ -507,6 +543,27 @@ export function unfinishedWords(key: string, slots?: Record<string, string | num
 /** How many pieces a list shows before "and N more". */
 export function unfinishedShown(): number {
   return window.SBFillForm?.UNFINISHED_SHOWN ?? 6;
+}
+
+/**
+ * A body with the snippets inside it put in place, from the same shared code
+ * the extension and the phone run, so the preview shows what will be sent.
+ * Unchanged until the engine has loaded.
+ */
+export function inlineSnippet(
+  body: string,
+  html: string | null,
+  rows: readonly SbImportRow[],
+  opts: { lang?: string; self?: readonly string[] } = {},
+): SbInlinedSnippet {
+  const api = window.SBFillForm;
+  if (!api?.inlineSnippet) return { body, html, problems: [], changed: false };
+  return api.inlineSnippet(body, html, rows, opts);
+}
+
+/** What went wrong with a snippet inside a snippet, in plain words. */
+export function importProblemText(problem: SbImportProblem): string {
+  return window.SBFillForm?.importProblemText(problem) ?? '';
 }
 
 /** The hint inside a menu's Other box; '' until the engine has loaded. */

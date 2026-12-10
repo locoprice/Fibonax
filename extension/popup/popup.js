@@ -1454,6 +1454,12 @@ function detailForm(body, lang){
   });
   var open=findSnip(expandedId);
   var layout=open ? detailLayout(open, lang, findVariants(open)) : '';
+  // A snippet inside it ({import: ::sig}) is put in place first, from this
+  // library, so its fields join the form (shared/fill-form.js inlineSnippet).
+  if(M.inlineSnippet){
+    var inl=M.inlineSnippet(body, layout||null, snips, { lang: lang||'', self: open && open.shortcut ? [open.shortcut] : [] });
+    body=inl.body; layout=inl.html||'';
+  }
   try{ return M.fillForm(body, detailFieldVals, { lang: lang||'', fieldFmt: detailFieldFmts, linked: detailLinked, other: other, formatted: layout||null, seasonOff: detailSeasonOff }); }
   catch(e){ return { fields:[], buttons:[], preview:body, errors:[], sections:[], layout:'flat', steps:[] }; }
 }

@@ -20,6 +20,8 @@
 //   {seasonal}  (the sentence of the occasion in season today, or nothing: shared/season.js)
 //   {my: name | company | job title}  (from the account of whoever uses it: shared/my-details.js)
 //   {cursor}  (prints nothing: where the caret lands once the text is in a field on a page)
+//   {import: ::shortcut}  (another snippet's text, put in by shared/fill-form.js inlineSnippets
+//                          before this engine runs; one that could not be put in prints nothing)
 //   {button label="Text" [trim=yes|no|left|right]}CODE{/button}  — action button
 //
 // {button} renders in the fill form, never in the output. CODE is one or more
@@ -769,6 +771,18 @@
   // MIRRORED in app/public/mobile/index.html (sbIsCursorHead), where it only
   // prints nothing: the phone copies text and has no caret to place.
   function _isCursorHead(tokLow) { return tokLow === 'cursor'; }
+
+  // ── SNIPPET INSIDE A SNIPPET ────────────────────────────────────
+  // {import: ::shortcut} stands for another snippet's whole text. It is put in
+  // BEFORE this engine sees the body (shared/fill-form.js, inlineSnippets),
+  // because only the surface knows the library. What reaches the engine is an
+  // import that could not be put in: no snippet with that shortcut, one that
+  // would bring itself back in, or one nested too deep. It prints nothing, is
+  // never a field, and alone on its line takes the line along, like {seasonal}.
+  //
+  // MIRRORED in app/public/mobile/index.html (sbIsImportHead), pinned by
+  // scripts/check-snippets.js.
+  function _isImportHead(tokLow) { return /^import\s*:/.test(tokLow); }
 
   // A private-use character: never typed, never in a body, printed by no font.
   var CURSOR_MARK = String.fromCharCode(0xE000);
@@ -1546,6 +1560,11 @@
           out = sDrop.out; i = sDrop.i;
           continue;
         }
+        if (_isImportHead(tokLow)) {
+          var iDrop = (html ? _dropQuietLineHtml : _dropQuietLine)(out, body, cl + 1, outer);
+          out = iDrop.out; i = iDrop.i;
+          continue;
+        }
         if (_isCursorHead(tokLow)) {
           var cur = subOpts._cursor;
           if (typeof _o.cursorMark === 'string' && _o.cursorMark !== '' && cur && !cur.used) {
@@ -2276,7 +2295,7 @@
         _isButtonHead(t.toLowerCase()) || _isCaseHead(t.toLowerCase()) ||
         _isGreetingHead(t.toLowerCase()) || _isPictureHead(t.toLowerCase()) ||
         _isSeasonalHead(t.toLowerCase()) || _isMyHead(t.toLowerCase()) ||
-        _isCursorHead(t.toLowerCase())) return '';
+        _isCursorHead(t.toLowerCase()) || _isImportHead(t.toLowerCase())) return '';
     var tokLow = t.toLowerCase();
     // A {gender:} token is not a field itself — it reads one, so surface that
     // field instead. It is usually declared elsewhere too; callers de-duplicate.

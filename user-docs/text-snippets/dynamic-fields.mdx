@@ -131,6 +131,18 @@ It works when the snippet is inserted on a web page: with a trigger, from the me
 - For a snippet with an email layout or a picture.
 - In the few editors that don't let the cursor be moved for you.
 
+## Snippet inside a snippet
+
+**Snippet inside**, under **Actions**, puts another snippet's text inside this one. Write a sign-off, an address or a standard closing once, and use it in many snippets. Change it in its own snippet, and every snippet that holds it changes too.
+
+- Click in the text where it should go, choose the snippet under **Snippet to put in**, then choose **Insert snippet**.
+- If that snippet has fields, they join this snippet's form. A snippet with nothing to fill becomes one to fill when it holds one that has fields. A field with the same name in both is one box, filled once.
+- The list under the button shows each snippet inside and which snippet it puts in. **Edit** changes the shortcut, **Remove** takes it out, and **Undo** follows both.
+- Snippets can go up to 5 inside each other. A snippet never goes inside itself, directly or through another one.
+- If no snippet has the shortcut, or it would go inside itself, nothing is put in its place. The preview says so while you write.
+
+It works everywhere a snippet is used: on a web page, in the extension popup and on your phone. Each one takes the other snippet in the same language when it has one.
+
 ## Fill from a pasted link
 
 In the side panel, **Fill from a pasted link** under **Actions** adds a new field that fills itself from a web page: type the word that comes before the value on the page, pick **Text**, **Number**, **Date** or **Choice**, and click **Add field**. The field is named after the word, like `CUSTOMER`. For a field already in the snippet, the Text, Number, Date/Time and Choice windows have the same **Fill from a pasted link** option. Either way, the form gets a box where you paste the page's link to fill the fields. See [Fill a form from a link](/text-snippets/fill-from-link).
@@ -168,5 +180,6 @@ You can also type fields straight into the body:
 | Choice with an Other answer | `{formmenu: Email,Phone; name=CHANNEL; other=Other}` |
 | Button | `{button label="10% off"}PRICE = PRICE * 0.9{/button}` |
 | Cursor position | `{cursor}` |
+| Snippet inside | `{import: ::signature}` |
 
 To repeat a field's answer elsewhere in the body, write its name in braces, like `{CLIENT}`.
