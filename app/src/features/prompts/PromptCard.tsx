@@ -4,6 +4,7 @@ import { Loader2, Pin, PinOff, Send, Trash2, Zap } from 'lucide-react';
 import { PromptIcon } from '@/components/shared/PromptIcon';
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
+import { SelectCheckbox } from '@/components/shared/SelectCheckbox';
 import { Card, CardContent } from '@/components/ui/card';
 import { SearchDetails } from '@/components/shared/SearchDetails';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -72,6 +73,8 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
   const markUsed = usePromptStore((s) => s.markUsed);
   const togglePin = usePromptStore((s) => s.togglePin);
   const removePrompt = usePromptStore((s) => s.removePrompt);
+  const selected = usePromptStore((s) => s.selectedIds.has(prompt.id));
+  const toggleSelectPrompt = usePromptStore((s) => s.toggleSelectPrompt);
   const pushPromptToNotion = usePromptStore((s) => s.pushPromptToNotion);
   const notionPushingIds = usePromptStore((s) => s.notionPushingIds);
   // The same team-only rule as the snippets' Notion column, and hidden for
@@ -156,6 +159,7 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
       onClick={() => openEditPrompt(prompt.id)}
       className={cn(
         'flex h-full cursor-pointer flex-col p-5 transition-all hover:border-primary/30 hover:shadow-md',
+        selected && 'border-primary/50 bg-primary-light/40',
         // Archived prompts dim, as archived snippets do: they are kept to be
         // restored, not to be used.
         prompt.review_status === 'archived' && 'opacity-50',
@@ -169,6 +173,11 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
       {/* Header row */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
+          <SelectCheckbox
+            checked={selected}
+            label={`Select ${prompt.name}`}
+            onChange={() => toggleSelectPrompt(prompt.id)}
+          />
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-light text-primary">
             <PromptIcon className="h-4 w-4" />
           </div>

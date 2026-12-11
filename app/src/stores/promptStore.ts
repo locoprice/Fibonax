@@ -66,6 +66,14 @@ interface PromptStore {
   folderShares: Map<string, FolderShareInfo>;
   /** Selected folder filter; null = "All prompts". */
   selectedFolderId: string | null;
+  /** IDs of the cards ticked for a bulk action. */
+  selectedIds: Set<string>;
+  bulkMoving: boolean;
+  bulkDeleting: boolean;
+  toggleSelectPrompt: (id: string) => void;
+  clearSelection: () => void;
+  bulkMovePrompts: (ids: string[], folderId: string | null) => Promise<void>;
+  bulkDeletePrompts: (ids: string[]) => Promise<void>;
   load: () => Promise<void>;
   setFilters: (patch: Partial<PromptFilters>) => void;
   setSortBy: (column: PromptSortColumn) => void;
@@ -126,6 +134,9 @@ export const usePromptStore = create<PromptStore>((set, get) => ({
   folders: [],
   folderShares: new Map<string, FolderShareInfo>(),
   selectedFolderId: null,
+  selectedIds: new Set<string>(),
+  bulkMoving: false,
+  bulkDeleting: false,
   versions: [],
   versionsPromptId: null,
   versionsLoading: false,
@@ -252,10 +263,70 @@ export const usePromptStore = create<PromptStore>((set, get) => ({
     }
   },
 
+  toggleSelectPrompt: (id) =>
+    set((s) => {
+      const next = new Set(s.selectedIds);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return { selectedIds: next };
+    }),
+
+  clearSelection: () => set({ selectedIds: new Set<string>() }),
+
+  bulkMovePrompts: async (ids, folderId) => {
+    if (ids.length === 0) return;
+    const preState = get().prompts;
+    set((s) => ({
+      prompts: s.prompts.map((p) => (ids.includes(p.id) ? { ...p, folder_id: folderId } : p)),
+      bulkMoving: true,
+    }));
+    try {
+      await promptsApi.bulkMovePrompts(ids, folderId);
+      // Read back: moving into a team folder changes who owns the row.
+      set({
+        prompts: await promptsApi.listPrompts(),
+        selectedIds: new Set<string>(),
+        bulkMoving: false,
+        error: null,
+      });
+    } catch (err) {
+      set({
+        prompts: preState,
+        bulkMoving: false,
+        error: err instanceof Error ? err.message : 'Failed to move prompts',
+      });
+      throw err;
+    }
+  },
+
+  bulkDeletePrompts: async (ids) => {
+    if (ids.length === 0) return;
+    const preState = get().prompts;
+    set((s) => ({
+      prompts: s.prompts.filter((p) => !ids.includes(p.id)),
+      bulkDeleting: true,
+    }));
+    try {
+      await promptsApi.bulkDeletePrompts(ids);
+      set({ selectedIds: new Set<string>(), bulkDeleting: false, error: null });
+    } catch (err) {
+      set({
+        prompts: preState,
+        bulkDeleting: false,
+        error: err instanceof Error ? err.message : 'Failed to delete prompts',
+      });
+      throw err;
+    }
+  },
+
   removePrompt: async (id) => {
     try {
       await promptsApi.deletePrompt(id);
-      set((s) => ({ prompts: s.prompts.filter((p) => p.id !== id), error: null }));
+      set((s) => {
+        const selectedIds = new Set(s.selectedIds);
+        selectedIds.delete(id);
+        return { prompts: s.prompts.filter((p) => p.id !== id), selectedIds, error: null };
+      });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : 'Failed to delete prompt' });
       throw err;

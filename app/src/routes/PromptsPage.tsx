@@ -10,6 +10,7 @@ import { useTeamLastUseRefresh } from '@/components/shared/TeamLastUseLine';
 import { Button } from '@/components/ui/button';
 import { LabelManagerDialog } from '@/features/labels/LabelManagerDialog';
 import { LibraryButton, LibraryDialog, LibraryEmptyActions } from '@/features/library/LibraryDialog';
+import { PromptBulkBar } from '@/features/prompts/PromptBulkBar';
 import { PromptCard } from '@/features/prompts/PromptCard';
 import { PromptBlockEditor } from '@/features/prompts/PromptBlockEditor';
 import { PromptFilters } from '@/features/prompts/PromptFilters';
@@ -124,6 +125,7 @@ export function PromptsPage() {
 
       <div className="flex min-w-0 flex-col gap-4">
         <PromptFilters onManageLabels={openLabelManager} />
+        <PromptBulkBar />
 
         {loading && prompts.length === 0 ? (
           <LoadingBlock what="prompts" />
