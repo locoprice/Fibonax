@@ -18,7 +18,7 @@
 // 2. The price is chosen here: the founding price only for an account created
 //    by the Founding Members deadline (isFoundingMember, billing.ts).
 // 3. One Stripe customer per account, kept in app_metadata.stripe_customer_id
-//    through billing_set_customer (20261210120000_billing_stripe.sql).
+//    through billing_set_customer (20261211120000_billing_stripe.sql).
 // 4. Pro cannot be bought twice: a running subscription answers 409.
 // 5. Every price includes VAT. Stripe Tax is switched on with STRIPE_TAX=on
 //    once the owners have registered for it; until then no tax is calculated.

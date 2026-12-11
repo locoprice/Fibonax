@@ -24,7 +24,7 @@
 -- make themselves Pro.
 --
 -- Additive: no existing table, policy or function is touched.
--- Undo: services/supabase/rollbacks/20261210120000_billing_stripe.undo.sql
+-- Undo: services/supabase/rollbacks/20261211120000_billing_stripe.undo.sql
 
 create or replace function public.billing_set_customer(p_user uuid, p_customer text)
 returns text

@@ -31,7 +31,7 @@ The functions look prices up by lookup key, so test mode and live mode keep thei
 
 All three talk to Stripe through `_shared/stripe.ts`, pinned to API version `2026-08-26.dahlia`.
 
-Pro is only ever moved later (`billing_extend_pro`, `20261210120000_billing_stripe.sql`), to the end of the paid period plus 3 days (`PRO_GRACE_DAYS`) for a renewal the bank retries. A cancelled subscription is not written: Pro lapses on its own when `pro_until` passes. This keeps the month Refer a friend adds.
+Pro is only ever moved later (`billing_extend_pro`, `20261211120000_billing_stripe.sql`), to the end of the paid period plus 3 days (`PRO_GRACE_DAYS`) for a renewal the bank retries. A cancelled subscription is not written: Pro lapses on its own when `pro_until` passes. This keeps the month Refer a friend adds.
 
 ## Secrets (owners only, never in the repository or the chat)
 
@@ -50,11 +50,11 @@ Supabase > Edge Functions > Secrets:
 
 ## Order of deploy
 
-1. Apply `20261210120000_billing_stripe.sql` (after its rolled-back trial on live).
+1. Apply `20261211120000_billing_stripe.sql` (after its rolled-back trial on live).
 2. Deploy `stripe-webhook` (`verify_jwt` off), `start-payment` and `billing-portal` (`verify_jwt` on).
 3. Register the webhook, set the secrets, test with card `4242 4242 4242 4242`.
 
-Undo: remove the three functions, then `services/supabase/rollbacks/20261210120000_billing_stripe.undo.sql`.
+Undo: remove the three functions, then `services/supabase/rollbacks/20261211120000_billing_stripe.undo.sql`.
 
 ## The screens (built, switched off)
 
@@ -70,7 +70,7 @@ The live Stripe account is not open yet (payments and payouts are paused; the ow
 2. Register the live webhook endpoint, set `STRIPE_SECRET_KEY` (`sk_live_…`) and `STRIPE_WEBHOOK_SECRET`; save the live customer portal configuration (cancel at period end, invoices, card).
 3. Stripe Tax registrations (EU OSS) with the accountant, then `STRIPE_TAX=on`. Turn on Smart Retries (Billing > Revenue recovery).
 4. Terms of sale (14-day withdrawal waiver for digital content) and the privacy policy lines for payments (Stripe, the customer id, invoices kept for the books). Alessandro approves.
-5. Trial `20261210120000_billing_stripe.sql` on live in a rolled-back block, apply it, deploy the three functions and the new `delete-account`.
+5. Trial `20261211120000_billing_stripe.sql` on live in a rolled-back block, apply it, deploy the three functions and the new `delete-account`.
 6. One real Pro purchase and refund by Valentina herself.
 7. Set `BILLING_OPEN` to `true` (dashboard and phone), move `docs/pro-features/plans-and-billing.mdx` to `user-docs/settings/plans-and-billing.mdx` (remove its top comment), add it to `docs.json` and `docs/USER_DOCS.md`.
 

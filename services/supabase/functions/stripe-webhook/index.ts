@@ -19,7 +19,7 @@
 //    so Stripe's retries and repeated events change nothing.
 // 2. What a pack gives is read from billing.ts by the plan the payment page wrote,
 //    never from a number in the event.
-// 3. Pro only moves later (billing_extend_pro, 20261210120000_billing_stripe.sql).
+// 3. Pro only moves later (billing_extend_pro, 20261211120000_billing_stripe.sql).
 //    A cancelled subscription is not written: Pro lapses when pro_until passes.
 // 4. A failure to write answers 500, so Stripe tries again later.
 //
