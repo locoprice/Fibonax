@@ -17,7 +17,7 @@
 // 1. Credited once. A purchase goes through fibotoken_credit keyed on the
 //    PaymentIntent id, a refund on the Refund id (20261118120000_fibotokens.sql),
 //    so Stripe's retries and repeated events change nothing.
-// 2. What a pack gives is read from billing.ts by the plan the checkout wrote,
+// 2. What a pack gives is read from billing.ts by the plan the payment page wrote,
 //    never from a number in the event.
 // 3. Pro only moves later (billing_extend_pro, 20261210120000_billing_stripe.sql).
 //    A cancelled subscription is not written: Pro lapses when pro_until passes.
@@ -65,6 +65,12 @@ async function credit(user: string, tokens: number, reason: 'purchase' | 'refund
     p_ref: ref,
     p_note: note,
   });
+  if (error?.message?.includes('no such account')) {
+    // The account was deleted after paying: there is no balance left to change.
+    // Answering 200 stops Stripe retrying an event that can never apply.
+    console.error(`stripe-webhook: ${reason} ${ref} names an account that no longer exists (${user})`);
+    return { status: 200, note: 'account_gone' };
+  }
   if (error) {
     console.error(`stripe-webhook: fibotoken_credit ${reason} ${ref} for ${user} failed: ${error.message}`);
     return { status: 500, note: 'credit_failed' };
@@ -112,6 +118,10 @@ async function proPaid(eventInvoice: Obj): Promise<Outcome> {
     return { status: 200, note: 'unreadable_invoice' };
   }
   const { error } = await db.rpc('billing_extend_pro', { p_user: userId, p_until: until.toISOString() });
+  if (error?.message?.includes('no such account')) {
+    console.error(`stripe-webhook: paid invoice ${invoiceId} names an account that no longer exists (${userId})`);
+    return { status: 200, note: 'account_gone' };
+  }
   if (error) {
     console.error(`stripe-webhook: billing_extend_pro for ${userId} failed: ${error.message}`);
     return { status: 500, note: 'pro_failed' };

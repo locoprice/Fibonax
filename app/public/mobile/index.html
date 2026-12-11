@@ -15688,7 +15688,7 @@ function syncPictureRow(){
   row.setAttribute('aria-disabled',pictureOn()&&!picReading?'false':'true');
   row.setAttribute('aria-busy',picReading?'true':'false');
   /* A phone has no hover, so a locked row says why in plain sight. */
-  document.getElementById('sb-cap-pic-d').textContent=!pictureOn()?PRO_SOON_LABEL
+  document.getElementById('sb-cap-pic-d').textContent=!pictureOn()?proLockLabel()
     :picReading?'Reading the picture…':'A screenshot or a photo becomes text to check';
   document.getElementById('sb-cap-tip').textContent=pictureOn()?'':PICTURE_TIP;
   // Saving in the middle of a reading would leave its text behind.
@@ -15854,7 +15854,7 @@ function saveCapture(){
   });
   /* Read a picture: locked, a tap only says why. */
   document.getElementById('sb-cap-pic').addEventListener('click',function(){
-    if(!pictureOn()){showToast(PRO_SOON_LABEL);return;}
+    if(!pictureOn()){showToast(proLockLabel());return;}
     if(picReading||capSaving)return;
     document.getElementById('sb-cap-file').click();
   });
@@ -17350,6 +17350,11 @@ var ASK_COVERAGE=[
    PRO_SOON_LABEL and the 'ask' switch in app/src/lib/proFeatures.ts:
    scripts/check-pro-gate.js. */
 var PRO_SOON_LABEL='Available to Pro users soon';
+/* Once payments are live a locked feature says where to upgrade instead.
+   Keep in step with BILLING_OPEN in app/src/lib/billing.ts. */
+var BILLING_OPEN=false;
+var PRO_UPGRADE_LABEL='Upgrade to Pro at app.fibonax.com';
+function proLockLabel(){return BILLING_OPEN?PRO_UPGRADE_LABEL:PRO_SOON_LABEL;}
 var ASK_AVAILABLE=true;
 function askOn(){return ASK_AVAILABLE&&isProAccount();}
 var ASK_ERRORS={
@@ -19489,7 +19494,7 @@ function openSearchWindow(text){
       },
       ask:{
         /* Read each time it is drawn: an account can become Pro mid-visit. */
-        get locked(){return askOn()?'':PRO_SOON_LABEL;},
+        get locked(){return askOn()?'':proLockLabel();},
         minLength:ASK_MIN,
         /* The answer has its own sheet on the phone: the window makes way for it. */
         show:function(el,question){sbSearchWindow.close();openAsk(question);},

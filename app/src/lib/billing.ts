@@ -1,0 +1,109 @@
+/**
+ * Plan & billing: what a person sees about their plan, and the words around it.
+ *
+ * What is sold and who is Pro are decided on the server (docs/PAYMENTS.md,
+ * services/supabase/functions/_shared/billing.ts, is_pro()). This file holds
+ * the switch, the words, and how the dashboard reads the account's plan and
+ * the page Stripe sends a person back to.
+ *
+ * SWITCHED OFF until payments are live: the live Stripe account is not open
+ * yet. While off, Plan & billing shows the plan and says Upgrade is coming, no
+ * request leaves the dashboard, and locked AI features keep saying "Available
+ * to Pro users soon". Turning it on: docs/PAYMENTS.md ("Going live").
+ */
+
+import { PRO_SOON_LABEL, isProPlan } from '@/lib/proFeatures';
+
+// Typed `boolean`, not left to infer `false`, so every call site reads as a
+// live condition instead of dead code.
+export const BILLING_OPEN: boolean = false;
+
+/** Pinned to PRICING (scripts/templates/pricing.html) by scripts/check-billing-config.js. */
+export const PRO_PRICE_TEXT = '€9.90';
+
+export const BILLING_TEXT = {
+  tab: 'Plan & billing',
+  title: 'Your plan',
+  lead: 'See your plan, upgrade to Pro, and manage your invoices and card.',
+  freePlan: 'Free',
+  proPlan: 'Pro',
+  freeLine: 'Every day you get free uses of snippets, prompts and Brains.',
+  proFeatures: [
+    'Unlimited snippets, prompts and Brains. Pro uses are never counted.',
+    'The AI features: FiboChat, Draft with AI, Translate, Suggest labels and Improve with AI.',
+  ],
+  price: `${PRO_PRICE_TEXT} a month, VAT included. Cancel any time.`,
+  upgrade: 'Upgrade to Pro',
+  upgradeSoon: 'Upgrade is coming soon',
+  manage: 'Manage billing',
+  manageHelp: 'Invoices, your card, and cancelling, on a secure Stripe page.',
+  opening: 'Opening…',
+  lapsed: (date: string) => `Your Pro plan ended on ${date}.`,
+  active: (date: string) => `Your Pro access runs until ${date}.`,
+  activeHelp: 'It renews by itself. If you cancel, you keep Pro until this date.',
+  cancelledReturn: 'No payment was taken. You can upgrade whenever you like.',
+  waiting: 'Payment received. Switching on Pro…',
+  proOn: 'You are on Pro. Thank you!',
+  proLate:
+    'Payment received. Pro can take a minute to show. Reload this page if it is not on yet.',
+  alreadySubscribed: 'You already have Pro. Use Manage billing to change it.',
+  unavailable: 'Payments are not available right now. Try again later.',
+  failed: 'Could not open the payment page. Nothing was charged. Try again.',
+  noCustomer: 'There is nothing to manage yet.',
+} as const;
+
+/** Where a locked Pro feature points once billing is open. */
+export const PRO_UPGRADE_LABEL = 'Upgrade to Pro in Settings';
+
+/**
+ * What every locked Pro control says on hover and to screen readers: "Available
+ * to Pro users soon" until payments are live, then where to upgrade. The phone
+ * carries its own copy (proLockLabel in app/public/mobile/index.html).
+ */
+export function proLockLabel(): string {
+  return BILLING_OPEN ? PRO_UPGRADE_LABEL : PRO_SOON_LABEL;
+}
+
+export interface BillingView {
+  /** Pro right now. */
+  isPro: boolean;
+  /** The date Pro access ends, when the account has one. */
+  until: Date | null;
+  /** Was Pro once and the date has passed. */
+  lapsed: boolean;
+  /** Has paid through Stripe: the portal has something to show. */
+  hasCustomer: boolean;
+}
+
+/** Reads the plan from the account's app_metadata, the same rule as is_pro(). */
+export function readBilling(
+  appMetadata: Record<string, unknown> | null | undefined,
+  now: number = Date.now(),
+): BillingView {
+  const meta = appMetadata ?? {};
+  const raw = typeof meta.pro_until === 'string' ? Date.parse(meta.pro_until) : NaN;
+  const until = Number.isFinite(raw) ? new Date(raw) : null;
+  const isPro = isProPlan(appMetadata, now);
+  return {
+    isPro,
+    until,
+    lapsed: !isPro && meta.plan === 'pro' && until !== null,
+    hasCustomer: typeof meta.stripe_customer_id === 'string' && meta.stripe_customer_id.length > 0,
+  };
+}
+
+export type BillingReturn = 'done' | 'cancelled';
+
+/** What Stripe sent the person back with: `?billing=done` or `?billing=cancelled`. */
+export function readBillingReturn(params: URLSearchParams): BillingReturn | null {
+  const value = params.get('billing');
+  return value === 'done' || value === 'cancelled' ? value : null;
+}
+
+/** The sentence for a Stripe error code from start-payment or billing-portal. */
+export function billingErrorMessage(code: string): string {
+  if (code === 'already_subscribed') return BILLING_TEXT.alreadySubscribed;
+  if (code === 'payments_unavailable') return BILLING_TEXT.unavailable;
+  if (code === 'no_customer') return BILLING_TEXT.noCustomer;
+  return BILLING_TEXT.failed;
+}

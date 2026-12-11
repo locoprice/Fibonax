@@ -1,5 +1,5 @@
 -- Undo 20261210120000_billing_stripe.sql.
--- Remove the create-checkout and stripe-webhook functions first: they call these.
+-- Remove the start-payment and stripe-webhook functions first: they call these.
 -- The keys already written to app_metadata (stripe_customer_id, plan, pro_until)
 -- stay; Pro still lapses on its own when pro_until passes.
 

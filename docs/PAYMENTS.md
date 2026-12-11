@@ -15,7 +15,7 @@ The numbers come from `PRICING` in `scripts/templates/pricing.html`. `PLANS` in 
 | `pack100` | `fibotoken_pack100` | `fibotoken_pack100` | €100 | €80 | 11,000 FiboTokens |
 | `pro` | `fibonax_pro` | `fibonax_pro_monthly` | €9.90 a month | none | Pro (`is_pro()`) |
 
-Every price is in euros with `tax_behavior = inclusive`. A Founding Member is an account created by 2026-12-31 23:59:59 Italian time (`FOUNDING_DEADLINE`, same as `PRICING.deadline`); `create-checkout` picks their price from `auth.users.created_at`, so no flag is stored.
+Every price is in euros with `tax_behavior = inclusive`. A Founding Member is an account created by 2026-12-31 23:59:59 Italian time (`FOUNDING_DEADLINE`, same as `PRICING.deadline`); `start-payment` picks their price from `auth.users.created_at`, so no flag is stored.
 
 The functions look prices up by lookup key, so test mode and live mode keep their own price ids and none is written in the code. **Test mode:** the four products and seven prices were made in the *Fibonax sandbox* on 2026-12-10. **Live mode:** make the same products and prices, with the same ids and lookup keys, before the first sale. The product tax code is left to the default in Stripe Tax settings: the owners confirm it with the accountant.
 
@@ -23,7 +23,7 @@ The functions look prices up by lookup key, so test mode and live mode keep thei
 
 | Function | `verify_jwt` | What it does |
 |---|---|---|
-| `create-checkout` | on | `POST { plan, from? }` → `{ url }` of a Stripe Checkout page. Founding price chosen here; one Stripe customer per account (`billing_set_customer`); a second Pro subscription is refused (409 `already_subscribed`). |
+| `start-payment` | on | `POST { plan, from? }` → `{ url }` of a Stripe Checkout page. Founding price chosen here; one Stripe customer per account (`billing_set_customer`); a second Pro subscription is refused (409 `already_subscribed`). |
 | `stripe-webhook` | **off** (Stripe sends no sign-in; every call is checked by its `Stripe-Signature`) | Credits a paid pack with `fibotoken_credit` (ref = PaymentIntent id), extends Pro on every paid invoice with `billing_extend_pro`, takes back a refunded pack's share (ref = Refund id). |
 | `billing-portal` | on | `POST { from? }` → `{ url }` of the Stripe customer portal for the caller's own customer. 404 `no_customer` if they never paid. |
 
@@ -51,13 +51,32 @@ Supabase > Edge Functions > Secrets:
 ## Order of deploy
 
 1. Apply `20261210120000_billing_stripe.sql` (after its rolled-back trial on live).
-2. Deploy `stripe-webhook` (`verify_jwt` off), `create-checkout` and `billing-portal` (`verify_jwt` on).
+2. Deploy `stripe-webhook` (`verify_jwt` off), `start-payment` and `billing-portal` (`verify_jwt` on).
 3. Register the webhook, set the secrets, test with card `4242 4242 4242 4242`.
 
 Undo: remove the three functions, then `services/supabase/rollbacks/20261210120000_billing_stripe.undo.sql`.
 
+## The screens (built, switched off)
+
+Settings > **Plan & billing** and the "Upgrade to Pro" words on locked features are built and switched off with `BILLING_OPEN` (`app/src/lib/billing.ts` and the phone's copy). See `docs/pro-features/README.md`, "Plan & billing".
+
+`start-payment` sends the person back to `https://app.fibonax.com/settings?tab=billing&billing=done` (or `=cancelled`). `billing-portal` returns to the same tab. `delete-account` cancels a running subscription first and refuses to delete if Stripe cannot be reached.
+
+## Going live
+
+The live Stripe account is not open yet (payments and payouts are paused; the owners are working with Stripe support). Until it is, everything is built and tested in the sandbox only.
+
+1. Live Stripe account open and verified. Make the same products and prices as in the table above, in live mode.
+2. Register the live webhook endpoint, set `STRIPE_SECRET_KEY` (`sk_live_…`) and `STRIPE_WEBHOOK_SECRET`; save the live customer portal configuration (cancel at period end, invoices, card).
+3. Stripe Tax registrations (EU OSS) with the accountant, then `STRIPE_TAX=on`. Turn on Smart Retries (Billing > Revenue recovery).
+4. Terms of sale (14-day withdrawal waiver for digital content) and the privacy policy lines for payments (Stripe, the customer id, invoices kept for the books). Alessandro approves.
+5. Trial `20261210120000_billing_stripe.sql` on live in a rolled-back block, apply it, deploy the three functions and the new `delete-account`.
+6. One real Pro purchase and refund by Valentina herself.
+7. Set `BILLING_OPEN` to `true` (dashboard and phone), move `docs/pro-features/plans-and-billing.mdx` to `user-docs/settings/plans-and-billing.mdx` (remove its top comment), add it to `docs.json` and `docs/USER_DOCS.md`.
+
+**Founding Members.** Founding pricing ends 2026-12-31 23:59:59 Italian time, and `start-payment` decides it from the account's creation date. If live payments are not ready by then, nobody can pay at that price in time. Owner decision needed: either extend `FOUNDING_DEADLINE` and `PRICING.deadline` together (the gate keeps them equal) or grant founding terms by hand.
+
 ## Still open
 
-- Step 3: the Balance card and Buy window (dashboard, popup, phone) that call `create-checkout` and `billing-portal`, and every surface calling `fibotoken_spend`.
-- Delete account (`delete-account`) does not cancel a running Stripe subscription yet: add it before launch.
+- FiboToken packs (January): the Balance card and Buy window (dashboard, popup, phone) that call `start-payment` with a pack, and every surface calling `fibotoken_spend`.
 - Refer a friend (`20261118130000_referrals.sql`) can be applied once Pro is paid through Stripe.

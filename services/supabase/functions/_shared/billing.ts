@@ -1,5 +1,5 @@
 // billing.ts · what Fibonax sells through Stripe, and the rules every payment
-// function follows. One place, read by create-checkout, stripe-webhook and
+// function follows. One place, read by start-payment, stripe-webhook and
 // billing-portal, and pinned to the pricing page by scripts/check-billing-config.js
 // (the euros, the FiboTokens and the Founding Members deadline must match
 // PRICING in scripts/templates/pricing.html).
@@ -36,6 +36,22 @@ export const PLANS = {
 } as const;
 
 export type PlanId = keyof typeof PLANS;
+
+/** Subscription states that still bill or may still bill: these are cancelled when an account is deleted. */
+export const LIVE_SUBSCRIPTION_STATUSES: readonly string[] = ['active', 'trialing', 'past_due', 'unpaid', 'paused'];
+
+/** Where Stripe sends the person back to. The dashboard opens Settings on the Plan & billing tab. */
+export const RETURN_PAGES = {
+  settings: 'https://app.fibonax.com/settings?tab=billing',
+  mobile: 'https://fibonax.com/mobile/',
+} as const;
+
+/** A return page with the outcome added: `?…&billing=done`. */
+export function returnUrl(page: string, params: Record<string, string>): string {
+  const url = new URL(page);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url.toString();
+}
 
 export function isPlanId(raw: unknown): raw is PlanId {
   return typeof raw === 'string' && Object.prototype.hasOwnProperty.call(PLANS, raw);

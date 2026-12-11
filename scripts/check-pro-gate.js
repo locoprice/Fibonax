@@ -55,6 +55,24 @@ const label = (LIB.match(/export const PRO_SOON_LABEL = '([^']+)'/) || [])[1];
 check('the dashboard label is "Available to Pro users soon"', label === 'Available to Pro users soon', String(label));
 check('the phone shows the same words', MOBILE.includes("var PRO_SOON_LABEL='" + label + "';"));
 
+// ── 1a. One switch for "Upgrade to Pro" ─────────────────────────────────────
+// While payments are closed every lock says "Available to Pro users soon". When
+// BILLING_OPEN (app/src/lib/billing.ts) is turned on, every lock says where to
+// upgrade instead, on the dashboard and on the phone together.
+const BILLING = read('app/src/lib/billing.ts');
+const billingOpen = (BILLING.match(/export const BILLING_OPEN: boolean = (true|false);/) || [])[1];
+check('the dashboard declares BILLING_OPEN', billingOpen !== undefined);
+check('the phone\'s BILLING_OPEN is the dashboard\'s', MOBILE.includes('var BILLING_OPEN=' + billingOpen + ';'));
+check('the phone points a locked feature at the dashboard once billing is open',
+  MOBILE.includes("var PRO_UPGRADE_LABEL='Upgrade to Pro at app.fibonax.com';") &&
+  MOBILE.includes('function proLockLabel(){return BILLING_OPEN?PRO_UPGRADE_LABEL:PRO_SOON_LABEL;}'));
+check('the dashboard points a locked feature at Settings once billing is open',
+  BILLING.includes("export const PRO_UPGRADE_LABEL = 'Upgrade to Pro in Settings';") &&
+  BILLING.includes('return BILLING_OPEN ? PRO_UPGRADE_LABEL : PRO_SOON_LABEL;'));
+check('every locked control on the dashboard draws the lock through proLockLabel',
+  read('app/src/components/shared/ProSoon.tsx').includes('{proLockLabel()}') &&
+  read('app/src/components/shared/ProSoon.tsx').includes('label={proLockLabel()}'));
+
 // ── 1b. One answer to a free account ────────────────────────────────────────
 // The AI edge functions refuse an account that is not Pro (is_pro,
 // 20261028150000_pro_plan.sql). The dashboard and the phone say why in the
@@ -117,16 +135,16 @@ for (const [feature, file] of ENTRY_POINTS) {
 const PALETTE = read('extension/shared/command-palette.js');
 const PALETTE_HOST = read('app/src/features/search/CommandPalette.tsx');
 check('CommandPalette.tsx reads the ask switch and hands the search window the lock',
-  /get locked\(\) \{\s*return isProFeatureAvailable\('ask'\) \? '' : PRO_SOON_LABEL;\s*\}/.test(PALETTE_HOST));
-check('the phone hands the search window the same lock', MOBILE.includes("get locked(){return askOn()?'':PRO_SOON_LABEL;}"));
+  /get locked\(\) \{\s*return isProFeatureAvailable\('ask'\) \? '' : proLockLabel\(\);\s*\}/.test(PALETTE_HOST));
+check('the phone hands the search window the same lock', MOBILE.includes("get locked(){return askOn()?'':proLockLabel();}"));
 check('the search window shows the lock in plain sight', PALETTE.includes("'<p class=\"sbcp-ask-lock\">' + esc(locked) + '</p>'"));
 check('the search window asks nothing while the lock is on', PALETTE.includes('if (!cfg.ask || cfg.ask.locked || text.length < askMin()) return;'));
 check('the phone guards the question before any request', /function openAsk\(question\)\{\s*if\(!askOn\(\)\)return;/.test(MOBILE));
-check('the phone says the label in plain sight, since a phone has no hover', MOBILE.includes(':PRO_SOON_LABEL;'));
+check('the phone says the label in plain sight, since a phone has no hover', MOBILE.includes(':proLockLabel();') || MOBILE.includes('?proLockLabel()'));
 check('the phone reads no picture while its switch is off', /function readPicture\(file\)\{\s*if\(!pictureOn\(\)\|\|/.test(MOBILE));
-check('a tap on the locked Read a picture row says the label', MOBILE.includes("if(!pictureOn()){showToast(PRO_SOON_LABEL);return;}"));
+check('a tap on the locked Read a picture row says the label', MOBILE.includes("if(!pictureOn()){showToast(proLockLabel());return;}"));
 check('the locked Read a picture row shows the lock and the label in plain sight',
-  MOBILE.includes('class="cap-pic-lock"') && MOBILE.includes("textContent=!pictureOn()?PRO_SOON_LABEL"));
+  MOBILE.includes('class="cap-pic-lock"') && MOBILE.includes("textContent=!pictureOn()?proLockLabel()"));
 check('while locked, Save to Brain says how to copy a picture\'s text without it', MOBILE.includes("textContent=pictureOn()?'':PICTURE_TIP;"));
 
 // ── 4. A request leaves from one place only ────────────────────────────────

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Lock } from 'lucide-react';
 import { Tooltip, type TooltipPlacement } from '@/components/ui/tooltip';
-import { PRO_SOON_LABEL } from '@/lib/proFeatures';
+import { proLockLabel } from '@/lib/billing';
 import { cn } from '@/lib/utils';
 
 // A feature that needs Pro, shown where it will live: dimmed, with a lock, and
@@ -19,7 +19,7 @@ export function ProSoonLock({ className }: { className?: string }) {
   return (
     <>
       <Lock className={cn('h-3 w-3 shrink-0', className)} aria-hidden />
-      <span className="sr-only">{PRO_SOON_LABEL}</span>
+      <span className="sr-only">{proLockLabel()}</span>
     </>
   );
 }
@@ -39,7 +39,7 @@ interface ProSoonProps {
  */
 export function ProSoon({ children, className, placement = 'top' }: ProSoonProps) {
   return (
-    <Tooltip label={PRO_SOON_LABEL} placement={placement} className={className}>
+    <Tooltip label={proLockLabel()} placement={placement} className={className}>
       {children}
     </Tooltip>
   );

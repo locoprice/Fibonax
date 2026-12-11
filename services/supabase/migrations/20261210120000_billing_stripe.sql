@@ -1,6 +1,6 @@
 -- FiboTokens · step 2 of the system: payments through Stripe.
 --
--- Two small writers for the payment functions (create-checkout and
+-- Two small writers for the payment functions (start-payment and
 -- stripe-webhook), both service role only. FiboTokens themselves are credited
 -- through fibotoken_credit (20261118120000_fibotokens.sql), keyed on the
 -- payment id, so this file touches no balance.

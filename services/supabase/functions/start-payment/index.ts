@@ -1,5 +1,5 @@
-// create-checkout — Supabase Edge Function (Deno)
-// Opens a Stripe Checkout page for one thing Fibonax sells: a FiboToken pack
+// start-payment — Supabase Edge Function (Deno)
+// Opens Stripe's payment page for one thing Fibonax sells: a FiboToken pack
 // or Pro. The person pays on Stripe's own page; nothing about the card ever
 // reaches Fibonax. What they bought is credited by stripe-webhook once Stripe
 // says the payment went through, never here.
@@ -29,7 +29,15 @@
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY   injected
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
-import { isFoundingMember, isPlanId, PLANS, priceLookupKey } from '../_shared/billing.ts';
+import {
+  isFoundingMember,
+  isPlanId,
+  LIVE_SUBSCRIPTION_STATUSES,
+  PLANS,
+  priceLookupKey,
+  RETURN_PAGES,
+  returnUrl,
+} from '../_shared/billing.ts';
 import { stripe, StripeError } from '../_shared/stripe.ts';
 
 const CORS_HEADERS = {
@@ -41,12 +49,6 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const TAX_ON = Deno.env.get('STRIPE_TAX') === 'on';
-
-/** Where the person comes back to after paying or leaving the page. */
-const RETURN_PAGES = {
-  settings: 'https://app.fibonax.com/settings',
-  mobile: 'https://fibonax.com/mobile/',
-} as const;
 
 type StripeList<T> = { data: T[] };
 
@@ -89,7 +91,7 @@ Deno.serve(async (req: Request) => {
     });
     const priceId = prices.data[0]?.id;
     if (!priceId) {
-      console.error(`create-checkout: no active Stripe price with lookup key ${lookupKey}`);
+      console.error(`start-payment: no active Stripe price with lookup key ${lookupKey}`);
       return json({ error: 'payments_unavailable' }, 503);
     }
 
@@ -109,7 +111,7 @@ Deno.serve(async (req: Request) => {
         p_customer: created.id,
       });
       if (keepError || typeof kept !== 'string') {
-        console.error(`create-checkout: could not keep customer for ${user.id}: ${keepError?.message}`);
+        console.error(`start-payment: could not keep customer for ${user.id}: ${keepError?.message}`);
         return json({ error: 'stripe_failed' }, 502);
       }
       customer = kept;
@@ -121,7 +123,7 @@ Deno.serve(async (req: Request) => {
         status: 'all',
         limit: 20,
       });
-      if (running.data.some((s) => ['active', 'trialing', 'past_due', 'unpaid'].includes(s.status))) {
+      if (running.data.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))) {
         return json({ error: 'already_subscribed' }, 409);
       }
     }
@@ -133,8 +135,8 @@ Deno.serve(async (req: Request) => {
       client_reference_id: user.id,
       line_items: [{ price: priceId, quantity: 1 }],
       metadata,
-      success_url: `${returnPage}?billing=done&plan=${plan}`,
-      cancel_url: `${returnPage}?billing=cancelled`,
+      success_url: returnUrl(returnPage, { billing: 'done', plan }),
+      cancel_url: returnUrl(returnPage, { billing: 'cancelled' }),
       automatic_tax: { enabled: TAX_ON },
       customer_update: TAX_ON ? { address: 'auto', name: 'auto' } : null,
       billing_address_collection: TAX_ON ? 'required' : null,
@@ -145,10 +147,10 @@ Deno.serve(async (req: Request) => {
     return json({ url: session.url }, 200);
   } catch (err) {
     if (err instanceof StripeError && err.code === 'missing_key') {
-      console.error('create-checkout: STRIPE_SECRET_KEY is not set');
+      console.error('start-payment: STRIPE_SECRET_KEY is not set');
       return json({ error: 'payments_unavailable' }, 503);
     }
-    console.error(`create-checkout: ${plan} for ${user.id} failed: ${(err as Error).message}`);
+    console.error(`start-payment: ${plan} for ${user.id} failed: ${(err as Error).message}`);
     return json({ error: 'stripe_failed' }, 502);
   }
 });

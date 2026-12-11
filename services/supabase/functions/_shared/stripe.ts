@@ -28,7 +28,7 @@ function secretKey(): string {
 }
 
 async function call<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   params: Parameters<typeof formEncode>[0] = {},
   idempotencyKey?: string,
@@ -40,7 +40,7 @@ async function call<T>(
   };
   let url = `${STRIPE_API}${path}`;
   let body: string | undefined;
-  if (method === 'GET') {
+  if (method === 'GET' || method === 'DELETE') {
     if (query) url += `?${query}`;
   } else {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -64,6 +64,7 @@ async function call<T>(
 
 export const stripe = {
   get: <T>(path: string, params?: Parameters<typeof formEncode>[0]) => call<T>('GET', path, params),
+  delete: <T>(path: string, params?: Parameters<typeof formEncode>[0]) => call<T>('DELETE', path, params),
   post: <T>(path: string, params?: Parameters<typeof formEncode>[0], idempotencyKey?: string) =>
     call<T>('POST', path, params, idempotencyKey),
 };

@@ -19,6 +19,7 @@
 //   SUPABASE_URL, SUPABASE_ANON_KEY      injected
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+import { RETURN_PAGES } from '../_shared/billing.ts';
 import { stripe, StripeError } from '../_shared/stripe.ts';
 
 const CORS_HEADERS = {
@@ -28,11 +29,6 @@ const CORS_HEADERS = {
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-
-const RETURN_PAGES = {
-  settings: 'https://app.fibonax.com/settings',
-  mobile: 'https://fibonax.com/mobile/',
-} as const;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

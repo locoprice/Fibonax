@@ -6,12 +6,15 @@ import {
   invoiceSubscription,
   isFoundingMember,
   isPlanId,
+  LIVE_SUBSCRIPTION_STATUSES,
   packAmountsCents,
   packTokens,
   priceLookupKey,
   proUntilFromInvoice,
   PRO_GRACE_DAYS,
   refundTokens,
+  returnUrl,
+  RETURN_PAGES,
   verifyStripeSignature,
 } from '../../../services/supabase/functions/_shared/billing';
 
@@ -135,5 +138,27 @@ describe('formEncode', () => {
       'mode=payment&line_items%5B0%5D%5Bprice%5D=price_1&line_items%5B0%5D%5Bquantity%5D=1' +
         '&metadata%5Buser_id%5D=u%201&automatic_tax%5Benabled%5D=false',
     );
+  });
+});
+
+describe('where Stripe sends people back', () => {
+  it('adds the outcome to the Settings tab, keeping the tab', () => {
+    expect(returnUrl(RETURN_PAGES.settings, { billing: 'done', plan: 'pro' })).toBe(
+      'https://app.fibonax.com/settings?tab=billing&billing=done&plan=pro',
+    );
+    expect(returnUrl(RETURN_PAGES.mobile, { billing: 'cancelled' })).toBe(
+      'https://fibonax.com/mobile/?billing=cancelled',
+    );
+  });
+});
+
+describe('subscriptions cancelled when an account is deleted', () => {
+  it('covers every state that can still bill, and nothing already over', () => {
+    for (const status of ['active', 'trialing', 'past_due', 'unpaid', 'paused']) {
+      expect(LIVE_SUBSCRIPTION_STATUSES).toContain(status);
+    }
+    for (const status of ['canceled', 'incomplete_expired', 'incomplete']) {
+      expect(LIVE_SUBSCRIPTION_STATUSES).not.toContain(status);
+    }
   });
 });
