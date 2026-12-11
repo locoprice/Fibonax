@@ -97,6 +97,17 @@ interface MemoryStore {
   importBrains: (entries: BrainFileEntry[]) => Promise<ImportBatchResult>;
   renameSpace: (id: string, patch: { name?: string; description?: string }) => Promise<void>;
   trashSpace: (id: string) => Promise<void>;
+  /** Brain ids ticked for a bulk action. */
+  selectedSpaceIds: Set<string>;
+  bulkTrashing: boolean;
+  toggleSelectSpace: (id: string) => void;
+  clearSpaceSelection: () => void;
+  /**
+   * Moves the ticked Brains to the trash, one at a time. The first failure
+   * stops the run, so what stays selected is what was not trashed. Resolves
+   * with the ids that moved, for the Undo.
+   */
+  bulkTrashSpaces: (ids: string[]) => Promise<string[]>;
   restoreSpace: (id: string) => Promise<void>;
   /** Permanently deletes a trashed space and everything in it, stored files included. */
   deleteSpaceForever: (id: string) => Promise<DeleteForeverResult>;
@@ -226,6 +237,8 @@ function revertDocument(original: MemoryDocument | undefined): void {
 export const useMemoryStore = create<MemoryStore>((set, get) => ({
   spaces: [],
   trashedSpaces: [],
+  selectedSpaceIds: new Set<string>(),
+  bulkTrashing: false,
   totals: new Map<string, MemorySpaceTotals>(),
   items: [],
   allItems: [],
@@ -361,10 +374,43 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
   // shows how many items would come back with it.
   trashSpace: async (id) => {
     const original = moveSpace(id, new Date().toISOString());
+    set((state) => ({
+      selectedSpaceIds: new Set([...state.selectedSpaceIds].filter((picked) => picked !== id)),
+    }));
     try {
       await memoryApi.trashSpace(id);
     } catch (err) {
       putSpaceBack(original);
+      throw err;
+    }
+  },
+
+  toggleSelectSpace: (id) =>
+    set((state) => {
+      const next = new Set(state.selectedSpaceIds);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return { selectedSpaceIds: next };
+    }),
+
+  clearSpaceSelection: () => set({ selectedSpaceIds: new Set<string>() }),
+
+  bulkTrashSpaces: async (ids) => {
+    const moved: string[] = [];
+    set({ bulkTrashing: true });
+    try {
+      for (const id of ids) {
+        await get().trashSpace(id);
+        moved.push(id);
+      }
+      set({ selectedSpaceIds: new Set<string>(), bulkTrashing: false });
+      return moved;
+    } catch (err) {
+      // Keep only the Brains that did not move ticked.
+      set((state) => ({
+        selectedSpaceIds: new Set([...state.selectedSpaceIds].filter((id) => !moved.includes(id))),
+        bulkTrashing: false,
+      }));
       throw err;
     }
   },

@@ -7,7 +7,7 @@ import { useTeamLastUseRefresh } from '@/components/shared/TeamLastUseLine';
 import { FolderBreadcrumb } from '@/features/org/FolderBreadcrumb';
 import { LabelManagerDialog } from '@/features/labels/LabelManagerDialog';
 import { LibraryButton, LibraryDialog } from '@/features/library/LibraryDialog';
-import { BulkActionsBar } from '@/features/snippets/BulkActionsBar';
+import { SnippetBulkBar } from '@/features/snippets/SnippetBulkBar';
 import { FilterToolbar } from '@/features/snippets/FilterToolbar';
 import { NewSnippetDialog } from '@/features/snippets/NewSnippetDialog';
 import { SnippetFolderTree } from '@/features/snippets/SnippetFolderTree';
@@ -147,7 +147,7 @@ export function SnippetsPage() {
 
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <FilterToolbar />
-          <BulkActionsBar />
+          <SnippetBulkBar />
           <SnippetsTable />
         </div>
       </div>

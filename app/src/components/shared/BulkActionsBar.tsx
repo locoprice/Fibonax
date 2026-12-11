@@ -1,35 +1,54 @@
 import { useState } from 'react';
 import { ChevronDown, FolderInput, Loader2, Trash2, X } from 'lucide-react';
-import { useSnippetStore } from '@/stores/snippetStore';
 import { cn } from '@/lib/utils';
 import { FolderIcon } from '@/lib/folderIcons';
+import type { Folder } from '@/types/database';
 
 type BulkAction = '' | 'move' | 'delete';
 
-const ACTION_LABELS: Record<BulkAction, string> = {
-  '': 'Choose action…',
-  move: 'Move to folder',
-  delete: 'Delete selected',
-};
+interface BulkActionsBarProps {
+  /** What one selected row is called, singular: "snippet", "prompt", "Brain". */
+  noun: string;
+  count: number;
+  /** True while a move or a delete is in flight. */
+  busy: boolean;
+  /**
+   * Folders to move into. Leave out for a section with no folders (Brains):
+   * the "Move to folder" choice then does not appear.
+   */
+  folders?: Folder[];
+  onMove?: (folderId: string | null) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onClear: () => void;
+  /** Delete moves to a trash that can be undone (Brains) instead of removing for good. */
+  toTrash?: boolean;
+}
 
-export function BulkActionsBar() {
-  const selectedIds = useSnippetStore((s) => s.selectedIds);
-  const clearSelection = useSnippetStore((s) => s.clearSelection);
-  const bulkMoveSnippets = useSnippetStore((s) => s.bulkMoveSnippets);
-  const bulkDeleteSnippets = useSnippetStore((s) => s.bulkDeleteSnippets);
-  const bulkMoving = useSnippetStore((s) => s.bulkMoving);
-  const bulkDeleting = useSnippetStore((s) => s.bulkDeleting);
-  const folders = useSnippetStore((s) => s.folders);
+// One bar for Snippets, Prompts and Brains: same layout, same menu, same
+// confirmation, only the noun changes (Tripartite Parity, root CLAUDE.md).
+export function BulkActionsBar({
+  noun,
+  count,
+  busy,
+  folders,
+  onMove,
+  onDelete,
+  onClear,
+  toTrash = false,
+}: BulkActionsBarProps) {
+  const canMove = folders !== undefined && onMove !== undefined;
+  const deleteLabel = toTrash ? 'Move to trash' : 'Delete selected';
 
   const [actionDraft, setActionDraft] = useState<BulkAction>('');
   const [showActionDropdown, setShowActionDropdown] = useState(false);
   const [showFolderPicker, setShowFolderPicker] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const count = selectedIds.size;
   if (count === 0) return null;
 
-  const isBusy = bulkMoving || bulkDeleting;
+  const plural = `${count} ${noun}${count === 1 ? '' : 's'}`;
+  const actionLabel =
+    actionDraft === 'move' ? 'Move to folder' : actionDraft === 'delete' ? deleteLabel : 'Choose action…';
 
   function handleApply() {
     if (actionDraft === 'move') {
@@ -41,21 +60,22 @@ export function BulkActionsBar() {
 
   async function handleMove(folderId: string | null) {
     setShowFolderPicker(false);
+    if (!onMove) return;
     try {
-      await bulkMoveSnippets([...selectedIds], folderId);
+      await onMove(folderId);
       setActionDraft('');
     } catch {
-      // Error surfaces via store.error → page-level banner.
+      // Error surfaces through the page's own banner.
     }
   }
 
   async function handleConfirmDelete() {
     setConfirmDelete(false);
     try {
-      await bulkDeleteSnippets([...selectedIds]);
+      await onDelete();
       setActionDraft('');
     } catch {
-      // Error surfaces via store.error → page-level banner.
+      // Error surfaces through the page's own banner.
     }
   }
 
@@ -63,8 +83,8 @@ export function BulkActionsBar() {
     <div className="animate-fade-in flex flex-wrap items-center gap-2 rounded-[10px] border border-primary/20 bg-primary-light px-4 py-2.5 text-sm">
 
       {/* Selection count */}
-      <span className="min-w-max font-semibold text-primary">
-        {count} snippet{count === 1 ? '' : 's'} selected
+      <span className="min-w-max font-semibold text-primary" translate="no">
+        {plural} selected
       </span>
 
       <div className="h-4 w-px bg-primary/20" />
@@ -73,14 +93,14 @@ export function BulkActionsBar() {
       <div className="relative">
         <button
           type="button"
-          disabled={isBusy}
+          disabled={busy}
           onClick={() => { setShowFolderPicker(false); setConfirmDelete(false); setShowActionDropdown((v) => !v); }}
           className={cn(
             'flex items-center gap-1.5 rounded-[8px] border border-primary/30 bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors',
-            isBusy ? 'cursor-not-allowed opacity-50' : 'hover:border-primary hover:text-primary',
+            busy ? 'cursor-not-allowed opacity-50' : 'hover:border-primary hover:text-primary',
           )}
         >
-          {ACTION_LABELS[actionDraft]}
+          {actionLabel}
           <ChevronDown className="h-3.5 w-3.5 text-ink-subtle" />
         </button>
 
@@ -88,22 +108,26 @@ export function BulkActionsBar() {
           <>
             <div className="fixed inset-0 z-10" onClick={() => setShowActionDropdown(false)} />
             <div className="absolute left-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-[10px] border border-line bg-card shadow-md">
-              <button
-                type="button"
-                onClick={() => { setActionDraft('move'); setShowActionDropdown(false); }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink hover:bg-bg-alt"
-              >
-                <FolderInput className="h-3.5 w-3.5 text-primary" />
-                Move to folder
-              </button>
-              <div className="border-t border-line" />
+              {canMove && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => { setActionDraft('move'); setShowActionDropdown(false); }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink hover:bg-bg-alt"
+                  >
+                    <FolderInput className="h-3.5 w-3.5 text-primary" />
+                    Move to folder
+                  </button>
+                  <div className="border-t border-line" />
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => { setActionDraft('delete'); setShowActionDropdown(false); }}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-danger hover:bg-danger/5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete selected
+                {deleteLabel}
               </button>
             </div>
           </>
@@ -114,22 +138,22 @@ export function BulkActionsBar() {
       <div className="relative">
         <button
           type="button"
-          disabled={actionDraft === '' || isBusy}
+          disabled={actionDraft === '' || busy}
           onClick={handleApply}
           className={cn(
             'flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors',
             actionDraft === 'delete'
               ? 'bg-danger text-white hover:bg-danger/80'
               : 'bg-primary text-white hover:bg-primary-dark',
-            (actionDraft === '' || isBusy) && 'cursor-not-allowed opacity-40',
+            (actionDraft === '' || busy) && 'cursor-not-allowed opacity-40',
           )}
         >
-          {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Apply to {count} selected
         </button>
 
         {/* Folder picker popover — anchored below the Apply button */}
-        {showFolderPicker && (
+        {showFolderPicker && canMove && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setShowFolderPicker(false)} />
             <div className="absolute left-0 top-full z-20 mt-1 w-56 overflow-hidden rounded-[10px] border border-line bg-card shadow-md">
@@ -149,7 +173,7 @@ export function BulkActionsBar() {
                   className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs text-ink hover:bg-bg-alt"
                 >
                   <FolderIcon icon={f.icon} className="h-3.5 w-3.5 text-ink-muted" />
-                  <span className="truncate">{f.name}</span>
+                  <span className="truncate" translate="no">{f.name}</span>
                 </button>
               ))}
             </div>
@@ -162,8 +186,8 @@ export function BulkActionsBar() {
         <>
           <div className="h-4 w-px bg-primary/20" />
           <div className="flex items-center gap-2 rounded-[8px] border border-danger/30 bg-danger/5 px-3 py-1.5">
-            <span className="text-xs font-medium text-danger">
-              Delete {count} snippet{count === 1 ? '' : 's'}?
+            <span className="text-xs font-medium text-danger" translate="no">
+              {toTrash ? `Move ${plural} to trash?` : `Delete ${plural}?`}
             </span>
             <button
               type="button"
@@ -186,7 +210,7 @@ export function BulkActionsBar() {
       {/* Clear selection */}
       <button
         type="button"
-        onClick={() => { clearSelection(); setActionDraft(''); setConfirmDelete(false); setShowFolderPicker(false); }}
+        onClick={() => { onClear(); setActionDraft(''); setConfirmDelete(false); setShowFolderPicker(false); }}
         className="ml-auto flex items-center gap-1 rounded-[6px] px-2 py-1.5 text-xs text-ink-muted transition-colors hover:bg-primary/10 hover:text-ink"
       >
         <X className="h-3.5 w-3.5" />
