@@ -71,6 +71,13 @@ export function packTokens(plan: unknown): number {
   return entry.kind === 'pack' ? entry.tokens : 0;
 }
 
+/** The amounts, in cents, a pack may be paid at: its price and its founding price. Empty for anything else. */
+export function packAmountsCents(plan: unknown): number[] {
+  if (!isPlanId(plan)) return [];
+  const entry = PLANS[plan];
+  return entry.kind === 'pack' ? [entry.euros * 100, entry.foundingEuros * 100] : [];
+}
+
 /**
  * FiboTokens taken back for a refund: the share of the pack the refund covers,
  * rounded down, so a person never loses more than they were paid back for.

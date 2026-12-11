@@ -33,6 +33,7 @@ import {
   idOf,
   invoiceSubscription,
   metadataUserId,
+  packAmountsCents,
   packTokens,
   proUntilFromInvoice,
   refundTokens,
@@ -71,21 +72,34 @@ async function credit(user: string, tokens: number, reason: 'purchase' | 'refund
   return { status: 200, note: (data as { applied?: boolean } | null)?.applied ? reason : `${reason}_already_done` };
 }
 
-function packPaid(session: Obj): Promise<Outcome> {
-  if (session.mode !== 'payment') return Promise.resolve({ status: 200, note: 'not_a_pack' });
-  if (session.payment_status !== 'paid') return Promise.resolve({ status: 200, note: 'not_paid_yet' });
+async function packPaid(eventSession: Obj): Promise<Outcome> {
+  const sessionId = idOf(eventSession.id);
+  if (!sessionId) return { status: 200, note: 'unreadable_session' };
+  // The event only says which session to look at: what is credited is read
+  // from Stripe now, so a late or repeated event cannot carry old state.
+  const session = await stripe.get<Obj>(`/checkout/sessions/${encodeURIComponent(sessionId)}`);
+  if (session.mode !== 'payment') return { status: 200, note: 'not_a_pack' };
+  if (session.payment_status !== 'paid') return { status: 200, note: 'not_paid_yet' };
   const meta = (session.metadata ?? {}) as Obj;
   const user = metadataUserId(meta);
   const tokens = packTokens(meta.plan);
   const paymentIntent = idOf(session.payment_intent);
   if (!user || tokens === 0 || !paymentIntent) {
-    console.error(`stripe-webhook: paid session ${String(session.id)} names no account, pack or payment`);
-    return Promise.resolve({ status: 200, note: 'unreadable_session' });
+    console.error(`stripe-webhook: paid session ${sessionId} names no account, pack or payment`);
+    return { status: 200, note: 'unreadable_session' };
   }
-  return credit(user, tokens, 'purchase', paymentIntent, `Stripe ${String(meta.plan)} ${String(session.id)}`);
+  if (!packAmountsCents(meta.plan).includes(Number(session.amount_total))) {
+    console.error(`stripe-webhook: session ${sessionId} paid ${String(session.amount_total)}, not a ${String(meta.plan)} price; nothing credited`);
+    return { status: 200, note: 'amount_mismatch' };
+  }
+  return credit(user, tokens, 'purchase', paymentIntent, `Stripe ${String(meta.plan)} ${sessionId}`);
 }
 
-async function proPaid(invoice: Obj): Promise<Outcome> {
+async function proPaid(eventInvoice: Obj): Promise<Outcome> {
+  const invoiceId = idOf(eventInvoice.id);
+  if (!invoiceId) return { status: 200, note: 'unreadable_invoice' };
+  const invoice = await stripe.get<Obj>(`/invoices/${encodeURIComponent(invoiceId)}`);
+  if (invoice.status !== 'paid') return { status: 200, note: 'not_paid_yet' };
   let { subscription, userId } = invoiceSubscription(invoice);
   if (!subscription) return { status: 200, note: 'not_a_subscription' };
   if (!userId) {

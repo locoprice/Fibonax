@@ -6,6 +6,7 @@ import {
   invoiceSubscription,
   isFoundingMember,
   isPlanId,
+  packAmountsCents,
   packTokens,
   priceLookupKey,
   proUntilFromInvoice,
@@ -60,6 +61,12 @@ describe('plans and prices', () => {
     expect(packTokens('pack100')).toBe(11000);
     expect(packTokens('pro')).toBe(0);
     expect(packTokens('nope')).toBe(0);
+  });
+
+  it('accepts a pack only at its price or its founding price', () => {
+    expect(packAmountsCents('pack50')).toEqual([5000, 4000]);
+    expect(packAmountsCents('pro')).toEqual([]);
+    expect(packAmountsCents('nope')).toEqual([]);
   });
 
   it('picks the founding price only for packs', () => {
