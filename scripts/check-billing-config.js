@@ -75,8 +75,11 @@ if (!seed) {
   expected.forEach(([name, value], i) => {
     if (Number(numbers[i]) !== value) problems.push(`${MIGRATION_FILE}: ${name} is ${numbers[i]}, PRICING says ${value}`);
   });
-  if (Date.parse(countingFrom) !== Date.parse(pricing.closesFrom)) {
-    problems.push(`${MIGRATION_FILE}: counting_from is ${countingFrom}, PRICING.closesFrom is ${pricing.closesFrom}`);
+  // Counting starts the day the packs go on sale, which is not the day the
+  // Founding Members offer closes.
+  const packsFrom = JSON.parse(read('app/src/config/fiboTokenRate.json')).packsFrom;
+  if (Date.parse(countingFrom) !== Date.parse(`${packsFrom}T00:00:00+01:00`)) {
+    problems.push(`${MIGRATION_FILE}: counting_from is ${countingFrom}, the packs go on sale ${packsFrom}`);
   }
 }
 

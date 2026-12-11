@@ -80,8 +80,9 @@ describe('plans and prices', () => {
   });
 
   it('counts accounts created by the deadline, Italian time, as Founding Members', () => {
-    expect(isFoundingMember('2026-12-31T22:59:59Z')).toBe(true);
-    expect(isFoundingMember('2026-12-31T23:00:00Z')).toBe(false);
+    expect(isFoundingMember('2027-02-28T22:59:59Z')).toBe(true);
+    expect(isFoundingMember('2027-02-28T23:00:00Z')).toBe(false);
+    expect(isFoundingMember('2026-12-15T10:00:00Z')).toBe(true);
     expect(isFoundingMember(null)).toBe(false);
     expect(isFoundingMember('not a date')).toBe(false);
   });

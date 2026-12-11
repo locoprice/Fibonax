@@ -1424,8 +1424,8 @@
       "count": 1
     },
     {
-      "find": "Beyond that, buy FiboTokens once and keep them forever, or go unlimited with a small monthly plan. Founding Members who join by December 31, 2026 keep their benefits for life.",
-      "replace": "Oltre a questo, compri FiboToken una volta e li tieni per sempre, oppure passi all’illimitato con un piccolo piano mensile. I Founding Member iscritti entro il 31 dicembre 2026 tengono i vantaggi a vita.",
+      "find": "Beyond that, buy FiboTokens once and keep them forever, or go unlimited with a small monthly plan. Founding Members who join by February 28, 2027 keep their benefits for life.",
+      "replace": "Oltre a questo, compri FiboToken una volta e li tieni per sempre, oppure passi all’illimitato con un piccolo piano mensile. I Founding Member iscritti entro il 28 febbraio 2027 tengono i vantaggi a vita.",
       "count": 1
     },
     {
@@ -1709,8 +1709,8 @@
       "count": 1
     },
     {
-      "find": "Register by December 31, 2026 and keep the free daily allowance, <span",
-      "replace": "Iscriviti entro il 31 dicembre 2026 e tieni la quota giornaliera gratuita, <span",
+      "find": "Register by February 28, 2027 and keep the free daily allowance, <span",
+      "replace": "Iscriviti entro il 28 febbraio 2027 e tieni la quota giornaliera gratuita, <span",
       "count": 1
     },
     {
@@ -1719,8 +1719,8 @@
       "count": 1
     },
     {
-      "find": "Anyone who registers by December 31, 2026. Founding Members keep the free daily allowance for life, get <span",
-      "replace": "Chi si iscrive entro il 31 dicembre 2026. I Founding Member tengono la quota giornaliera gratuita a vita, hanno il <span",
+      "find": "Anyone who registers by February 28, 2027. Founding Members keep the free daily allowance for life, get <span",
+      "replace": "Chi si iscrive entro il 28 febbraio 2027. I Founding Member tengono la quota giornaliera gratuita a vita, hanno il <span",
       "count": 1
     },
     {
@@ -1829,8 +1829,8 @@
       "count": 1
     },
     {
-      "find": "Anyone who registered by December 31, 2026 keeps their founding benefits for life. New accounts start with the free daily allowance and pay only for what they use beyond it.",
-      "replace": "Chi si è iscritto entro il 31 dicembre 2026 tiene i vantaggi da fondatore a vita. I nuovi account partono dalla quota giornaliera gratuita e pagano solo ciò che usano oltre.",
+      "find": "Anyone who registered by February 28, 2027 keeps their founding benefits for life. New accounts start with the free daily allowance and pay only for what they use beyond it.",
+      "replace": "Chi si è iscritto entro il 28 febbraio 2027 tiene i vantaggi da fondatore a vita. I nuovi account partono dalla quota giornaliera gratuita e pagano solo ciò che usano oltre.",
       "count": 1
     },
     {
@@ -1844,13 +1844,13 @@
       "count": 2
     },
     {
-      "find": "Enrollment closed on December 31, 2026",
-      "replace": "Iscrizioni chiuse il 31 dicembre 2026",
+      "find": "Enrollment closed on February 28, 2027",
+      "replace": "Iscrizioni chiuse il 28 febbraio 2027",
       "count": 2
     },
     {
-      "find": "Countdown to December 31, 2026",
-      "replace": "Conto alla rovescia al 31 dicembre 2026",
+      "find": "Countdown to February 28, 2027",
+      "replace": "Conto alla rovescia al 28 febbraio 2027",
       "count": 2
     },
     {
@@ -1874,8 +1874,8 @@
       "count": 2
     },
     {
-      "find": "December 31, 2026 · 23:59:59",
-      "replace": "31 dicembre 2026 · 23:59:59",
+      "find": "February 28, 2027 · 23:59:59",
+      "replace": "28 febbraio 2027 · 23:59:59",
       "count": 1
     },
     {
@@ -2199,8 +2199,8 @@
       "count": 1
     },
     {
-      "find": "Your early access. Your permanent benefits. Register by December 31, 2026.",
-      "replace": "Il tuo accesso anticipato. I tuoi vantaggi permanenti. Iscriviti entro il 31 dicembre 2026.",
+      "find": "Your early access. Your permanent benefits. Register by February 28, 2027.",
+      "replace": "Il tuo accesso anticipato. I tuoi vantaggi permanenti. Iscriviti entro il 28 febbraio 2027.",
       "count": 1
     },
     {

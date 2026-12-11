@@ -23,7 +23,7 @@
 export const STRIPE_API_VERSION = '2026-08-26.dahlia';
 
 /** Founding Members: accounts created by this moment (Italian time). Same as PRICING.deadline. */
-export const FOUNDING_DEADLINE = '2026-12-31T23:59:59+01:00';
+export const FOUNDING_DEADLINE = '2027-02-28T23:59:59+01:00';
 
 /** Days of Pro kept after the paid month ends, so a renewal retried by the bank does not lock anyone out. */
 export const PRO_GRACE_DAYS = 3;

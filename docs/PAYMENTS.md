@@ -15,7 +15,7 @@ The numbers come from `PRICING` in `scripts/templates/pricing.html`. `PLANS` in 
 | `pack100` | `fibotoken_pack100` | `fibotoken_pack100` | €100 | €80 | 11,000 FiboTokens |
 | `pro` | `fibonax_pro` | `fibonax_pro_monthly` | €9.90 a month | none | Pro (`is_pro()`) |
 
-Every price is in euros with `tax_behavior = inclusive`. A Founding Member is an account created by 2026-12-31 23:59:59 Italian time (`FOUNDING_DEADLINE`, same as `PRICING.deadline`); `start-payment` picks their price from `auth.users.created_at`, so no flag is stored.
+Every price is in euros with `tax_behavior = inclusive`. A Founding Member is an account created by 2027-02-28 23:59:59 Italian time (`FOUNDING_DEADLINE`, same as `PRICING.deadline`); `start-payment` picks their price from `auth.users.created_at`, so no flag is stored.
 
 The functions look prices up by lookup key, so test mode and live mode keep their own price ids and none is written in the code. **Test mode:** the four products and seven prices were made in the *Fibonax sandbox* on 2026-12-10. **Live mode:** make the same products and prices, with the same ids and lookup keys, before the first sale. The product tax code is left to the default in Stripe Tax settings: the owners confirm it with the accountant.
 
@@ -74,7 +74,7 @@ The live Stripe account is not open yet (payments and payouts are paused; the ow
 6. One real Pro purchase and refund by Valentina herself.
 7. Set `BILLING_OPEN` to `true` (dashboard and phone), move `docs/pro-features/plans-and-billing.mdx` to `user-docs/settings/plans-and-billing.mdx` (remove its top comment), add it to `docs.json` and `docs/USER_DOCS.md`.
 
-**Founding Members.** Founding pricing ends 2026-12-31 23:59:59 Italian time, and `start-payment` decides it from the account's creation date. If live payments are not ready by then, nobody can pay at that price in time. Owner decision needed: either extend `FOUNDING_DEADLINE` and `PRICING.deadline` together (the gate keeps them equal) or grant founding terms by hand.
+**Founding Members.** The offer was extended from 2026-12-31 to **2027-02-28 23:59:59 Italian time** (Alex, 2026-12-11), because live payments are not ready: `FOUNDING_DEADLINE` here, `PRICING.deadline` and `closesFrom` on the pricing page, and the pricing text in English, Italian and Spanish moved together (`check-billing-config.js` and `check-pricing-config.js` keep them equal). `start-payment` decides it from the account's creation date. The home page's separate "free for life" offer still says December 31, 2026: it is a different promise and was left as written. If live payments slip past February 28 again, extend the same places together.
 
 ## Still open
 
