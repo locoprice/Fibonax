@@ -1669,6 +1669,27 @@ function deleteChars(el, n, cb) {
 // Works in plain contenteditables, Gmail, Slack. Editors that own their input
 // model (Lexical) accept the break commands and drop them — _cePasteInsert
 // handles those; this stays the fallback for everything else.
+// A rich editor that lays text out with normal white-space shows two spaces in
+// a row as one and a tab as one space, so a body typed with an indent or a gap
+// loses it. Such a run is written the way the browser writes a typed one:
+// every second space becomes a no-break space, and a tab becomes four spaces.
+// A field that keeps white-space as it is (a textarea, WhatsApp) is left alone.
+function _ceKeepSpaces(line) {
+  if (!/\t| {2}/.test(line)) return line;
+  var whiteSpace = '';
+  try {
+    var node = window.getSelection().anchorNode;
+    var at = node && (node.nodeType === 1 ? node : node.parentElement);
+    whiteSpace = at ? window.getComputedStyle(at).whiteSpace : '';
+  } catch(e) {}
+  if (!whiteSpace || whiteSpace.indexOf('pre') === 0 || whiteSpace === 'break-spaces') return line;
+  return line.replace(/\t/g, '    ').replace(/ {2,}/g, function(run) {
+    var out = '';
+    for (var i = 0; i < run.length; i++) out += i % 2 ? '\u00a0' : ' ';
+    return out;
+  });
+}
+
 function _ceLineInsert(text) {
   var lines = text.split('\n');
   for (var i = 0; i < lines.length; i++) {
@@ -1687,7 +1708,7 @@ function _ceLineInsert(text) {
     // Without this, an empty body leaves the trigger text selected in the
     // field — producing the "outputs ::shortcut" symptom.
     if (i === 0 || lines[i]) {
-      try { document.execCommand('insertText', false, lines[i]); } catch(e) {}
+      try { document.execCommand('insertText', false, _ceKeepSpaces(lines[i])); } catch(e) {}
     }
   }
 }

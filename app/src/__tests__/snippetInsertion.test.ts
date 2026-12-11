@@ -132,6 +132,7 @@ const fnSource = [
   'function _ceSendDelete(host, range) {',
   'function _ceRetryDelete(host, startCO, endCO, gone, end) {',
   'function _ceDeleteSelection(host, done) {',
+  'function _ceKeepSpaces(line) {',
   'function _ceLineInsert(text) {',
   'function _ceHoldSelection() {',
   'function _ceBringBackTrigger(held) {',

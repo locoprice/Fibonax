@@ -20,11 +20,11 @@ export function AuthMethodTabs({
       value={value}
       onValueChange={(next) => onChange(next === 'password' ? 'password' : 'email')}
     >
-      <TabsList className="grid w-full grid-cols-2" aria-label="Email link or password">
-        <TabsTrigger value="email" disabled={disabled}>
+      <TabsList className="grid h-[52px] w-full grid-cols-2" aria-label="Email link or password">
+        <TabsTrigger value="email" disabled={disabled} className="h-11">
           Email link
         </TabsTrigger>
-        <TabsTrigger value="password" disabled={disabled}>
+        <TabsTrigger value="password" disabled={disabled} className="h-11">
           Password
         </TabsTrigger>
       </TabsList>

@@ -11,6 +11,7 @@ import { CommandPalette } from '@/features/search/CommandPalette';
 import { PendingInviteBanner } from '@/features/org/PendingInviteBanner';
 import { ReviewPromptBanner } from '@/features/reviewPrompt/ReviewPromptBanner';
 import { Toast } from '@/components/ui/Toast';
+import { useOrgStore } from '@/stores/orgStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useCompanyFavicon } from '@/lib/useCompanyFavicon';
@@ -37,9 +38,15 @@ export function DashboardLayout() {
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
 
-  // Reflect the company logo (Settings → Branding) as the browser-tab favicon,
-  // matching the extension toolbar; brand mark when unset.
-  useCompanyFavicon(profile?.company_logo_url ?? null);
+  // The browser-tab favicon matches the square beside the team name: the
+  // active team's icon, else the company logo (Settings → Branding), else the
+  // brand mark. The team list is loaded here so the tab is right on any page.
+  const teamIcon = useOrgStore((s) => s.activeOrg?.icon ?? null);
+  const loadOrg = useOrgStore((s) => s.load);
+  useEffect(() => {
+    void loadOrg();
+  }, [loadOrg]);
+  useCompanyFavicon(profile?.company_logo_url ?? null, teamIcon);
 
   // Settings drives the user block in the sidebar and the sync pill in the
   // topbar. Loaded once at mount; per-page stores hydrate themselves.

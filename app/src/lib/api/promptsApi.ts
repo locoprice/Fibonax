@@ -11,6 +11,10 @@ export interface PromptsApi {
   createPrompt(payload: PromptFormValues, options?: NewItemOptions): Promise<Prompt>;
   updatePrompt(id: string, patch: Partial<PromptFormValues>) : Promise<Prompt>;
   deletePrompt(id: string): Promise<void>;
+  /** Move several prompts into a folder (null = no folder) in one request. */
+  bulkMovePrompts(ids: string[], folderId: string | null): Promise<void>;
+  /** Delete several prompts in one request. */
+  bulkDeletePrompts(ids: string[]): Promise<void>;
   /** Toggle the pinned flag without touching other fields. */
   setPinned(id: string, pinned: boolean): Promise<Prompt>;
   /** Atomically counts one execution; returns the authoritative new total. */
@@ -223,6 +227,34 @@ export const promptsApi: PromptsApi = {
       .eq('id', id)
       .eq('user_id', userId);
     if (error) throw toApiError(error);
+  },
+
+  async bulkMovePrompts(ids, folderId) {
+    if (ids.length === 0) return;
+    // RLS-only scope, like bulkMoveSnippets: a member with edit access to a
+    // shared folder may move what that folder holds.
+    const { data, error } = await supabase
+      .from('prompts')
+      .update({ folder_id: folderId, updated_at: new Date().toISOString() })
+      .in('id', ids)
+      .select('id');
+    if (error) throw toApiError(error);
+    if (!data || data.length === 0) {
+      throw new Error("You don't have permission to move the selected prompts.");
+    }
+  },
+
+  async bulkDeletePrompts(ids) {
+    if (ids.length === 0) return;
+    const { data, error } = await supabase
+      .from('prompts')
+      .delete()
+      .in('id', ids)
+      .select('id');
+    if (error) throw toApiError(error);
+    if (!data || data.length === 0) {
+      throw new Error("You don't have permission to delete the selected prompts.");
+    }
   },
 
   async setPinned(id, pinned) {

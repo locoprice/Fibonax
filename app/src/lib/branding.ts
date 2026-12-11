@@ -70,7 +70,7 @@ export function validateImageFile(
 /** Object key under a user or org folder. Timestamped so a replacement never serves a stale cache hit. */
 function buildImagePath(
   folderId: string,
-  base: 'logo' | 'avatar' | 'cover',
+  base: 'logo' | 'avatar' | 'cover' | 'icon',
   mime: string,
   now: number,
 ): string {
@@ -89,6 +89,11 @@ export function buildAvatarPath(userId: string, mime: string, now: number): stri
 
 export function buildTeamCoverPath(orgId: string, mime: string, now: number): string {
   return buildImagePath(orgId, 'cover', mime, now);
+}
+
+/** A team icon upload sits beside the cover, in the team's own folder of the cover bucket. */
+export function buildTeamIconPath(orgId: string, mime: string, now: number): string {
+  return buildImagePath(orgId, 'icon', mime, now);
 }
 
 /**

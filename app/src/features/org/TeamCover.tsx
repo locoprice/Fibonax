@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, ImagePlus, UploadCloud } from 'lucide-react';
+import { AlertCircle, ImagePlus, Pencil, UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { pickHttpsUrl, COVER_INPUT_ACCEPT, validateCoverSource } from '@/lib/branding';
 import { coverPresetClass, isImageCover, TEAM_COVER_PRESETS } from '@/lib/teamCoverPresets';
+import { isUploadedTeamIcon, teamIconSrc } from '@/lib/teamIcons';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { TeamIconDialog } from '@/features/org/TeamIconDialog';
 import { TeamSwitcher } from '@/features/org/TeamSwitcher';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrgStore } from '@/stores/orgStore';
@@ -34,14 +36,21 @@ export function TeamCover() {
   const showToast = useUiStore((s) => s.showToast);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const iconButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const isAdmin = activeOrg?.myRole === 'admin';
   const cover = activeOrg?.cover ?? null;
   const hasCover = cover !== null;
   const companyLogo = pickHttpsUrl(user?.user_metadata, 'company_logo_url');
+  // The team's own icon wins; without one the square keeps the person's logo.
+  const teamIcon = teamIconSrc(activeOrg?.icon);
+  // A ready-made icon is artwork on its own dark tile: it fills the square.
+  const fillsSquare = teamIcon !== null && !isUploadedTeamIcon(activeOrg?.icon);
+  const squareImage = teamIcon ?? companyLogo;
   const orgName = activeOrg?.name ?? 'Team';
   const initial = orgName.slice(0, 1).toUpperCase();
 
@@ -136,25 +145,41 @@ export function TeamCover() {
           hasCover ? 'mt-4 items-end px-1' : 'items-center',
         )}
       >
-        <div
-          className={cn(
-            'flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] border border-line shadow-sm',
-            // Logos are usually dark artwork: keep them on white in both themes
-            // (same treatment as the topbar co-brand chip). The initial-letter
-            // fallback is azure, so it reads on the normal card surface.
-            companyLogo ? 'bg-white' : 'bg-card',
-            hasCover && '-mt-[34px]',
-          )}
-        >
-          {companyLogo ? (
-            <img
-              src={companyLogo}
-              alt=""
-              draggable={false}
-              className="max-h-[52px] max-w-[52px] object-contain"
-            />
-          ) : (
-            <span className="text-2xl font-bold text-primary">{initial}</span>
+        <div className={cn('relative shrink-0', hasCover && '-mt-[34px]')}>
+          <div
+            className={cn(
+              'flex h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-[16px] border border-line shadow-sm',
+              // Logos are usually dark artwork: keep them on white in both themes
+              // (same treatment as the topbar co-brand chip). The initial-letter
+              // fallback is azure, so it reads on the normal card surface.
+              squareImage && !fillsSquare ? 'bg-white' : 'bg-card',
+            )}
+          >
+            {squareImage ? (
+              <img
+                src={squareImage}
+                alt=""
+                draggable={false}
+                className={
+                  fillsSquare ? 'h-full w-full object-cover' : 'max-h-[52px] max-w-[52px] object-contain'
+                }
+              />
+            ) : (
+              <span className="text-2xl font-bold text-primary" translate="no">{initial}</span>
+            )}
+          </div>
+          {/* Always in view, never only on hover, like Change cover. */}
+          {isAdmin && (
+            <button
+              ref={iconButtonRef}
+              type="button"
+              onClick={() => setIconOpen(true)}
+              aria-label="Change team icon"
+              title="Change team icon"
+              className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-card text-ink-subtle shadow-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           )}
         </div>
 
@@ -193,6 +218,8 @@ export function TeamCover() {
         className="hidden"
         aria-label="Upload team cover"
       />
+
+      {isAdmin && <TeamIconDialog open={iconOpen} onOpenChange={setIconOpen} opener={iconButtonRef} />}
 
       {/* Gallery (admins only) */}
       <Dialog

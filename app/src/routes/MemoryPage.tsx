@@ -10,6 +10,8 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SelectCheckbox } from '@/components/shared/SelectCheckbox';
+import { BrainBulkBar } from '@/features/memory/BrainBulkBar';
 import { LibraryButton, LibraryDialog, LibraryEmptyActions } from '@/features/library/LibraryDialog';
 import { toAtlasBrains } from '@/features/memory/atlas/atlasData';
 import { BrainFilters } from '@/features/memory/BrainFilters';
@@ -21,6 +23,7 @@ import { useMemoryStore } from '@/stores/memoryStore';
 import { filterSpaces } from '@/lib/spaceFilter';
 import { sortSpaces } from '@/lib/spaceSort';
 import { useUiStore } from '@/stores/uiStore';
+import { cn } from '@/lib/utils';
 import type { MemorySpace } from '@/types/database';
 
 // The spaces index.
@@ -53,18 +56,36 @@ function SpaceCard({
   tokens,
   onRename,
   onTrash,
+  selected,
+  onToggleSelect,
 }: {
   space: MemorySpace;
   items: number;
   tokens: number;
   onRename: () => void;
   onTrash: () => void;
+  selected: boolean;
+  onToggleSelect: () => void;
 }) {
   return (
-    <Card className="relative flex flex-col gap-3 p-5 transition-colors hover:border-primary/40">
+    <Card
+      className={cn(
+        'relative flex flex-col gap-3 p-5 transition-colors hover:border-primary/40',
+        selected && 'border-primary/50 bg-primary-light/40',
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-primary-light text-primary">
-          <SpaceIcon icon={space.ico} />
+        <div className="flex items-center gap-2.5">
+          <SelectCheckbox
+            checked={selected}
+            label={`Select ${space.name}`}
+            onChange={onToggleSelect}
+            disabled={space.is_default}
+            title={space.is_default ? 'The default Brain cannot be trashed' : undefined}
+          />
+          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-primary-light text-primary">
+            <SpaceIcon icon={space.ico} />
+          </div>
         </div>
 
         <ActionMenu label={`Actions for ${space.name}`}>
@@ -130,6 +151,8 @@ export function MemoryPage() {
   const createSpace = useMemoryStore((s) => s.createSpace);
   const renameSpace = useMemoryStore((s) => s.renameSpace);
   const trashSpace = useMemoryStore((s) => s.trashSpace);
+  const selectedSpaceIds = useMemoryStore((s) => s.selectedSpaceIds);
+  const toggleSelectSpace = useMemoryStore((s) => s.toggleSelectSpace);
   const trashedSpaces = useMemoryStore((s) => s.trashedSpaces);
   const restoreSpace = useMemoryStore((s) => s.restoreSpace);
   const deleteSpaceForever = useMemoryStore((s) => s.deleteSpaceForever);
@@ -268,6 +291,7 @@ export function MemoryPage() {
           atlasOn={atlasOn}
           onToggleAtlas={() => setAtlasOn(!atlasOn)}
         />
+        <BrainBulkBar />
 
         {loading && spaces.length === 0 ? (
           <LoadingBlock what="your Brains" />
@@ -306,6 +330,8 @@ export function MemoryPage() {
                   tokens={total?.tokens ?? 0}
                   onRename={() => setDialogTarget(space)}
                   onTrash={() => trashBrain(space)}
+                  selected={selectedSpaceIds.has(space.id)}
+                  onToggleSelect={() => toggleSelectSpace(space.id)}
                 />
               );
             })}

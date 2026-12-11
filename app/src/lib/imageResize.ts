@@ -14,6 +14,9 @@
  */
 export const COVER_MAX_WIDTH = 2560;
 
+/** Longest-edge target for a team icon: drawn at 68 CSS px, so 512 stays sharp on any screen. */
+export const TEAM_ICON_MAX_WIDTH = 512;
+
 /** Quality ladder, tried in order until the encoded result fits under the cap. */
 const QUALITY_STEPS = [0.85, 0.72, 0.6];
 
