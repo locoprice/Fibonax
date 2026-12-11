@@ -377,7 +377,7 @@ export function LoginPage() {
                 New to Fibonax?{' '}
                 <Link
                   to="/signup"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
                 >
                   Create an account
                 </Link>
@@ -537,7 +537,7 @@ function RememberMeField({
   disabled: boolean;
 }) {
   return (
-    <label className="flex w-fit cursor-pointer select-none items-center gap-2 text-sm text-ink-muted">
+    <label className="flex min-h-11 w-fit cursor-pointer select-none items-center gap-2 text-sm text-ink-muted">
       <input
         type="checkbox"
         checked={checked}
