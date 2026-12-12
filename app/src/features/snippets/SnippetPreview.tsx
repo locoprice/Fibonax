@@ -13,6 +13,8 @@ import {
   fillForm,
   fillFormApi,
   formulaEngine,
+  importProblemText,
+  inlineSnippet,
   linkNote,
   linkSummary,
   linkText,
@@ -30,6 +32,7 @@ import {
   type SbDayMode,
   type SbFillField,
   type SbFillFormViewModel,
+  type SbImportRow,
   type SbLinkResult,
   type SbPicture,
   type SbSeasonView,
@@ -236,7 +239,14 @@ interface SnippetPreviewProps {
   onCheckUnfinishedChange: (on: boolean) => void;
   /** Puts the caret in the body: a gap written in the snippet is fixed there. */
   onEditBody: () => void;
+  /** The library a snippet inside this one ({import: ::sig}) is taken from. */
+  library?: readonly SbImportRow[];
+  /** This snippet's own shortcuts, so it cannot take itself in. */
+  self?: readonly string[];
 }
+
+const NO_ROWS: readonly SbImportRow[] = [];
+const NO_SHORTCUTS: readonly string[] = [];
 
 export function SnippetPreview({
   body,
@@ -245,6 +255,8 @@ export function SnippetPreview({
   checkUnfinished,
   onCheckUnfinishedChange,
   onEditBody,
+  library = NO_ROWS,
+  self = NO_SHORTCUTS,
 }: SnippetPreviewProps) {
   // Ready at once when an earlier preview already loaded the engine, so a
   // reopened editor draws its form without a "Starting" flash.
@@ -346,10 +358,22 @@ export function SnippetPreview({
   // Your details ({my: …}): read only so a new answer works the preview out again.
   const details = useSyncExternalStore(subscribeMyDetails, myDetails, myDetails);
 
+  // A snippet inside this one ({import: ::sig}) is put in place first, by the
+  // code the extension and the phone run, so its fields join this form and
+  // the result is what will be sent.
+  const source = useMemo(
+    () =>
+      engineReady
+        ? inlineSnippet(debouncedBody, debouncedLayout ?? null, library, { lang, self })
+        : { body: debouncedBody, html: debouncedLayout ?? null, problems: [], changed: false },
+    [engineReady, debouncedBody, debouncedLayout, library, lang, self],
+  );
+  const importNotes = useMemo(() => source.problems.map(importProblemText).filter(Boolean), [source]);
+
   const view: SbFillFormViewModel | null = useMemo(() => {
     if (!engineReady) return null;
-    return details && fillForm(debouncedBody, values, { lang, fieldFmt: fmts, linked, other: others, formatted: debouncedLayout, seasonOff, occasions });
-  }, [details,engineReady, debouncedBody, debouncedLayout, values, fmts, lang, linked, others, seasonOff, occasions]);
+    return details && fillForm(source.body, values, { lang, fieldFmt: fmts, linked, other: others, formatted: source.html, seasonOff, occasions });
+  }, [details,engineReady, source, values, fmts, lang, linked, others, seasonOff, occasions]);
 
   // A page arrives after the Fill that asked for it, and is read against the
   // form on screen THEN: the body may have changed while it loaded.
@@ -443,7 +467,7 @@ export function SnippetPreview({
       for (const field of view.fields) effective[field.key] = field.value;
 
       const { values: written, errors } = runFormButton(
-        debouncedBody,
+        source.body,
         buttonId,
         effective,
       );
@@ -473,7 +497,7 @@ export function SnippetPreview({
       unlink([...Object.keys(applied), ...emptied]);
       setButtonErrors([...errors, ...unknown]);
     },
-    [view, debouncedBody, commitValues, unlink],
+    [view, source, commitValues, unlink],
   );
 
   // Fill from link: read the page, then put each value the page settles into
@@ -698,6 +722,19 @@ export function SnippetPreview({
         {/* How far along a long form is. Above the fields and outside their
             scroll, like the Link box, so it stays in view. */}
         <FillProgress progress={view?.progress} />
+
+        {/* A snippet inside this one that cannot go in: said to the author
+            here, since it prints nothing when the snippet is used. */}
+        {importNotes.length > 0 && (
+          <div role="status" className="mx-4 mb-2 rounded-[10px] border border-warning-deep/30 bg-warning-deep/10 px-3 py-2">
+            {importNotes.map((note) => (
+              <p key={note} className="flex items-start gap-1.5 text-[11px] leading-snug text-ink">
+                <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-warning-deep" aria-hidden />
+                <span translate="no">{note}</span>
+              </p>
+            ))}
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {engineError ? (

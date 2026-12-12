@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
 import { isValidFieldName } from '@/lib/formNumberToken';
-import { bodyItems, itemDetail, itemTitle, myWordOf, readersOf, type BodyItem, type BodyItemKind } from '@/lib/bodyItems';
+import { bodyItems, importShortcutOf, itemDetail, itemTitle, myWordOf, readersOf, type BodyItem, type BodyItemKind } from '@/lib/bodyItems';
 import { formulaEngine, loadFillFormEngine } from '@/lib/fillFormEngine';
 import {
   buildSteps,
@@ -752,6 +752,16 @@ export function ItemListSection({
                     error: greetingTextError,
                   },
                 }
+              : i.kind === 'import'
+                ? {
+                    inlineEdit: {
+                      start: i.start + 1,
+                      end: i.end - 1,
+                      text: i.raw.slice(1, -1),
+                      label: 'Snippet',
+                      error: importTextError,
+                    },
+                  }
               : i.kind === 'mine'
                 ? {
                     inlineEdit: {
@@ -779,6 +789,13 @@ function greetingTextError(text: string): string {
   const error = editTextError(text, 'Type the greeting, or use Remove to take it out.');
   if (error !== '') return error;
   return /^greeting\s*(?::|$)/i.test(text.trim()) ? '' : 'Start with greeting, for example greeting: lang=ES.';
+}
+
+/** A snippet inside, changed in its row, must still name a shortcut. */
+function importTextError(text: string): string {
+  const error = editTextError(text, 'Type the shortcut, or use Remove to take it out.');
+  if (error !== '') return error;
+  return importShortcutOf(`{${text.trim()}}`) ? '' : 'Write import: and a shortcut, for example import: ::signature.';
 }
 
 /** A detail changed in its row must stay one of the three. */

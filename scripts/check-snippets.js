@@ -766,6 +766,28 @@ for (const [body, vals, want, at] of cursorCases) {
   }
 }
 console.log('OK Cursor position: prints nothing on engine and phone, found where asked (' + cursorCases.length + ' cases)');
+// SNIPPET INSIDE A SNIPPET: an {import:} the surface could not put in is never
+// a field and prints nothing, on the engine and on the phone, and alone on its
+// line takes the line along. Putting it in is shared/fill-form.js's job.
+if (mobile.sbTokenFieldKey('import: ::sig') !== '' || mobile.sbTokenFieldKey('imports') !== 'imports' ||
+    engine.extractFields('{import: ::sig} {Import:/x} {imports}').join() !== 'imports') {
+  fail('{import:} must not be a field, and {imports} must stay one, on the engine and the phone');
+}
+const importCases = [
+  ['Hi\n{import: ::sig}\nBye', 'Hi\nBye'],
+  ['Hi {import: /sig} there', 'Hi there'],
+  ['{import: ::a}', ''],
+];
+for (const [body, want] of importCases) {
+  const e = engine.resolveBody(body, {});
+  const m = mobile.resolveBody(body, {});
+  if (e !== want || m !== want ||
+      engine.resolveBody(body, {}, { html: true }) !== mobile.resolveBody(body, {}, { html: true })) {
+    fail('{import:} left over must print nothing: ' + JSON.stringify(body) + ' -> engine ' +
+      JSON.stringify(e) + ', mobile ' + JSON.stringify(m));
+  }
+}
+console.log('OK Snippet inside a snippet: a leftover import prints nothing on engine and phone (' + importCases.length + ' cases)');
 // Without an answer from a fill form, both ask the page's own SBSeason, and
 // a wish carrying the account's details asks SBMyDetails.
 const myDetails = require(path.join(__dirname, '..', 'extension', 'shared', 'my-details.js'));

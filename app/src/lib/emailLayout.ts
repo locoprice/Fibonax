@@ -41,7 +41,9 @@ const BLOCK_TAGS = new Set([
 /** Elements whose text is only the markup's own spacing. */
 const STRUCTURE_TAGS = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'UL', 'OL']);
 /** What the bar's own layouts are made of (lib/formattedBody.ts `docToHtml`). */
-const BAR_TAGS = new Set(['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG']);
+const BAR_TAGS = new Set(['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'IMG', 'SPAN']);
+/** The bar's Text colour: a span holding one colour and nothing else (`<span style="color:#8B5E3C">`). */
+const BAR_COLOR_RE = /^\s*color\s*:\s*#[0-9a-f]{6}\s*;?\s*$/i;
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'HEAD', 'TITLE', 'META', 'LINK']);
 /** The part of a layout a value sits in, whose words before it name the field. */
 const PART_TAGS = new Set(['TD', 'TH', 'LI', 'DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
@@ -111,12 +113,26 @@ export function cleanLayout(html: string): string {
   return body.innerHTML;
 }
 
-/** Whether a layout is an email's, rather than one the bar wrote from lines, lists and marks. */
+/** Whether an element carries only what the bar writes: nothing, a picture's own, or its colour. */
+function isBarAttributes(el: Element): boolean {
+  if (el.attributes.length === 0 || el.tagName === 'IMG') return true;
+  return (
+    el.tagName === 'SPAN' &&
+    el.attributes.length === 1 &&
+    BAR_COLOR_RE.test(el.getAttribute('style') ?? '')
+  );
+}
+
+/**
+ * Whether a layout is an email's, rather than one the bar wrote from lines,
+ * lists, marks and colours. A coloured line is still the bar's: read as an
+ * email, it opened in Email layout and its preview shrank to fit 640px.
+ */
 export function isEmailLayout(html: string | null | undefined): boolean {
   if (!html) return false;
   for (const el of Array.from(parse(html).querySelectorAll('*'))) {
     if (!BAR_TAGS.has(el.tagName)) return true;
-    if (el.tagName !== 'IMG' && el.attributes.length > 0) return true;
+    if (!isBarAttributes(el)) return true;
   }
   return false;
 }

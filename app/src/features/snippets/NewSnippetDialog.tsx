@@ -69,8 +69,11 @@ import { snippetGroupKey } from '@/lib/snippetGrouping';
 import { cn, countWords } from '@/lib/utils';
 import { findMenuTokenAt, nextMenuName } from '@/lib/formMenuToken';
 import {
+  bareShortcut,
   bodyItems,
+  buildImportToken,
   CURSOR_TOKEN,
+  importShortcutOf,
   changedSpan,
   itemTitle,
   readersOf,
@@ -476,6 +479,8 @@ const AUTO_NOUN = { one: 'automatic date', many: 'automatic dates' };
 const GREETING_NOUN = { one: 'greeting', many: 'greetings' };
 const SEASONAL_NOUN = { one: 'seasonal line', many: 'seasonal lines' };
 const CURSOR_NOUN = { one: 'cursor position', many: 'cursor positions' };
+const IMPORT_KINDS: readonly BodyItemKind[] = ['import'];
+const IMPORT_NOUN = { one: 'snippet inside', many: 'snippets inside' };
 const MINE_NOUN = { one: 'detail', many: 'details' };
 const PICTURE_NOUN = { one: 'picture', many: 'pictures' };
 const RANGE_NOUN = { one: 'date range count', many: 'date range counts' };
@@ -641,6 +646,39 @@ export function NewSnippetDialog() {
   // line's Edit opens it too, since the line has nothing of its own to change.
   const [occasionsOpen, setOccasionsOpen] = useState(false);
   // One cursor position per snippet: the engine reads the first and no other.
+  // Snippet inside a snippet: every other snippet can go in, by its shortcut.
+  // The one being edited is left out, so it can never take itself in.
+  const importLibrary = useMemo(
+    () => snippets.filter((s) => s.id !== editingSnippet?.id),
+    [snippets, editingSnippet],
+  );
+  const importChoices = useMemo(
+    () =>
+      importLibrary
+        .filter((s) => (s.triggers[0] ?? '').trim() !== '')
+        .map((s) => {
+          const t = (s.triggers[0] ?? '').trim();
+          return { id: s.id, name: s.name || t, shortcut: t.startsWith(snippetPrefix) ? t : `${snippetPrefix}${t}` };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [importLibrary, snippetPrefix],
+  );
+  const [importPick, setImportPick] = useState('');
+  const importSelf = useMemo(
+    () => [form.trigger, ...(editingSnippet?.triggers ?? [])].filter((t) => t.trim() !== ''),
+    [form.trigger, editingSnippet],
+  );
+  // The second line of an import's row: which snippet it puts in, or that
+  // none has that shortcut.
+  const importDetail = useCallback(
+    (item: BodyItem) => {
+      const key = bareShortcut(importShortcutOf(item.raw));
+      if (key !== '' && importSelf.some((t) => bareShortcut(t) === key)) return 'This snippet itself: left out';
+      const hit = importLibrary.find((s) => s.triggers.some((t) => bareShortcut(t) === key));
+      return hit ? `Puts in “${hit.name || importShortcutOf(item.raw)}”` : 'No snippet has this shortcut';
+    },
+    [importLibrary, importSelf],
+  );
   const hasCursorMark = useMemo(
     () => bodyItems(form.content).some((i) => i.kind === 'cursor'),
     [form.content],
@@ -1410,16 +1448,21 @@ export function NewSnippetDialog() {
     }
 
     setSaving(true);
+    // The snippet this save belongs to. The person can open another one while
+    // it is on its way (the search window, a click that closed the editor); the
+    // answer then closes or reports on this one only, never the one now open.
+    const savedId = mode === 'edit' && editingSnippet ? editingSnippet.id : null;
+    const stillOpen = () => useUiStore.getState().editSnippetId === savedId;
     try {
-      if (mode === 'edit' && editingSnippet) {
+      if (savedId !== null) {
         // Every explicit "Save changes" creates a revision entry so the full
         // history is preserved. editSnippet is no longer called from the dialog.
         // No note is passed: the version list already names the editor, the
         // time and the diff. Restore still writes its own note (see
         // snippetStore.restoreRevision).
-        await editSnippetWithRevision(editingSnippet.id, parsed.data);
-        await setSnippetLabels(editingSnippet.id, labelIds);
-        closeEdit();
+        await editSnippetWithRevision(savedId, parsed.data);
+        await setSnippetLabels(savedId, labelIds);
+        if (stillOpen()) closeEdit();
       } else {
         const created = await addSnippet(
           parsed.data,
@@ -1430,7 +1473,11 @@ export function NewSnippetDialog() {
         closeNew();
       }
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Save failed');
+      // Moved on to another snippet: the page's own banner reports it, since
+      // this form now holds a different snippet.
+      if (savedId === null || stillOpen()) {
+        setSubmitError(err instanceof Error ? err.message : 'Save failed');
+      }
     } finally {
       setSaving(false);
     }
@@ -2089,6 +2136,72 @@ export function NewSnippetDialog() {
                     onReplace={replaceRange}
                     kinds={CURSOR_KINDS}
                     noun={CURSOR_NOUN}
+                  />
+                </div>
+              </Toggle>
+
+              {/* Another snippet's whole text, put in where it stands each
+                  time this one is used: a signature or an address written
+                  once. Changed in its row, like a greeting. */}
+              <Toggle
+                label="Snippet inside"
+                className="mb-2.5"
+                footer={
+                  <div className="flex flex-wrap items-end gap-1.5">
+                    <div className="min-w-[180px] flex-1">
+                      <label htmlFor="sb-import-pick" className={FIELD_LABEL}>
+                        Snippet to put in
+                      </label>
+                      <select
+                        id="sb-import-pick"
+                        value={importPick}
+                        disabled={saving || importChoices.length === 0}
+                        onChange={(e) => setImportPick(e.target.value)}
+                        className={cn(SELECT_CLASS, 'h-8 px-1.5 text-[11px]')}
+                        translate="no"
+                      >
+                        <option value="">
+                          {importChoices.length === 0 ? 'No other snippets yet' : 'Choose a snippet'}
+                        </option>
+                        {importChoices.map((c) => (
+                          <option key={c.id} value={c.shortcut}>
+                            {c.name} · {c.shortcut}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      disabled={saving || importPick === ''}
+                      onClick={() => {
+                        insertAtCursor(buildImportToken(importPick));
+                        setImportPick('');
+                      }}
+                    >
+                      <Plus className="mr-1 h-3 w-3" />
+                      Insert snippet
+                    </Button>
+                  </div>
+                }
+              >
+                <p className="text-[11px] text-ink-subtle leading-tight">
+                  Puts another snippet&apos;s text inside this one, so a sign-off or an
+                  address is written once and used everywhere. Change it there and every
+                  snippet that holds it changes too.
+                </p>
+                <p className="mt-2 text-[11px] text-ink-subtle leading-tight">
+                  If it has fields, they join this snippet&apos;s form. Snippets can go up
+                  to 5 inside each other, and never inside themselves.
+                </p>
+                <div className="mt-2.5">
+                  <ItemListSection
+                    body={form.content}
+                    onReplace={replaceRange}
+                    kinds={IMPORT_KINDS}
+                    noun={IMPORT_NOUN}
+                    detail={importDetail}
                   />
                 </div>
               </Toggle>
@@ -2761,6 +2874,9 @@ export function NewSnippetDialog() {
                 </div>
               </div>
               <FormattedBodyBox
+                // A new box for every snippet opened: nothing of the last one
+                // (its mode, its open windows, its pressed buttons) carries over.
+                key={bodyLoads}
                 id="snippet-content"
                 ref={contentRef}
                 value={form.content}
@@ -3053,12 +3169,17 @@ export function NewSnippetDialog() {
             <>
               <div className="w-px bg-line shrink-0" />
               <SnippetPreview
+                // A new preview for every snippet opened, so it never shows the
+                // last one's text, answers or size while the new one loads.
+                key={bodyLoads}
                 body={form.content}
                 layout={form.bodies_html?.[form.language] ?? null}
                 lang={form.language === 'MULTI' ? '' : form.language}
                 checkUnfinished={form.check_unfinished}
                 onCheckUnfinishedChange={(on) => updateField('check_unfinished', on)}
                 onEditBody={() => contentRef.current?.focus()}
+                library={importLibrary}
+                self={importSelf}
               />
             </>
           )}
