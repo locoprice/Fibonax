@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  FolderInput,
   Pencil,
   Pin,
   PinOff,
@@ -14,17 +15,25 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from '@/components/ui/action-menu';
+import { MoveToMenuView } from '@/components/shared/MoveToMenuView';
 import type { SnippetRow } from '@/types/database';
 import { useSnippetStore } from '@/stores/snippetStore';
 import { useLabelStore } from '@/stores/labelStore';
 import { useUiStore } from '@/stores/uiStore';
 import { labelSwatch } from '@/lib/labelColors';
 import { buildLabelTree, flattenLabelTree, labelPath } from '@/lib/labelTree';
+import { FolderIcon } from '@/lib/folderIcons';
+import { buildFolderTree, flattenTree } from '@/lib/folderTree';
 import { resolveLabels } from '@/lib/labelUtils';
 import { cn } from '@/lib/utils';
 
 interface SnippetRowActionsProps {
   snippet: SnippetRow;
+  /**
+   * Every language variant the row stands for. Move to folder moves them all,
+   * so one snippet never ends up split across two folders.
+   */
+  variantIds?: string[];
 }
 
 /**
@@ -32,7 +41,8 @@ interface SnippetRowActionsProps {
  *
  * Two always-visible icons:
  *   • Pencil        (Edit) → opens the snippet edit dialog
- *   • More actions         → Pin / History / Clone / Label as / Disable / Delete
+ *   • More actions         → Pin / History / Clone / Label as / Move to folder /
+ *                            Disable / Delete
  *
  * The right-click context menu (SnippetContextMenu) remains available as a
  * power-user shortcut and still covers Share. Pin moved here from the snippet
@@ -43,13 +53,16 @@ interface SnippetRowActionsProps {
  * use: portalled out of the table's `overflow-clip`, anchored to its trigger
  * and clamped to the viewport.
  */
-export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
+export function SnippetRowActions({ snippet, variantIds }: SnippetRowActionsProps) {
   const openEditSnippet = useUiStore((s) => s.openEditSnippet);
   const openHistory = useUiStore((s) => s.openHistory);
   const duplicateSnippet = useSnippetStore((s) => s.duplicateSnippet);
   const removeSnippet = useSnippetStore((s) => s.removeSnippet);
   const toggleActive = useSnippetStore((s) => s.toggleActive);
   const togglePin = useSnippetStore((s) => s.togglePin);
+  const moveSnippets = useSnippetStore((s) => s.moveSnippets);
+  const folders = useSnippetStore((s) => s.folders);
+  const showToast = useUiStore((s) => s.showToast);
 
   const openLabelManager = useUiStore((s) => s.openLabelManager);
   const labels = useLabelStore((s) => s.labels);
@@ -61,7 +74,7 @@ export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
   // The menu drills down rather than flying a submenu out sideways: it is
   // already portalled with viewport clamping, and a second floating layer would
   // need its own edge maths for no gain at this size.
-  const [view, setView] = useState<'actions' | 'labels'>('actions');
+  const [view, setView] = useState<'actions' | 'labels' | 'folders'>('actions');
   const [labelBusy, setLabelBusy] = useState<string | null>(null);
 
   // Resolved against the catalog, not the raw id list. An id whose label is
@@ -75,6 +88,16 @@ export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
   );
   const assigned = useMemo(() => assignedLabels.map((l) => l.id), [assignedLabels]);
   const labelRows = useMemo(() => flattenLabelTree(buildLabelTree(labels)), [labels]);
+  const folderTargets = useMemo(
+    () =>
+      flattenTree(buildFolderTree(folders)).map(({ folder, depth }) => ({
+        id: folder.id,
+        name: folder.name,
+        icon: <FolderIcon icon={folder.icon} className="h-3.5 w-3.5" />,
+        depth,
+      })),
+    [folders],
+  );
 
   function handleEdit(e: React.MouseEvent) {
     e.stopPropagation();
@@ -142,6 +165,34 @@ export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
   function handleManageLabels(close: () => void) {
     close();
     openLabelManager();
+  }
+
+  // Says where it went, with Undo putting it back where it was.
+  async function handleMove(folderId: string | null, close: () => void) {
+    const ids = variantIds && variantIds.length > 0 ? variantIds : [snippet.id];
+    const from = snippet.folder_id;
+    const where = folderId ? (folders.find((f) => f.id === folderId)?.name ?? 'the folder') : null;
+    setWorking(true);
+    try {
+      await moveSnippets(ids, folderId);
+      close();
+      showToast(
+        where ? `"${snippet.name}" moved to ${where}.` : `"${snippet.name}" taken out of its folder.`,
+        'success',
+        {
+          label: 'Undo',
+          onClick: () => {
+            moveSnippets(ids, from).catch(() => {
+              // Error surfaces via store.error → page-level banner.
+            });
+          },
+        },
+      );
+    } catch {
+      // Error surfaces via store.error → page-level banner.
+    } finally {
+      setWorking(false);
+    }
   }
 
   async function handleDelete(close: () => void) {
@@ -218,6 +269,13 @@ export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
                 }
               />
               <ActionMenuItem
+                icon={<FolderInput className="h-3.5 w-3.5" />}
+                label="Move to folder"
+                onClick={() => setView('folders')}
+                disabled={working}
+                trailing={<ChevronRight className="h-3.5 w-3.5 text-ink-subtle" />}
+              />
+              <ActionMenuItem
                 icon={<Power className="h-3.5 w-3.5" />}
                 label={snippet.is_active ? 'Disable' : 'Enable'}
                 onClick={() => void handleToggleActive(close)}
@@ -232,6 +290,17 @@ export function SnippetRowActions({ snippet }: SnippetRowActionsProps) {
                 danger
               />
             </>
+          ) : view === 'folders' ? (
+            <MoveToMenuView
+              title="Move to folder"
+              targets={folderTargets}
+              currentId={snippet.folder_id}
+              noneLabel="No folder"
+              emptyHint="No folders yet. Create one with New folder, then it appears here."
+              busy={working}
+              onBack={() => setView('actions')}
+              onPick={(id) => void handleMove(id, close)}
+            />
           ) : (
             <>
               <button
