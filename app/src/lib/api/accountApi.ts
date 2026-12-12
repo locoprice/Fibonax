@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { toApiError } from '@/lib/api/apiError';
+import { readEdgeErrorCode } from '@/lib/api/edgeFunctionError';
 
 // Account deletion. The preview is a SECURITY DEFINER read scoped to
 // auth.uid(); the delete runs through the `delete-account` edge function,
@@ -41,6 +42,12 @@ export const accountApi: AccountApi = {
   async deleteAccount() {
     const { error } = await supabase.functions.invoke('delete-account', { body: {} });
     if (error) {
+      // A paid plan is cancelled first; if that could not be done nothing is deleted.
+      if ((await readEdgeErrorCode(error)) === 'billing_cancel_failed') {
+        throw new Error(
+          'Your Pro plan could not be cancelled, so nothing was deleted and you have not been charged anything new. Try again in a minute.',
+        );
+      }
       throw new Error('Your account could not be deleted. Nothing was changed. Try again.');
     }
   },

@@ -58,6 +58,26 @@ Nobody can subscribe yet (payments are not connected), so the feature ships **of
 5. Move `docs/pro-features/refer-a-friend.mdx` to `user-docs/settings/refer-a-friend.mdx` (remove its top comment), add it to `user-docs/docs.json` and to the page map in `docs/USER_DOCS.md`. `referral.test.ts` fails until the switch and the page agree.
 6. Sign up through a real link on a computer and on a phone, subscribe, and read both accounts' Pro dates.
 
+## Plan & billing: built, switched off until live payments work
+
+Built in December 2026 on top of the Stripe functions in `docs/PAYMENTS.md`. Settings has a **Plan & billing** tab: the plan (Free, or Pro with the date it runs to), **Upgrade to Pro** (`start-payment`, then the browser goes to Stripe Checkout), and **Manage billing** (`billing-portal`). Back from Checkout (`?tab=billing&billing=done`) the session is refreshed every 2 seconds, up to 8 times, until Pro shows; `?billing=cancelled` says nothing was charged.
+
+The live Stripe account is not open yet, so the feature ships **off**: `BILLING_OPEN = false` in `app/src/lib/billing.ts`, and the phone's `BILLING_OPEN` in `app/public/mobile/index.html`. While off, the tab shows the plan and a disabled **Upgrade is coming soon**, no request leaves the dashboard, and every locked AI feature keeps saying "Available to Pro users soon". Turned on, every lock says where to upgrade instead (`proLockLabel()` on the dashboard, `proLockLabel()` on the phone: "Upgrade to Pro at app.fibonax.com"), because a locked control still cannot start a request. `scripts/check-pro-gate.js` keeps the two switches and the words in step.
+
+| Part | Where |
+|---|---|
+| The switch, the words, how the plan and the return page are read | `app/src/lib/billing.ts` |
+| The two server calls | `app/src/lib/api/billingApi.ts` |
+| The tab's card | `app/src/features/settings/PlanBillingPanel.tsx`, `routes/SettingsPage.tsx` |
+| The lock words | `components/shared/ProSoon.tsx`, `features/search/CommandPalette.tsx`, the phone's `proLockLabel()` |
+| Delete account cancels the Stripe subscription first | `services/supabase/functions/delete-account` |
+| Tests | `app/src/__tests__/planBilling.test.tsx`, `billing.test.ts` |
+| The manual page, kept unpublished | `docs/pro-features/plans-and-billing.mdx` |
+
+The phone has no billing screen: it is a companion, and billing is an account setting like Refer a friend.
+
+**Turning it on:** `docs/PAYMENTS.md`, "Going live".
+
 ## Turning a feature off again
 
 Set its switch to `false` (and the phone's, for Ask and Read a picture), move its manual text back here, and put back the lines below. `node scripts/check-pro-gate.js` fails until the switch and the manual agree. To take one account off Pro, remove `plan` and `pro_until` from its `app_metadata`.

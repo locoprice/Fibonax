@@ -11,7 +11,8 @@ import {
   type SbPaletteHandle,
   type SbRecentStore,
 } from '@/lib/commandPalette';
-import { PRO_SOON_LABEL, isProFeatureAvailable } from '@/lib/proFeatures';
+import { proLockLabel } from '@/lib/billing';
+import { isProFeatureAvailable } from '@/lib/proFeatures';
 import { labelNameLookup, spaceForPath } from '@/lib/searchIndex';
 import { AskAnswer } from '@/features/search/AskAnswer';
 import { useAuthStore } from '@/stores/authStore';
@@ -163,7 +164,7 @@ export function CommandPalette() {
           ask: {
             // Read each time it is drawn: an account can become Pro mid-session.
             get locked() {
-              return isProFeatureAvailable('ask') ? '' : PRO_SOON_LABEL;
+              return isProFeatureAvailable('ask') ? '' : proLockLabel();
             },
             minLength: ASK_QUESTION_MIN,
             show: (el, question) => setAnswer({ el, question }),
