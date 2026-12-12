@@ -4146,6 +4146,9 @@ var PICKER_TEXT_MIN = 4;
 function _pickerLook(item, q) {
   var text = [], bodies = item.bodies, lang;
   if (q.length >= PICKER_TEXT_MIN) {
+    // The note on when to use it comes first: a match there is shown as that
+    // line under the row, before any piece of the body.
+    if (item.usage_description) text.push(item.usage_description);
     text.push(item.body || '');
     if (bodies && typeof bodies === 'object') {
       for (lang in bodies) { if (typeof bodies[lang] === 'string') text.push(bodies[lang]); }
@@ -4164,7 +4167,14 @@ function _pickerNamed(look) {
 // second line when that is how it was found. The found word is bold and azure:
 // the menu draws on other people's pages, so its styles are written in place.
 function _pickerNameHtml(item, why) {
-  var name = '<span style="' + (why ? '' : 'flex:1 1 auto;min-width:0;') + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + xesc(item.title) + '</span>';
+  var name = '<span style="' + (why || item.usage_description ? '' : 'flex:1 1 auto;min-width:0;') + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + xesc(item.title) + '</span>';
+  // No match to explain: the note on when to use it takes the second line.
+  if (!why && item.usage_description) {
+    return '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px">' + name
+      + '<span style="font-size:12px;font-weight:400;color:#52525B;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">'
+      + xesc(item.usage_description)
+      + '</span></span>';
+  }
   if (!why) return name;
   return '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px">' + name
     + '<span style="font-size:12px;font-weight:400;color:#52525B;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">'

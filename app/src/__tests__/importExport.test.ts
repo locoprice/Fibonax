@@ -27,6 +27,7 @@ function prompt(over: Partial<PromptExportSource> = {}): PromptExportSource {
     blocks: [{ type: 'role', content: 'You are a support lead.', enabled: true }],
     ask_user_questions: true,
     temperature: null,
+    usage_description: null,
     ...over,
   };
 }
@@ -85,6 +86,7 @@ describe('prompt files', () => {
       'strategy_type',
       'temperature',
       'thinking_mode',
+      'usage_description',
     ]);
   });
 

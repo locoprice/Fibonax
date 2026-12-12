@@ -699,7 +699,7 @@ function loadData() {
       // text. scripts/check-fill-form.js pins that every column
       // writeExpansionCache reads is asked for here.
       var snipQs = 'select=id,title,shortcut,alternative_queries,folder_id,lang,lang_group_id,sort_order,' +
-        'body,bodies,body_html,bodies_html,field_cfg,pinned,review_status,check_unfinished' +
+        'body,bodies,body_html,bodies_html,field_cfg,pinned,review_status,check_unfinished,usage_description' +
         // Archived snippets never expand (AI-KNOWLEDGE P2), like disabled ones.
         '&is_active=eq.true&review_status=neq.archived&order=sort_order';
       Promise.all([
@@ -1244,6 +1244,9 @@ function writeExpansionCache(rows) {
           lang_group_id: s.lang_group_id || s.id,
           sort_order: s.sort_order || 0,
           alternative_queries: Array.isArray(s.alternative_queries) ? s.alternative_queries : [],
+          // The note on when to use it, shown under the name in the menu on a
+          // page and searched with it. Null when there is none.
+          usage_description: s.usage_description || null,
           pinned: s.pinned || false,
           // Read by content.js: a deprecated snippet expands with a warning.
           review_status: s.review_status || 'approved',

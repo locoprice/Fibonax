@@ -143,6 +143,9 @@ var DB = {
             review_status: s.review_status || 'approved',
             // Search keywords: the search box reads them, as the menu on a page does.
             alternative_queries: Array.isArray(s.alternative_queries) ? s.alternative_queries : [],
+            // One short note on when to use it, or null: shown on the row and in
+            // the detail, and searched with the rest.
+            usage_description: s.usage_description || null,
             // false = the person asked not to be warned when this snippet's
             // text looks unfinished (fill-form.js checksUnfinished).
             check_unfinished: s.check_unfinished !== false,
@@ -197,7 +200,7 @@ var DB = {
     // created_at joins the projection for INACTIVE-001: it is the anchor for a
     // prompt that has never been used, the same way snippets fall back to theirs.
     return supaFetch('prompts', 'GET', null,
-      'select=id,user_id,name,content,shortcut,strategy_type,intent_category,last_used_at,created_at,updated_at,pinned,review_status,folder_id,organization_id' +
+      'select=id,user_id,name,content,shortcut,strategy_type,intent_category,last_used_at,created_at,updated_at,pinned,review_status,folder_id,organization_id,usage_description' +
       // Archived prompts are kept to be restored, not offered (AI-KNOWLEDGE P2).
       '&review_status=neq.archived&order=updated_at.desc'
     ).then(function(r) { return r.ok ? r.json() : []; })
@@ -1756,6 +1759,15 @@ function bindDetailAdjust(el){
   });
 }
 
+// The note on when to use a snippet: this row's, else the first language
+// variant that has one. '' when there is none.
+function usageNote(s, variants){
+  if(s && s.usage_description) return s.usage_description;
+  var keys=Object.keys(variants||{});
+  for(var i=0;i<keys.length;i++){ var v=variants[keys[i]]; if(v && v.usage_description) return v.usage_description; }
+  return '';
+}
+
 function renderDetailHtml(s){
   var vars=findVariants(s);
   var order=detailLangOrder(vars);
@@ -1777,8 +1789,10 @@ function renderDetailHtml(s){
   // A formatted text is shown and copied as it looks, even with nothing to fill.
   var isDynamic=hasFields || (resolved!==body) || !!vm.formatted;
 
+  var note=usageNote(s, vars);
   var h='<div class="detail" data-detail="'+esc(s.id)+'">'
     +(s.review_status==='deprecated'?'<div class="d-warn" role="alert">'+esc(REVIEW_DEPRECATED_NOTE)+'</div>':'')
+    +(note?'<div class="d-usage"><b>When to use it:</b> '+esc(note)+'</div>':'')
     +(order.length>1?'<div class="d-langs">'+pills+'</div>':'');
 
   if(isDynamic){
@@ -2055,10 +2069,13 @@ function renderList(){
       ? statBadgeHtml('broken','Broken template \u2014 '+issue.message)
       : (isTopByUsage(groupUses,libMax) ? statBadgeHtml('top','Top snippet \u2014 expanded '+groupUses+' times') : '');
     var base=String(s.title||'').replace(/\s*(EN|ES|IT|FR)$/,'');
+    var rowNote=usageNote(s, variants);
     var open=expandedId===s.id;
     h+='<div class="item'+(open?' open':'')+'" data-id="'+esc(s.id)+'" tabindex="-1" role="button" aria-expanded="'+(open?'true':'false')+'" aria-label="'+esc(base)+' \u2014 show details">'
       +'<div class="i-main">'
-        +'<div class="i-r1"><span class="iname">'+esc(base)+'</span>'+reviewChipHtml(s.review_status)+statHtml
+        +'<div class="i-r1"><span class="iname">'+esc(base)+'</span>'
+          +(rowNote?'<span class="i-desc" title="'+esc(rowNote)+'">'+esc(rowNote)+'</span>':'')
+          +reviewChipHtml(s.review_status)+statHtml
           +'<span class="isc"><span class="isc-pfx">'+esc(trig)+'</span>'+esc(shortWord(s.shortcut))+'</span></div>'
         // usesHtml and kindHtml are built from coerced Numbers plus literals — safe unescaped.
         +'<div class="i-r2">'+kindHtml+langHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
@@ -2605,7 +2622,10 @@ function renderPrompts() {
     var luLine = promptLastUseLineFor(p);
     h += '<div class="p-item" data-pid="'+esc(p.id)+'" tabindex="-1" role="button" aria-label="'+esc(p.name||'Untitled')+' — copy prompt">'
       + '<div class="p-body">'
-      + '<div class="p-name" id="pname-'+esc(p.id)+'">'+esc(p.name||'Untitled')+reviewChipHtml(p.review_status)+'</div>'
+      + '<div class="p-head">'
+        + '<div class="p-name" id="pname-'+esc(p.id)+'">'+esc(p.name||'Untitled')+reviewChipHtml(p.review_status)+'</div>'
+        + (p.usage_description ? '<span class="p-desc" title="'+esc(p.usage_description)+'">'+esc(p.usage_description)+'</span>' : '')
+      + '</div>'
       + '<div class="p-meta">'+stratHtml+scHtml+'</div>'
       + (luLine ? '<div class="p-lastuse">'+esc(luLine)+'</div>' : '')
       + '</div>'
@@ -3394,6 +3414,8 @@ function searchItems(){
   var out=[];
   groupSnips(snips).forEach(function(g){
     var s=g.master, text=[], keywords=[], labels=[], edited=0;
+    // The notes first, so a search that finds one shows that line (see asset-search.js).
+    g.rows.forEach(function(r){ if(r.usage_description) text.push(r.usage_description); });
     g.rows.forEach(function(r){
       text.push(r.body||'');
       for(var k in r.bodies){ if(typeof r.bodies[k]==='string') text.push(r.bodies[k]); }
@@ -3417,7 +3439,7 @@ function searchItems(){
       place:searchFolderName(p.folder_id), placeKey:p.folder_id ? 'folder:'+p.folder_id : '',
       byName:searchPerson(p.user_id), edited:searchWhen(p.updated_at),
       labels:searchLabelsOf('promptLabels', p.id),
-      keywords:p.intent_category ? [p.intent_category] : [], text:[p.content||'']
+      keywords:p.intent_category ? [p.intent_category] : [], text:p.usage_description ? [p.usage_description, p.content||''] : [p.content||'']
     });
   });
   brains.forEach(function(b){

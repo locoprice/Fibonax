@@ -3,6 +3,7 @@ import { asRecord, downloadJson, listIn, readJsonFile } from '@/lib/fileIo';
 import { assembleBlocks } from '@/lib/promptUtils';
 import { temperaturePreset } from '@/lib/promptTemperature';
 import { sanitizeTrigger } from '@/lib/snippetIo';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 import type { Prompt, PromptBlock } from '@/types/database';
 import { promptFormSchema, type PromptFormValues } from '@/types/schemas';
 
@@ -23,6 +24,7 @@ export type PromptExportSource = Pick<
   | 'blocks'
   | 'ask_user_questions'
   | 'temperature'
+  | 'usage_description'
 >;
 
 /** The file for these prompts. */
@@ -43,6 +45,7 @@ export function buildPromptFile(prompts: readonly PromptExportSource[]) {
       blocks: p.blocks,
       ask_user_questions: p.ask_user_questions,
       temperature: p.temperature,
+      usage_description: p.usage_description,
     })),
   };
 }
@@ -113,6 +116,9 @@ function coerceItem(raw: Record<string, unknown>): PromptFormValues | null {
     blocks,
     ask_user_questions: ask,
     temperature,
+    usage_description: cleanUsageDescription(
+      typeof raw['usage_description'] === 'string' ? raw['usage_description'] : null,
+    ),
     folder_id: null,
   });
   return parsed.success ? parsed.data : null;

@@ -12,6 +12,7 @@ import { formatScore } from '@/lib/qualityScore';
 import { lowestSnippetScore, type LowestScore } from '@/lib/snippetQuality';
 import { useUnfinishedRule } from '@/lib/useUnfinishedRule';
 import { ReviewStatusBadge } from '@/components/shared/ReviewStatusBadge';
+import { UsageDescription } from '@/components/shared/UsageDescription';
 import { DND_SNIPPET } from '@/features/org/FolderTree';
 import { SnippetContextMenu } from '@/features/snippets/SnippetContextMenu';
 import { SnippetRowActions } from '@/features/snippets/SnippetRowActions';
@@ -569,6 +570,11 @@ export function SnippetsTable() {
                           ) : <LangPill lang={activeLang} />}
                         />
                       </div>
+                      {/* When to use it: this language's note, else the first variant that has one. */}
+                      <UsageDescription
+                        value={row.usage_description ?? group.variants.find((v) => v.usage_description)?.usage_description}
+                        className="pt-1"
+                      />
                       {!showShortcutAndUsage && (
                         <div className="pt-1.5">
                           <ShortcutTag trigger={trigger} />

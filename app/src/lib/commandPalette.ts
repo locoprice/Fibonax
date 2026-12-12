@@ -176,6 +176,9 @@ export function buildPaletteItems(library: PaletteLibrary): PaletteItem[] {
   for (const group of groupSnippetsByLanguage([...library.snippets])) {
     const master = group.master;
     const text: string[] = [];
+    // The notes first: they say what the snippet is for, so a search that finds
+    // one shows that line under the row before it shows a piece of the body.
+    for (const variant of group.variants) if (variant.usage_description) text.push(variant.usage_description);
     for (const variant of group.variants) {
       text.push(variant.content);
       for (const body of Object.values(variant.bodies)) if (typeof body === 'string') text.push(body);
@@ -210,7 +213,7 @@ export function buildPaletteItems(library: PaletteLibrary): PaletteItem[] {
       edited: when(prompt.updated_at),
       labels: library.promptLabels(prompt.id),
       keywords: prompt.intent_category ? [prompt.intent_category] : [],
-      text: [prompt.content],
+      text: prompt.usage_description ? [prompt.usage_description, prompt.content] : [prompt.content],
       id: prompt.id,
       ids: [prompt.id],
       spaceId: null,

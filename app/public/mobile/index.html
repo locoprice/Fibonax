@@ -1026,6 +1026,10 @@ select.field-in{appearance:none;-webkit-appearance:none;cursor:pointer;
 .mrev.deprecated{background:var(--warn-badge-bg);color:var(--warn-badge-ink);border-color:transparent}
 .mrevwarn{margin:0 0 12px;padding:10px 12px;border-radius:var(--r-in);background:var(--warn-bg);
   color:var(--warn-deep);font-size:13px;font-weight:600}
+/* The note on when to use a snippet or a prompt: one calm block under the title. */
+.musage{margin:0 0 12px;padding:10px 12px;border-radius:var(--r-in);background:var(--primary-lt);
+  color:var(--text);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.musage b{display:block;font-size:12px;font-weight:700;color:var(--primary-copy);margin-bottom:2px}
 
 /* ── ASK FIBONAX (AI-KNOWLEDGE P1) ─────────────
    The sheet that answers from the reader's own snippets and Brains, opened
@@ -1178,6 +1182,9 @@ select.field-in{appearance:none;-webkit-appearance:none;cursor:pointer;
    box that scrolls inside a page that scrolls. */
 #sb-edit-text-group{flex:1 0 auto;min-height:auto}
 #sb-edit-body{flex:1 0 auto;min-height:233px;overflow:hidden}
+/* The usage description: the switch row, then a short box that grows with its text. */
+#sb-edit-usage-box{display:flex;flex-direction:column;gap:6px}
+#sb-edit-usage{flex:none;min-height:72px;overflow:hidden}
 .sb-edit-hint{font-size:13px;line-height:1.6;color:var(--text2);padding:0 2px}
 .sb-edit-hint .sb-edit-chip{font-size:12px;margin-right:4px}
 .sb-edit-blocks{display:flex;flex-direction:column;gap:14px}
@@ -1384,6 +1391,9 @@ svg.brain-type-icon{stroke-width:1.8}
 .prompt-preview{font-size:13px;color:var(--text2);margin-top:3px;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   overflow:hidden;line-height:1.5}
+.prompt-desc{font-size:13px;color:var(--text);margin-top:3px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;line-height:1.5;overflow-wrap:anywhere}
 .prompt-meta{display:flex;align-items:center;gap:5px;margin-top:6px;flex-wrap:wrap}
 .pstrat{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;
   border:1px solid transparent;display:inline-block;font-family:var(--mono)}
@@ -1947,6 +1957,7 @@ svg.brain-type-icon{stroke-width:1.8}
   <p class="det-ready sb-hidden" id="det-ready"><span class="det-ready-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg><strong>Ready to copy.</strong> <span>Nothing to fill in.</span></span></p>
   <div class="det-body" id="det-body">
     <div id="det-revwarn" class="mrevwarn sb-hidden" role="alert"></div>
+    <div id="det-usage" class="musage sb-hidden"></div>
     <div id="det-lang-section" class="sb-hide">
       <div class="sec-lbl">Language</div>
       <div class="lang-picker" id="det-lang-picker"></div>
@@ -2455,6 +2466,22 @@ svg.brain-type-icon{stroke-width:1.8}
         <span id="sb-edit-folder-name" class="sb-field-val-text">None</span>
         <span class="sb-field-chev">›</span>
       </button>
+    </div>
+    <div class="sb-field-group" id="sb-edit-usage-group">
+      <label class="psteps" for="sb-edit-usage-on">
+        <span class="psteps-txt">
+          <span class="psteps-t">Usage description</span>
+          <span class="psteps-d" id="sb-edit-usage-d">A short note on when to use this snippet.</span>
+        </span>
+        <input type="checkbox" id="sb-edit-usage-on" aria-describedby="sb-edit-usage-d">
+      </label>
+      <div id="sb-edit-usage-box" hidden>
+        <div class="sb-field-head">
+          <label for="sb-edit-usage" class="sb-field-label">When to use it</label>
+          <span class="sb-field-count" id="sb-edit-usage-count" aria-live="polite">0 / 200</span>
+        </div>
+        <textarea id="sb-edit-usage" maxlength="200" rows="2" autocomplete="off" enterkeyhint="done"></textarea>
+      </div>
     </div>
     <div class="sb-field-group" id="sb-edit-lang-group" hidden>
       <span class="sb-field-label" id="sb-edit-lang-label">Language</span>
@@ -13680,7 +13707,7 @@ var PROMPT_STRATEGY_CLASS={'CoT':'pstrat-CoT','ToT':'pstrat-ToT','Few-shot':'pst
    round-trips every field (blocks, thinking_mode, etc.) without data loss. */
 var PROMPT_SELECT='id,name,content,shortcut,type,strategy_type,thinking_mode,preferred_model,'
   +'complexity_level,intent_category,output_type,blocks,ask_user_questions,temperature,folder_id,'
-  +'organization_id,created_at,updated_at,last_used_at,usage_count,pinned,review_status';
+  +'organization_id,created_at,updated_at,last_used_at,usage_count,pinned,review_status,usage_description';
 var FOLDER_SHARED_SVG='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 /* ── LOAD ───────────────────────────────────────── */
@@ -14389,7 +14416,7 @@ function renderPromptList(){
       +'<div class="prompt-icon">'+(getFolderById(p.folder_id)?folderIcon(getFolderById(p.folder_id)):PROMPT_SVG)+usageBadgeHtml(usageCount,'prompt')+'</div>'
       +'<div class="prompt-info">'
         +'<div class="prompt-name">'+esc(p.name)+'</div>'
-        +(preview?'<div class="prompt-preview">'+esc(preview)+'</div>':'')
+        +(p.usage_description?'<div class="prompt-desc">'+esc(p.usage_description)+'</div>':(preview?'<div class="prompt-preview">'+esc(preview)+'</div>':''))
         +'<div class="prompt-meta">'+reviewChipHtml(p.review_status)+stratBadge+intentBadge+outBadge+share+'</div>'
         +'<div class="prompt-foot"><span class="prompt-when">'+esc(when)+'</span>'+details+'</div>'
       +'</div>'
@@ -14597,7 +14624,7 @@ function openPromptInfo(p){
   var f=getFolderById(p.folder_id);
   var labels=assetLabelNames(p.id,promptLabelMap,true);
   var brainNames=SBMemoryPack.promptBrainRefs(p.content||'').map(function(r){return r.name||'Brain';});
-  showInfoSheet(p.name||'Prompt',(labels.length?[['Labels',labels.join('\n')]]:[]).concat(brainNames.length?[['Brain',brainNames.join('\n')]]:[]).concat([
+  showInfoSheet(p.name||'Prompt',(p.usage_description?[['Usage description',p.usage_description]]:[]).concat(labels.length?[['Labels',labels.join('\n')]]:[]).concat(brainNames.length?[['Brain',brainNames.join('\n')]]:[]).concat([
     ['Folder', f?(folderPathLabel(f.id)||f.name||'Folder'):'None'],
     ['Strategy', p.strategy_type||'None'],
     ['Model', p.preferred_model||'—'],
@@ -16275,6 +16302,7 @@ function humanLbl(f){
 function renderDetail(snip,keepVals){
   document.getElementById('det-title').textContent=snip.title||snip.id;
   setReviewWarn('det-revwarn',snip.review_status,'snippet');
+  paintUsageNote('det-usage',usageNoteFor(snip,curVariants));
   var lb=document.getElementById('det-lang');
   var lang=snip.lang||'EN';
   lb.textContent=lang;lb.className='lbadge l'+lang;
@@ -17740,6 +17768,36 @@ function copyChecked(s){
   });
 }
 
+/* USAGE DESCRIPTION: one short note on when to use a snippet or a prompt, or
+   null. The same rule as app/src/lib/usageDescription.ts: runs of white space
+   become one space, the ends are trimmed, 200 characters at most, and nothing
+   left means no note. */
+var USAGE_MAX=200;
+function usageClean(v){
+  if(typeof v!=='string')return null;
+  var t=v.replace(/\s+/g,' ').trim().slice(0,USAGE_MAX).trim();
+  return t===''?null:t;
+}
+/* A snippet's note: this language's, else the first language that has one. */
+function usageNoteFor(row,variants){
+  if(row&&row.usage_description)return row.usage_description;
+  var list=variants||[];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].usage_description)return list[i].usage_description;}
+  return '';
+}
+function paintUsageNote(id,note){
+  var el=document.getElementById(id);
+  if(!el)return;
+  el.textContent='';
+  if(note){
+    var head=document.createElement('b');
+    head.textContent='When to use it';
+    el.appendChild(head);
+    el.appendChild(document.createTextNode(note));
+  }
+  el.classList.toggle('sb-hidden',!note);
+}
+
 /* Read-only snippet detail. This is where the per-snippet metadata lives, so the
    cards in the list can stay one uniform height — anything that varies per
    snippet belongs here, not on the card. */
@@ -17768,6 +17826,8 @@ function openSnippetInfo(s){
   var labels=assetLabelNames(s.id,snipLabelMap,true);
   if(s.alternative_queries&&s.alternative_queries.length)rows.unshift(['Search keywords',s.alternative_queries.join('\n')]);
   if(labels.length)rows.unshift(['Labels',labels.join('\n')]);
+  var useNote=usageNoteFor(s,variants);
+  if(useNote)rows.unshift(['Usage description',useNote]);
   rows.unshift(['Languages',Array.from(new Set((variants&&variants.length?variants:[s]).map(function(v){return v.lang||'EN';}))).join('\n')]);
   // ID last: the least glanceable, most technical fact here, kept for support
   // and API use. Tappable — a full id does not fit the row, so read-by-eye is
@@ -18067,8 +18127,9 @@ function openEditModal(s){
     ||(String(row.lang||'').toUpperCase()===lang?row.body_html:'')||s.body_html||'';
   if(layout){showToast('This snippet has a layout. Edit it on your computer.');return;}
   editKind='snippet';editSnip=row;editLang=lang;
-  editOriginal={title:row.title||'',body:s.body||'',folder_id:row.folder_id||null};
+  editOriginal={title:row.title||'',body:s.body||'',folder_id:row.folder_id||null,note:row.usage_description||null};
   editFolderId=editOriginal.folder_id;
+  editUsageSet(editOriginal.note,'snippet');
   document.getElementById('sb-edit-title').value=editOriginal.title;
   var rich=document.getElementById('sb-edit-rich');
   // Plain text only where the browser can promise it; the reader copes with the rest.
@@ -18175,9 +18236,10 @@ function openPromptEdit(p){
   var blocks=editPromptBlocks(p);
   if(blocks===false){showToast('Edit this prompt on your computer.');return;}
   editKind='prompt';editSnip=p;editLang='';editBodies=null;editLangTiles();
-  editOriginal={title:p.name||'',body:p.content||'',folder_id:p.folder_id||null,
+  editOriginal={title:p.name||'',body:p.content||'',folder_id:p.folder_id||null,note:p.usage_description||null,
     blocks:blocks?blocks.map(function(b){return String(b.content||'');}):null};
   editFolderId=editOriginal.folder_id;
+  editUsageSet(editOriginal.note,'prompt');
   document.getElementById('sb-edit-title').value=editOriginal.title;
   document.getElementById('sb-edit-rich').hidden=true;
   document.getElementById('sb-edit-hint').hidden=true;
@@ -18210,9 +18272,30 @@ function openPromptEdit(p){
   }
   editShow('Edit prompt');
 }
+/* The usage description in the window. The switch is off until there is a
+   note; turning it off saves no note. */
+function editUsageSet(note,noun){
+  var on=note!=null;
+  document.getElementById('sb-edit-usage-on').checked=on;
+  document.getElementById('sb-edit-usage-d').textContent='A short note on when to use this '+noun+'.';
+  document.getElementById('sb-edit-usage').value=on?note:'';
+  document.getElementById('sb-edit-usage-box').hidden=!on;
+  editUsageCount();
+}
+function editUsageCount(){
+  var len=document.getElementById('sb-edit-usage').value.length;
+  var c=document.getElementById('sb-edit-usage-count');
+  c.textContent=len+' / '+USAGE_MAX;
+  c.classList.toggle('over',len>=USAGE_MAX-20);
+}
+/* The note as it would be saved: null when the switch is off or the box is empty. */
+function editUsageRead(){
+  if(!document.getElementById('sb-edit-usage-on').checked)return null;
+  return usageClean(document.getElementById('sb-edit-usage').value);
+}
 /* What the window holds now, in the shape it was opened with. */
 function editValues(){
-  var out={title:memNameToSave(document.getElementById('sb-edit-title'),editOriginal?editOriginal.title:null),folder_id:editFolderId,blocks:null};
+  var out={title:memNameToSave(document.getElementById('sb-edit-title'),editOriginal?editOriginal.title:null),folder_id:editFolderId,blocks:null,note:editUsageRead()};
   if(editKind==='snippet'){out.body=editReadRich();return out;}
   if(editOriginal&&editOriginal.blocks){
     out.blocks=editOriginal.blocks.slice();
@@ -18234,6 +18317,7 @@ function isDirty(){
     ||now.title!==editOriginal.title
     ||now.body!==editOriginal.body
     ||now.folder_id!==editOriginal.folder_id
+    ||now.note!==editOriginal.note
     ||(!!now.blocks&&now.blocks.join('\u0000')!==editOriginal.blocks.join('\u0000'));
 }
 function forceCloseBottomSheet(){
@@ -18477,6 +18561,21 @@ document.getElementById('sb-edit-lang').addEventListener('click',function(e){
 document.getElementById('sb-edit-modal').addEventListener('input',function(e){
   if(e.target.tagName==='TEXTAREA')editGrow(e.target);
 });
+document.getElementById('sb-edit-usage-on').addEventListener('change',function(){
+  var on=this.checked;
+  document.getElementById('sb-edit-usage-box').hidden=!on;
+  if(on){
+    var box=document.getElementById('sb-edit-usage');
+    editGrow(box);
+    box.focus();
+  }
+});
+document.getElementById('sb-edit-usage').addEventListener('input',function(){
+  /* A note is one paragraph: a line break typed or pasted becomes a space. */
+  var flat=this.value.replace(/[\r\n]+/g,' ');
+  if(flat!==this.value)this.value=flat;
+  editUsageCount();
+});
 document.getElementById('sb-edit-guard-undo').addEventListener('click',editPutBack);
 document.getElementById('sb-edit-guard-go').addEventListener('click',function(){
   editChipAccepted=editChipAccepted.concat(editChipLost.map(function(l){return l.raw;}));
@@ -18575,10 +18674,15 @@ function saveSnippetEdit(row,now){
     p_editor_display:memEditorDisplay(), p_edit_note:null
   },'snippet').then(function(refused){
     if(refused)return refused;
+    /* The revision function does not know the note: it is written beside it,
+       and only when it changed, as the dashboard does. */
+    return now.note===editOriginal.note?'':editSaveNote(row.id,now.note);
+  }).then(function(refused){
+    if(refused)return refused;
     var idx=allSnips.findIndex(function(x){return x.id===row.id;});
     if(idx>-1){
       allSnips[idx]=Object.assign({},allSnips[idx],{
-        title:now.title,body:body,bodies:bodies,folder_id:now.folder_id,updated_at:new Date().toISOString()
+        title:now.title,body:body,bodies:bodies,folder_id:now.folder_id,usage_description:now.note,updated_at:new Date().toISOString()
       });
     }
     try{localStorage.setItem('sb_mob_cache',JSON.stringify(allSnips));}catch(e){}
@@ -18588,6 +18692,25 @@ function saveSnippetEdit(row,now){
       renderDetail(curSnip);
     }
     return '';
+  });
+}
+/* Writes a snippet's usage description alone. Resolves to '' once saved, else
+   to the sentence that says why not. A row the policy hides answers with no row. */
+function editSaveNote(id,note){
+  return fetch(SUPA+'/rest/v1/snippets?id=eq.'+encodeURIComponent(id)+'&select=id,usage_description',{
+    method:'PATCH',
+    headers:authHeaders({'Content-Type':'application/json','Prefer':'return=representation'}),
+    body:JSON.stringify({usage_description:note})
+  }).then(function(r){
+    if(handle401(r))return 'Signed out. Sign in again to save.';
+    return r.json().catch(function(){return null;}).then(function(data){
+      if(r.ok&&Array.isArray(data)&&data.length)return '';
+      console.error('[Fibonax] The usage description was not saved:',r.status,data);
+      return r.ok?'The text was saved, but not the usage description. You may not have edit access.':'The text was saved, but not the usage description. Try again.';
+    });
+  },function(e){
+    console.error('[Fibonax] The usage description could not be sent:',e);
+    return 'The text was saved, but not the usage description. Check your connection and try again.';
   });
 }
 /* The prompt's parts with the window's text in them. */
@@ -18603,7 +18726,7 @@ function editPromptWith(texts){
 function savePromptEdit(p,now){
   var blocks=now.blocks?editPromptWith(now.blocks):(p.blocks||null);
   var content=now.blocks?editAssembleBlocks(blocks,!!p.ask_user_questions,p.temperature):now.body;
-  return editCall('save_prompt_with_version',{
+  var payload={
     p_prompt_id:p.id, p_name:now.title, p_content:content, p_blocks:blocks,
     p_shortcut:String(p.shortcut||'').trim(),
     p_strategy_type:p.strategy_type||null, p_thinking_mode:p.thinking_mode||null,
@@ -18612,9 +18735,13 @@ function savePromptEdit(p,now){
     p_ask_user_questions:!!p.ask_user_questions, p_folder_id:now.folder_id,
     p_editor_display:memEditorDisplay(), p_edit_note:null,
     p_temperature:p.temperature==null?null:Number(p.temperature)
-  },'prompt').then(function(refused){
+  };
+  /* Left out when it did not change: a null note keeps the stored one, and a
+     blank one takes it away (save_prompt_with_version). */
+  if(now.note!==editOriginal.note)payload.p_usage_description=now.note===null?'':now.note;
+  return editCall('save_prompt_with_version',payload,'prompt').then(function(refused){
     if(refused)return refused;
-    p.name=now.title;p.content=content;p.blocks=blocks;p.folder_id=now.folder_id;
+    p.name=now.title;p.content=content;p.blocks=blocks;p.folder_id=now.folder_id;p.usage_description=now.note;
     p.updated_at=new Date().toISOString();
     renderPromptList();
     return '';
@@ -19372,6 +19499,8 @@ function sbSearchItems(){
     var s=g.variants[0];
     if(!s)return;
     var text=[],keywords=[],labels=[],edited=0;
+    /* The notes first, so a search that finds one shows that line. */
+    g.variants.forEach(function(v){if(v.usage_description)text.push(v.usage_description);});
     g.variants.forEach(function(v){
       text.push(v.body||'');
       keywords=keywords.concat(v.alternative_queries||[]);
@@ -19393,7 +19522,7 @@ function sbSearchItems(){
       place:sbSearchFolderName(p.folder_id),placeKey:p.folder_id?'folder:'+p.folder_id:'',
       byName:sbSearchPerson(p.user_id),edited:sbSearchWhen(p.updated_at),
       labels:assetLabelNames(p.id,promptLabelMap,false),
-      keywords:p.intent_category?[p.intent_category]:[],text:[p.content||'']
+      keywords:p.intent_category?[p.intent_category]:[],text:p.usage_description?[p.usage_description,p.content||'']:[p.content||'']
     });
   });
   allBrains.forEach(function(b){

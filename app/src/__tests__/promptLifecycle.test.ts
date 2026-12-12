@@ -43,6 +43,7 @@ const BASE_PROMPT: Prompt = {
   blocks: null,
   ask_user_questions: false,
   temperature: null,
+  usage_description: null,
   folder_id: null,
   notion_page_id: null,
   pinned: false,
