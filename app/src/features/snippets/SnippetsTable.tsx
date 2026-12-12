@@ -666,7 +666,7 @@ export function SnippetsTable() {
                   className="pl-2 pr-4 py-3"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <SnippetRowActions snippet={row} />
+                  <SnippetRowActions snippet={row} variantIds={variantIds} />
                 </td>
               </tr>
             );

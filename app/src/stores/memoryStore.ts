@@ -102,6 +102,11 @@ interface MemoryStore {
   deleteSpaceForever: (id: string) => Promise<DeleteForeverResult>;
 
   saveItem: (input: SaveMemoryItemInput) => Promise<void>;
+  /**
+   * Files an item in another Brain. It leaves the open Brain's list at once
+   * and comes back if the server refuses. `note` goes into its history.
+   */
+  moveItem: (item: MemoryItem, toSpaceId: string, note: string) => Promise<void>;
   trashItem: (id: string) => Promise<void>;
   restoreItem: (id: string) => Promise<void>;
   /** Set the review status (AI-KNOWLEDGE P2). Same contract as the snippet store's. */
@@ -409,6 +414,30 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     const stamp = await reviewApi.setStatus('memory', id, status);
     patchItems((item) => item.id === id, stamp);
     set((s) => ({ allItems: s.allItems.map((item) => (item.id === id ? { ...item, ...stamp } : item)) }));
+  },
+
+  moveItem: async (item, toSpaceId, note) => {
+    if (item.space_id === toSpaceId) return;
+    const original = get().items.find((row) => row.id === item.id);
+    if (original) set((state) => ({ items: state.items.filter((row) => row.id !== item.id) }));
+    try {
+      await memoryApi.moveItem(item, toSpaceId, note);
+    } catch (err) {
+      if (original) {
+        set((state) => ({
+          items: state.items.some((row) => row.id === original.id)
+            ? state.items
+            : [...state.items, original].sort(byItemOrder),
+        }));
+      }
+      throw err;
+    }
+    // Moved into the open Brain (an Undo): read it back with the server's
+    // updated_at and version rather than guessing at them.
+    const activeSpaceId = get().activeSpaceId;
+    if (activeSpaceId === toSpaceId) await get().loadItems(toSpaceId);
+    set({ allItemsLoaded: false });
+    refreshTotals();
   },
 
   trashItem: async (id) => {

@@ -54,6 +54,12 @@ interface SnippetStore {
   setLabelFilter: (labelIds: string[]) => void;
   /** Move selected snippets to a folder in one network request. Clears selection on success. */
   bulkMoveSnippets: (ids: string[], folderId: string | null) => Promise<void>;
+  /**
+   * Move snippets to a folder (null = no folder) without touching the
+   * selection: a row's Move to folder passes its language variants. Optimistic;
+   * rolls back and rethrows on failure.
+   */
+  moveSnippets: (ids: string[], folderId: string | null) => Promise<void>;
   /** Delete multiple snippets in one network request. Clears selection on success. */
   bulkDeleteSnippets: (ids: string[]) => Promise<void>;
 
@@ -194,6 +200,17 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
 
   bulkMoveSnippets: async (ids, folderId) => {
     if (ids.length === 0) return;
+    set({ bulkMoving: true });
+    try {
+      await get().moveSnippets(ids, folderId);
+      set({ selectedIds: new Set<string>() });
+    } finally {
+      set({ bulkMoving: false });
+    }
+  },
+
+  moveSnippets: async (ids, folderId) => {
+    if (ids.length === 0) return;
     const preState = get().snippets;
     const folder = folderId ? get().folders.find((f) => f.id === folderId) : null;
     // Optimistic update.
@@ -203,16 +220,14 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
           ? { ...sn, folder_id: folderId, folder_name: folder?.name ?? null }
           : sn,
       ),
-      bulkMoving: true,
     }));
     try {
       await snippetsApi.bulkMoveSnippets(ids, folderId);
-      set({ selectedIds: new Set<string>(), bulkMoving: false, error: null });
+      set({ error: null });
     } catch (err) {
       // Rollback optimistic update on failure.
       set({
         snippets: preState,
-        bulkMoving: false,
         error: err instanceof Error ? err.message : 'Failed to move snippets',
       });
       throw err;

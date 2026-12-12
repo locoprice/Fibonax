@@ -1,8 +1,11 @@
 import { memo, useMemo, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { Loader2, Pin, PinOff, Send, Trash2, Zap } from 'lucide-react';
+import { ChevronRight, FolderInput, Loader2, Pin, PinOff, Send, Trash2, Zap } from 'lucide-react';
 import { PromptIcon } from '@/components/shared/PromptIcon';
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from '@/components/ui/action-menu';
+import { MoveToMenuView } from '@/components/shared/MoveToMenuView';
+import { FolderIcon } from '@/lib/folderIcons';
+import { buildFolderTree, flattenTree } from '@/lib/folderTree';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { SearchDetails } from '@/components/shared/SearchDetails';
@@ -72,6 +75,9 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
   const markUsed = usePromptStore((s) => s.markUsed);
   const togglePin = usePromptStore((s) => s.togglePin);
   const removePrompt = usePromptStore((s) => s.removePrompt);
+  const editPrompt = usePromptStore((s) => s.editPrompt);
+  const folders = usePromptStore((s) => s.folders);
+  const showToast = useUiStore((s) => s.showToast);
   const pushPromptToNotion = usePromptStore((s) => s.pushPromptToNotion);
   const notionPushingIds = usePromptStore((s) => s.notionPushingIds);
   // The same team-only rule as the snippets' Notion column, and hidden for
@@ -88,6 +94,19 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
   // Same two-step delete the snippets menu uses: one click arms, the next one
   // commits, and closing the menu disarms it again.
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Move to folder drills down inside the menu, as on a snippet row.
+  const [view, setView] = useState<'actions' | 'folders'>('actions');
+  const [moving, setMoving] = useState(false);
+  const folderTargets = useMemo(
+    () =>
+      flattenTree(buildFolderTree(folders)).map(({ folder, depth }) => ({
+        id: folder.id,
+        name: folder.name,
+        icon: <FolderIcon icon={folder.icon} className="h-3.5 w-3.5" />,
+        depth,
+      })),
+    [folders],
+  );
 
   const preview = getPreviewText(prompt);
   const strategyColor = prompt.strategy_type
@@ -136,6 +155,33 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
   function handlePin(e: React.MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
     void togglePin(prompt.id);
+  }
+
+  // Says where it went, with Undo putting it back where it was.
+  async function handleMove(folderId: string | null, close: () => void) {
+    const from = prompt.folder_id;
+    const where = folderId ? (folders.find((f) => f.id === folderId)?.name ?? 'the folder') : null;
+    setMoving(true);
+    try {
+      await editPrompt(prompt.id, { folder_id: folderId });
+      close();
+      showToast(
+        where ? `"${prompt.name}" moved to ${where}.` : `"${prompt.name}" taken out of its folder.`,
+        'success',
+        {
+          label: 'Undo',
+          onClick: () => {
+            editPrompt(prompt.id, { folder_id: from }).catch(() => {
+              // Error surfaces via store.error → page-level banner.
+            });
+          },
+        },
+      );
+    } catch {
+      // Error surfaces via store.error → page-level banner.
+    } finally {
+      setMoving(false);
+    }
   }
 
   async function handleDelete(close: () => void) {
@@ -188,30 +234,56 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
           <ActionMenu
             label={`Actions for ${prompt.name}`}
             onOpenChange={(open) => {
-              if (!open) setConfirmDelete(false);
+              // Every open starts from a clean state.
+              if (!open) {
+                setConfirmDelete(false);
+                setView('actions');
+              }
             }}
           >
-            {(close) => (
-              <>
-                <ActionMenuItem
-                  icon={
-                    prompt.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />
-                  }
-                  label={prompt.pinned ? 'Unpin' : 'Pin to top'}
-                  onClick={() => {
-                    close();
-                    void togglePin(prompt.id);
-                  }}
+            {(close) =>
+              view === 'actions' ? (
+                <>
+                  <ActionMenuItem
+                    icon={
+                      prompt.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />
+                    }
+                    label={prompt.pinned ? 'Unpin' : 'Pin to top'}
+                    onClick={() => {
+                      close();
+                      void togglePin(prompt.id);
+                    }}
+                    disabled={moving}
+                  />
+                  <ActionMenuItem
+                    icon={<FolderInput className="h-3.5 w-3.5" />}
+                    label="Move to folder"
+                    onClick={() => setView('folders')}
+                    disabled={moving}
+                    trailing={<ChevronRight className="h-3.5 w-3.5 text-ink-subtle" />}
+                  />
+                  <ActionMenuSeparator />
+                  <ActionMenuItem
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    label={confirmDelete ? 'Click again to confirm' : 'Delete'}
+                    danger
+                    onClick={() => void handleDelete(close)}
+                    disabled={moving}
+                  />
+                </>
+              ) : (
+                <MoveToMenuView
+                  title="Move to folder"
+                  targets={folderTargets}
+                  currentId={prompt.folder_id}
+                  noneLabel="No folder"
+                  emptyHint="No folders yet. Create one with New folder, then it appears here."
+                  busy={moving}
+                  onBack={() => setView('actions')}
+                  onPick={(id) => void handleMove(id, close)}
                 />
-                <ActionMenuSeparator />
-                <ActionMenuItem
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
-                  label={confirmDelete ? 'Click again to confirm' : 'Delete'}
-                  danger
-                  onClick={() => void handleDelete(close)}
-                />
-              </>
-            )}
+              )
+            }
           </ActionMenu>
         </div>
       </div>

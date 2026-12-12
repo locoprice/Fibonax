@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 //    once and moves back if the server refuses.
 // 3. The trash panel lists one row per thing deleted: a trashed file carries
 //    its pieces, and a piece trashed on its own stays its own row.
+// 4. Moving an item to another Brain (the item menu's Move to Brain) goes
+//    through the save RPC with every column as it stands, leaves the open
+//    Brain at once, and comes back if the server refuses.
 
 const sb = vi.hoisted(() => {
   const state = {
@@ -29,6 +32,11 @@ const sb = vi.hoisted(() => {
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    auth: {
+      getUser: vi.fn(() =>
+        Promise.resolve({ data: { user: { id: 'user-1', email: 'a@example.com', user_metadata: {} } } }),
+      ),
+    },
     from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
         eq: vi.fn((column: string, value: string) => {
@@ -284,6 +292,89 @@ describe('moving to and from the trash', () => {
     await expect(useMemoryStore.getState().restoreItem('note')).rejects.toThrow('name taken');
 
     expect(useMemoryStore.getState().items[0]?.deleted_at).toBe(EARLIER);
+  });
+});
+
+describe('moving an item to another Brain', () => {
+  it('saves the item unchanged except for its Brain, with a note for its history', async () => {
+    sb.state.rpcResult = { data: 'note', error: null };
+    const source = item('note', {
+      summary: 'short',
+      kind: 'note',
+      metadata: { origin: 'chat' },
+      pinned: true,
+      priority: 3,
+    });
+
+    await memoryApi.moveItem(source, 'space-2', 'moved from A to B');
+
+    expect(sb.state.calls).toEqual(['rpc memory_save_shard']);
+    expect(sb.state.rpcArgs).toMatchObject({
+      p_shard_id: 'note',
+      p_name: 'note',
+      p_summary: 'short',
+      p_body: 'body',
+      p_space_id: 'space-2',
+      p_kind: 'note',
+      p_metadata: { origin: 'chat' },
+      p_pinned: true,
+      p_priority: 3,
+      p_edit_note: 'moved from A to B',
+      p_surface: 'dashboard',
+    });
+  });
+
+  it('takes the item out of the open Brain before the server answers', async () => {
+    let settle: () => void = () => {};
+    vi.spyOn(memoryApi, 'moveItem').mockReturnValue(
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    useMemoryStore.setState({ items: [item('note'), item('other')] });
+
+    const pending = useMemoryStore.getState().moveItem(item('note'), 'space-2', 'moved');
+
+    expect(ids(useMemoryStore.getState().items)).toEqual(['other']);
+    settle();
+    await pending;
+    expect(ids(useMemoryStore.getState().items)).toEqual(['other']);
+    expect(useMemoryStore.getState().allItemsLoaded).toBe(false);
+  });
+
+  it('puts the item back when the server refuses', async () => {
+    vi.spyOn(memoryApi, 'moveItem').mockRejectedValue(new Error('space not found'));
+    useMemoryStore.setState({ items: [item('note'), item('other')] });
+
+    await expect(
+      useMemoryStore.getState().moveItem(item('note'), 'space-2', 'moved'),
+    ).rejects.toThrow('space not found');
+
+    expect(ids(useMemoryStore.getState().items).sort()).toEqual(['note', 'other']);
+  });
+
+  it('reads the open Brain back when an item moves into it (Undo)', async () => {
+    const move = vi.spyOn(memoryApi, 'moveItem').mockResolvedValue(undefined);
+    const list = vi.spyOn(memoryApi, 'listItems').mockResolvedValue([item('note')]);
+    useMemoryStore.setState({ items: [] });
+
+    await useMemoryStore
+      .getState()
+      .moveItem(item('note', { space_id: 'space-2' }), 'space-1', 'moved back');
+
+    expect(move).toHaveBeenCalledOnce();
+    expect(list).toHaveBeenCalledWith('space-1', true);
+    expect(ids(useMemoryStore.getState().items)).toEqual(['note']);
+  });
+
+  it('does nothing when the item is already in that Brain', async () => {
+    const move = vi.spyOn(memoryApi, 'moveItem').mockResolvedValue(undefined);
+    useMemoryStore.setState({ items: [item('note')] });
+
+    await useMemoryStore.getState().moveItem(item('note'), 'space-1', 'moved');
+
+    expect(move).not.toHaveBeenCalled();
+    expect(ids(useMemoryStore.getState().items)).toEqual(['note']);
   });
 });
 
