@@ -348,11 +348,6 @@ export function MemorySpacePage() {
   }, [spaceId, loadItems, loadDocuments]);
 
   const space = spaces.find((candidate) => candidate.id === spaceId) ?? null;
-  // Where an item of this Brain can go: every other live Brain, in index order.
-  const moveTargets = useMemo(
-    () => spaces.filter((candidate) => candidate.id !== spaceId),
-    [spaces, spaceId],
-  );
 
   // Tiles count live items only: a trashed item is not attachable, so counting
   // it would overstate what the space holds.
@@ -694,7 +689,7 @@ export function MemorySpacePage() {
             <ItemCard
               key={item.id}
               item={item}
-              targets={moveTargets}
+              targets={spaces}
               onEdit={() => setEditorTarget(item)}
               onMove={(target) => moveItemNow(item, target)}
               onDelete={() => trashItemNow(item)}
