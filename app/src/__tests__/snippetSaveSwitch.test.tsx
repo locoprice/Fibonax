@@ -77,6 +77,7 @@ function row(id: string, name: string, trigger: string, body: string, html: stri
     check_unfinished: true,
     is_malformed: false,
     alternative_queries: [],
+    usage_description: null,
     updated_at: '2026-12-01T00:00:00Z',
     updated_by: 'u1',
     review_status: 'approved',
