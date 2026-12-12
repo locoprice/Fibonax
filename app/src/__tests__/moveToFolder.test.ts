@@ -78,6 +78,7 @@ const PROMPT: Prompt = {
   created_at: '2026-01-01T00:00:00Z',
   usage_count: 0,
   is_malformed: false,
+  usage_description: null,
 };
 
 function snippetRow(id: string, lang: SnippetRow['language']): SnippetRow {
@@ -110,6 +111,7 @@ function snippetRow(id: string, lang: SnippetRow['language']): SnippetRow {
     created_at: '2026-01-01T00:00:00Z',
     last_used_at: null,
     is_malformed: false,
+    usage_description: null,
   };
 }
 
