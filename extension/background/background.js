@@ -1578,6 +1578,11 @@ chrome.alarms.onAlarm.addListener(function(alarm) {
   // the library left in this browser. It is one small lookup, not a library
   // read. sbClearSession fires auth_changed, which rebuilds the menus signed-out.
   if (typeof sbCheckSessionAlive === 'function') sbCheckSessionAlive(function() {});
+  // Safari has no idle detection, so there every tick refreshes.
+  if (!chrome.idle) {
+    maybeRefreshMenus(ALARM_REFRESH_MIN_MS);
+    return;
+  }
   chrome.idle.queryState(SYNC_AWAY_SEC, function(state) {
     // Refresh the context menu from Supabase so snippets/folders created on the
     // dashboard show up without needing to open the popup.
@@ -1588,9 +1593,11 @@ chrome.alarms.onAlarm.addListener(function(alarm) {
 // so the first shortcut typed after lunch already has the edits made on the
 // phone or by a teammate meanwhile. A short pause changes nothing, because
 // the copy is still younger than the alarm's period.
-chrome.idle.onStateChanged.addListener(function(state) {
-  if (state === 'active') maybeRefreshMenus(ALARM_REFRESH_MIN_MS);
-});
+if (chrome.idle) {
+  chrome.idle.onStateChanged.addListener(function(state) {
+    if (state === 'active') maybeRefreshMenus(ALARM_REFRESH_MIN_MS);
+  });
+}
 
 // ── MENU FRESHNESS: keep the right-click menu in sync with the dashboard ──
 // The dashboard writes snippets and folders straight to Supabase; the service
@@ -1743,9 +1750,14 @@ function sbFocusSchedule(state) {
 // The chime. A service worker has no audio, so an offscreen page plays it
 // (offscreen/chime.html plays on load). A page left from the last chime is
 // closed first, so every chime is a fresh page; Chrome closes it by itself
-// after 30 silent seconds.
+// after 30 silent seconds. Safari has no offscreen pages, so there the tab in
+// front plays it (content/focus-break.js answers 'sb_focus_chime').
 var SB_CHIME_PAGE = 'offscreen/chime.html';
 function sbFocusChime() {
+  if (!chrome.offscreen) {
+    sbFocusChimeInTab();
+    return;
+  }
   var url = chrome.runtime.getURL(SB_CHIME_PAGE);
   chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [url] })
     .then(function(contexts) {
@@ -1762,6 +1774,20 @@ function sbFocusChime() {
       console.error('[Fibonax] Could not play the Pomodoro timer chime:', e);
     });
 }
+function sbFocusChimeInTab() {
+  chrome.tabs.query({ active: true, lastFocusedWindow: true }, function(tabs) {
+    var tab = !chrome.runtime.lastError && tabs && tabs[0];
+    if (!tab || tab.id == null) {
+      console.error('[Fibonax] Could not play the Pomodoro timer chime: no open tab.');
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: 'sb_focus_chime' }, function() {
+      if (chrome.runtime.lastError) {
+        console.error('[Fibonax] Could not play the Pomodoro timer chime in this tab:', chrome.runtime.lastError.message);
+      }
+    });
+  });
+}
 
 chrome.alarms.onAlarm.addListener(function(alarm) {
   if (alarm.name === SBFocus.ALARM_NAME) sbFocusApply({ type: 'tick' });
@@ -1771,16 +1797,19 @@ chrome.alarms.onAlarm.addListener(function(alarm) {
 // after a minute or more without a key or the mouse starts a timer that is
 // not running. SBFocus.reduce decides whether it may: never on the detox day,
 // not within half an hour of Stop.
-chrome.idle.setDetectionInterval(SBFocus.AWAY_SEC);
-chrome.idle.onStateChanged.addListener(function(state) {
-  if (state === 'active') sbFocusApply({ type: 'auto' });
-});
+// Safari has no idle detection, so there the timer is only started by hand.
+if (chrome.idle) {
+  chrome.idle.setDetectionInterval(SBFocus.AWAY_SEC);
+  chrome.idle.onStateChanged.addListener(function(state) {
+    if (state === 'active') sbFocusApply({ type: 'auto' });
+  });
+}
 
 // When the timer has just stopped by itself (the block ended, or it found the
 // person had been away), or the switch was just turned on, it starts if
 // someone is at the computer. Stop and other settings are left alone.
 function sbFocusAutoIfHere(state, action) {
-  if (!state || state.run || !state.settings.autoStart || !action) return;
+  if (!chrome.idle || !state || state.run || !state.settings.autoStart || !action) return;
   var turnedOn = action.type === 'settings' && action.settings && action.settings.autoStart === true;
   if (action.type !== 'tick' && !turnedOn) return;
   chrome.idle.queryState(SBFocus.AWAY_SEC, function(idle) {

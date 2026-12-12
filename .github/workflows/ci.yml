@@ -107,6 +107,9 @@ jobs:
       - name: Your details parity check
         run: node scripts/sync-my-details.js --check
 
+      - name: Safari compatibility
+        run: node scripts/check-safari.js
+
       - name: Ask Fibonax parity check
         run: node scripts/check-ask-knowledge.js
 
