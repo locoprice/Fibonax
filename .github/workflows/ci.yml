@@ -59,6 +59,9 @@ jobs:
       - name: Unfinished-text check
         run: node scripts/check-unfinished.js
 
+      - name: Usage description check
+        run: node scripts/check-usage-description.js
+
       - name: Unused-asset rule parity check
         run: node scripts/check-inactivity-parity.js
 

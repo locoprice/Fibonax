@@ -154,6 +154,16 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 .isc-pfx{opacity:.45;font-weight:400}
 .isc.ok{color:var(--sb-ok);background:var(--sb-ok-bg)}
 .i-r2{display:flex;align-items:center;gap:6px}
+/* The note on when to use a snippet or a prompt: one quiet line under the name. */
+/* The note on when to use a snippet or a prompt: in italics on the right of the
+   name, on the same line, cut with an ellipsis (the full note is its tooltip and
+   sits in the snippet's detail). The name keeps priority when space is short. */
+.iname,.p-head .p-name{flex:0 1 auto;min-width:0}
+.i-desc,.p-desc{flex:1 1 0;min-width:48px;font-size:var(--sb-fs-12);font-style:italic;font-weight:400;color:var(--sb-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-head{display:flex;align-items:baseline;gap:8px;min-width:0;margin-bottom:3px}
+.p-head .p-name{margin-bottom:0}
+.d-usage{margin:0 0 8px;padding:6px 10px;border-radius:var(--sb-r-sm);background:var(--sb-bg-alt);border:1px solid var(--sb-line);font-size:var(--sb-fs-12);line-height:1.4;color:var(--sb-ink-muted);overflow-wrap:anywhere}
+.d-usage b{color:var(--sb-ink);font-weight:600}
 .lb{font-size:var(--sb-fs-10);font-weight:700;padding:2px 6px;border-radius:var(--sb-r-xs);text-transform:uppercase;letter-spacing:.3px;flex-shrink:0}
 .EN{background:var(--sb-lang-en-bg);color:var(--sb-lang-en)}
 .ES{background:var(--sb-lang-es-bg);color:var(--sb-lang-es)}

@@ -490,7 +490,7 @@ function runWorkerRefreshCases() {
   const must = (ok, msg) => { if (!ok) fail('worker refresh: ' + msg); count++; };
 
   must(JSON.stringify(cache.toRows([{ id: 'p1', name: 'Reply', content: 'Text', shortcut: null, review_status: null }])) ===
-    '[{"id":"p1","title":"Reply","body":"Text","shortcut":"","review_status":"approved"}]',
+    '[{"id":"p1","title":"Reply","body":"Text","shortcut":"","review_status":"approved","usage_description":null}]',
     'a prompt row no longer maps to the menu row (name -> title, content -> body)');
   must(JSON.stringify(cache.toRows(null)) === '[]', 'no prompts must map to an empty list, not throw');
   must(cache.KEY === 'sb_prompts', 'the prompt list moved away from sb_prompts, which content.js reads');
@@ -524,7 +524,7 @@ function runWorkerRefreshCases() {
   const bad = run(Promise.reject(new Error('prompts answered HTTP 500')));
   return Promise.resolve().then(() => wait(20)).then(() => {
     must(good.box.asked.table === 'prompts' && good.box.asked.qs === cache.QUERY, 'the worker reads prompts with another query than the shared one');
-    must(JSON.stringify(good.written) === '[{"sb_prompts":[{"id":"p1","title":"Reply","body":"Text","shortcut":"rep","review_status":"approved"}]}]',
+    must(JSON.stringify(good.written) === '[{"sb_prompts":[{"id":"p1","title":"Reply","body":"Text","shortcut":"rep","review_status":"approved","usage_description":null}]}]',
       'the worker did not write the prompt list the menu reads: ' + JSON.stringify(good.written));
     must(bad.written.length === 0, 'a prompt read that failed must leave the stored list as it was, not empty it');
 

@@ -38,6 +38,7 @@ function snippet(
     is_active: true,
     check_unfinished: true,
     alternative_queries: [],
+    usage_description: null,
     updated_at: '2026-06-10T00:00:00Z',
     updated_by: 'u1',
     folder_name: 'TEAM SHARED',

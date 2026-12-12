@@ -36,6 +36,7 @@ const PROMPT: Prompt = {
   blocks: null,
   ask_user_questions: false,
   temperature: null,
+  usage_description: null,
   folder_id: 'folder-prompts',
   notion_page_id: null,
   pinned: false,

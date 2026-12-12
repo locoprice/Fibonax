@@ -23,6 +23,7 @@ import { evaluatePrompt, promptToEvaluatorInput } from '@/lib/usePromptEvaluator
 import { attributionTitle, useUserNameResolver } from '@/lib/useUserNames';
 import { useCanPushToNotion } from '@/lib/useCanPushToNotion';
 import { PROMPT_NOTION_PUSH_AVAILABLE } from '@/lib/notionTeam';
+import { UsageDescription } from '@/components/shared/UsageDescription';
 
 interface PromptCardProps {
   prompt: Prompt;
@@ -257,6 +258,9 @@ export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) 
       </div>
 
       <CardContent className="flex flex-1 flex-col px-0 pb-0 pt-3">
+        {/* When to use it, in the author's words. Nothing is drawn without a note. */}
+        <UsageDescription value={prompt.usage_description} className="mb-2" />
+
         {/* Content preview */}
         <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-ink-muted" translate={preview ? 'no' : undefined}>
           {preview || (

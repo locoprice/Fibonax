@@ -18,7 +18,7 @@
   // Archived prompts are kept to be restored, not offered. Newest first, the
   // order the popup's own read uses, so the list does not reshuffle between
   // one writer and the other.
-  var QUERY = 'select=id,name,content,shortcut,review_status' +
+  var QUERY = 'select=id,name,content,shortcut,review_status,usage_description' +
     '&review_status=neq.archived&order=updated_at.desc';
 
   /** public.prompts rows in, the menu's rows out (name -> title, content -> body). */
@@ -30,7 +30,9 @@
         title: p.name || 'Untitled',
         body: p.content || '',
         shortcut: p.shortcut || '',
-        review_status: p.review_status || 'approved'
+        review_status: p.review_status || 'approved',
+        // The note on when to use it, shown under the name in the menu.
+        usage_description: p.usage_description || null
       };
     });
   }

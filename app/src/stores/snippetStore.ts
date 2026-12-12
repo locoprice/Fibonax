@@ -15,6 +15,7 @@ import { expandWithDescendants } from '@/lib/labelTree';
 import { reviewApi } from '@/lib/api/reviewApi';
 import type { ImportBatchResult } from '@/lib/fileIo';
 import type { NewItemOptions, ReviewStatus } from '@/lib/reviewStatus';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 
 export type SortColumn = 'updated_at' | 'usage_count' | 'name';
 
@@ -558,6 +559,14 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       if (checkUnfinished !== snippet.check_unfinished) {
         await snippetsApi.setCheckUnfinished(id, checkUnfinished);
       }
+      // The note is written the same way, and only when it changed.
+      const usageDescription =
+        patch.usage_description === undefined
+          ? snippet.usage_description
+          : cleanUsageDescription(patch.usage_description);
+      if (usageDescription !== snippet.usage_description) {
+        await snippetsApi.setUsageDescription(id, usageDescription);
+      }
       const folder = patch.folder_id
         ? get().folders.find((f) => f.id === patch.folder_id)
         : null;
@@ -576,6 +585,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
             : (folder?.name ?? null),
         pinned: patch.pinned ?? false,
         alternative_queries: patch.alternative_queries ?? [],
+        usage_description: usageDescription,
         check_unfinished: checkUnfinished,
         updated_at: new Date().toISOString(),
         // The DB stamps updated_by = auth.uid() on this write; mirror it

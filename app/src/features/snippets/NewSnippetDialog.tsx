@@ -32,6 +32,7 @@ import { Toggle, ToggleGroup } from '@/components/ui/toggle';
 import { AssetAboutButton } from '@/components/shared/AssetAboutButton';
 import { ReviewStatusMenu } from '@/components/shared/ReviewStatusMenu';
 import { TeamLastUseLine } from '@/components/shared/TeamLastUseLine';
+import { UsageDescriptionField } from '@/components/shared/UsageDescriptionField';
 import { ProSoon, ProSoonLock, PRO_SOON_CONTROL } from '@/components/shared/ProSoon';
 import { isProFeatureAvailable } from '@/lib/proFeatures';
 import {
@@ -194,6 +195,7 @@ const EMPTY_FORM: SnippetFormValues = {
   language: 'EN',
   pinned: false,
   alternative_queries: [],
+  usage_description: null,
   check_unfinished: true,
 };
 
@@ -754,6 +756,7 @@ export function NewSnippetDialog() {
         language:             editingSnippet.language,
         pinned:               editingSnippet.pinned,
         alternative_queries:  editingSnippet.alternative_queries,
+        usage_description:    editingSnippet.usage_description,
         check_unfinished:     editingSnippet.check_unfinished,
       });
       // Read once on open: the picker owns the draft from here, so a
@@ -2506,6 +2509,17 @@ export function NewSnippetDialog() {
                 </select>
               </div>
             </div>
+
+            {/* Usage description: a note on when to use this snippet. One row
+                while it is off, and the same component the prompt editor uses. */}
+            <UsageDescriptionField
+              noun="snippet"
+              value={form.usage_description}
+              onChange={(next) => updateField('usage_description', next)}
+              disabled={saving}
+              labelClassName={FIELD_LABEL}
+            />
+            {errors.usage_description && <FieldError message={errors.usage_description} />}
 
             {/* Labels + Alternative queries share one row. Neither needs the
                 full panel width, and pairing them hands the body the vertical
