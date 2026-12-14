@@ -18075,9 +18075,10 @@ function openSnippetInfo(s){
   var labels=assetLabelNames(s.id,snipLabelMap,true);
   if(s.alternative_queries&&s.alternative_queries.length)rows.unshift(['Search keywords',s.alternative_queries.join('\n')]);
   if(labels.length)rows.unshift(['Labels',labels.join('\n')]);
-  var useNote=usageNoteFor(s,variants);
-  if(useNote)rows.unshift(['Usage description',useNote]);
   rows.unshift(['Languages',Array.from(new Set((variants&&variants.length?variants:[s]).map(function(v){return v.lang||'EN';}))).join('\n')]);
+  // First row, and only when the author wrote one: no empty label otherwise.
+  var useNote=(usageNoteFor(s,variants)||'').trim();
+  if(useNote)rows.unshift(['Usage description',useNote]);
   // ID last: the least glanceable, most technical fact here, kept for support
   // and API use. Tappable — a full id does not fit the row, so read-by-eye is
   // not the point; copy is.
