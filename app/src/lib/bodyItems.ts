@@ -54,7 +54,7 @@ import {
 } from '@/lib/pictureToken';
 
 export type BodyItemKind =
-  | 'text' | 'number' | 'date' | 'time' | 'menu' | 'button' | 'auto' | 'greeting' | 'seasonal' | 'mine' | 'picture' | 'cursor';
+  | 'text' | 'number' | 'date' | 'time' | 'menu' | 'button' | 'auto' | 'greeting' | 'seasonal' | 'mine' | 'picture' | 'cursor' | 'import';
 
 /** The details `{my: …}` can print, as the token writes them. Must match DETAILS in shared/my-details.js. */
 const MY_WORDS: Readonly<Record<string, string>> = { name: 'Your name', company: 'Company name', 'job title': 'Job title' };
@@ -81,6 +81,35 @@ export type SeasonalConfig = Record<string, never>;
  */
 export const CURSOR_TOKEN = '{cursor}';
 
+/**
+ * A snippet inside a snippet (`{import: ::sig}`): the other snippet's whole
+ * text goes in its place when this one is used, put in by
+ * `inlineSnippets` in extension/shared/fill-form.js. The one setting is which
+ * snippet, so it is changed in its row, like a greeting.
+ */
+export function buildImportToken(shortcut: string): string {
+  return `{import: ${shortcut.trim()}}`;
+}
+
+/**
+ * A shortcut as it is compared: no prefix (::, /, ;), no settings after a ';',
+ * no spaces, small letters. MIRRORED from `bareShortcut` in
+ * extension/shared/fill-form.js (the dashboard cannot import extension
+ * source); `src/__tests__/snippetImport.test.ts` holds the two together.
+ */
+export function bareShortcut(s: string): string {
+  return (s.split(';')[0] ?? '')
+    .trim()
+    .replace(/^[^0-9a-z\u00c0-\uffff]+/i, '')
+    .toLowerCase();
+}
+
+/** The shortcut an import names, as written (`::sig`), or '' for none. */
+export function importShortcutOf(raw: string): string {
+  const m = /^\{\s*import\s*:\s*([^{};]*)/i.exec(raw);
+  return m?.[1]?.trim() ?? '';
+}
+
 interface ItemBase {
   /** Where the element sits. `end` is exclusive. */
   start: number;
@@ -102,7 +131,8 @@ export type BodyItem =
   | (ItemBase & { kind: 'seasonal'; cfg: SeasonalConfig })
   | (ItemBase & { kind: 'mine'; cfg: null })
   | (ItemBase & { kind: 'picture'; cfg: PictureConfig | null })
-  | (ItemBase & { kind: 'cursor'; cfg: null });
+  | (ItemBase & { kind: 'cursor'; cfg: null })
+  | (ItemBase & { kind: 'import'; cfg: null });
 
 const BUTTON_CLOSE = '{/button}';
 
@@ -272,6 +302,7 @@ function kindOf(raw: string): BodyItemKind | null {
   if (/^\{\s*picture:/i.test(raw)) return 'picture';
   // The bare word only, as the engine reads it: {cursors} stays a field.
   if (/^\{\s*cursor\s*\}$/i.test(raw)) return 'cursor';
+  if (/^\{\s*import\s*:/i.test(raw)) return 'import';
   return null;
 }
 
@@ -303,6 +334,9 @@ function itemOf(kind: BodyItemKind, start: number, end: number, raw: string): Bo
     case 'picture':
       return { ...base, kind, name: '', cfg: parsePictureToken(raw) };
     case 'cursor':
+      return { ...base, kind, name: '', cfg: null };
+    // Changed in its row, like a greeting: the one setting is which snippet.
+    case 'import':
       return { ...base, kind, name: '', cfg: null };
   }
 }
@@ -373,6 +407,8 @@ export function itemDetail(item: BodyItem): string {
     }
     case 'cursor':
       return 'Where the cursor waits after inserting';
+    case 'import':
+      return "Another snippet's text goes in here";
   }
 }
 
@@ -386,6 +422,7 @@ export function itemTitle(item: BodyItem): string {
   if (item.kind === 'mine') return MY_WORDS[myWordOf(item.raw)] ?? 'Your details';
   if (item.kind === 'picture') return item.cfg?.alt || 'Picture';
   if (item.kind === 'cursor') return 'Cursor position';
+  if (item.kind === 'import') return importShortcutOf(item.raw) || 'Snippet';
   return 'Unnamed';
 }
 

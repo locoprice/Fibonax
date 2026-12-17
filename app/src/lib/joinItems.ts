@@ -46,6 +46,7 @@ export function joinSnippets(parts: readonly Snippet[], takenTriggers: Iterable<
     language,
     pinned: false,
     alternative_queries: [],
+    usage_description: null,
     check_unfinished: true,
   };
 }

@@ -12,6 +12,7 @@ import {
   type ResolvedPrompt,
 } from '@/lib/promptBrain';
 import { applyInteractiveSteps, loadInteractiveSteps } from '@/lib/interactiveSteps';
+import { UsageDescription } from '@/components/shared/UsageDescription';
 
 /** Why a Brain the prompt names is not in the text, in plain words. */
 function brainNote(brain: ResolvedPrompt['unavailable'][number]): string {
@@ -162,6 +163,9 @@ export function PromptPreviewModal() {
                 <Badge variant="outline">{prompt.thinking_mode}</Badge>
               )}
             </div>
+          )}
+          {!isDraftMode && prompt && (
+            <UsageDescription value={prompt.usage_description} clamp={false} className="mt-3" />
           )}
         </DialogHeader>
 

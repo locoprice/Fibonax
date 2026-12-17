@@ -53,6 +53,7 @@ export function snippetForm(item: LibrarySnippet, folderId: string | null): Snip
     folder_id: folderId,
     pinned: false,
     alternative_queries: [],
+    usage_description: null,
     check_unfinished: true,
   };
 }

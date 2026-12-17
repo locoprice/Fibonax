@@ -118,6 +118,7 @@ function row(over: Partial<SnippetRow> = {}): SnippetRow {
     check_unfinished: true,
     is_malformed: false,
     alternative_queries: [],
+    usage_description: null,
     updated_at: '2026-01-01T00:00:00.000Z',
     updated_by: null,
     folder_name: null,

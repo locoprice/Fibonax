@@ -244,6 +244,21 @@
     render(changes[F.STORAGE_KEY].newValue);
   });
 
+  // Safari has no offscreen pages, so the background asks the tab in front to
+  // play the chime (background.js sbFocusChimeInTab). Chrome never sends this.
+  chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
+    if (!msg || msg.type !== 'sb_focus_chime') return;
+    try {
+      var ctx = new AudioContext();
+      if (ctx.state === 'suspended') ctx.resume();
+      F.playChime(ctx);
+      sendResponse({ ok: true });
+    } catch (e) {
+      console.error('[Fibonax] Could not play the Pomodoro timer chime:', e);
+      sendResponse({ ok: false });
+    }
+  });
+
   // A tab coming back into view shows the right time at once, not on the next
   // throttled timer.
   document.addEventListener('visibilitychange', function() {

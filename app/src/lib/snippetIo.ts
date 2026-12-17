@@ -2,6 +2,7 @@ import { downloadJson, readJsonFile } from '@/lib/fileIo';
 import { docFromNode, docToHtml, hasFormatting, syncDoc } from '@/lib/formattedBody';
 import type { SnippetRow } from '@/types/database';
 import type { SnippetFormValues } from '@/types/schemas';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,8 @@ interface ExportItem {
   folder_name: string | null;
   pinned: boolean;
   check_unfinished: boolean;
+  /** The note on when to use it; left out when there is none. */
+  usage_description?: string;
 }
 
 export function exportSnippets(snippets: SnippetRow[]): void {
@@ -38,6 +41,7 @@ export function exportSnippets(snippets: SnippetRow[]): void {
       folder_name: s.folder_name,
       pinned: s.pinned,
       check_unfinished: s.check_unfinished,
+      ...(s.usage_description ? { usage_description: s.usage_description } : {}),
     })),
   };
 
@@ -108,6 +112,9 @@ function coerceItem(raw: Record<string, unknown>): SnippetFormValues | null {
     alternative_queries: Array.isArray(raw['alternative_queries'])
       ? (raw['alternative_queries'] as string[]).filter((q) => typeof q === 'string')
       : [],
+    usage_description: cleanUsageDescription(
+      typeof raw['usage_description'] === 'string' ? raw['usage_description'] : null,
+    ),
   };
 }
 

@@ -61,7 +61,8 @@ check('the snippet languages match', JSON.stringify(list(FN, 'LANGUAGES')) === J
 check('the Brain item kinds match', JSON.stringify(list(FN, 'MEMORY_KINDS')) === JSON.stringify(list(LIB, 'MEMORY_KINDS')));
 check('a drafted Brain item kind is one the editor offers',
   JSON.stringify(list(FN, 'MEMORY_KINDS')) === JSON.stringify(["fact", "note", "conversation"]) &&
-  /AUTHORABLE_KINDS: MemoryItemKind\[\] = \['fact', 'note', 'conversation'\]/.test(ITEM_EDITOR));
+  /AUTHORABLE_KINDS: MemoryItemKind\[\] = \['fact', 'note', 'conversation'\]/.test(
+    fs.readFileSync(path.join(__dirname, '..', 'app/src/features/memory/itemKinds.ts'), 'utf8')));
 
 // ── 2. Rights and guarantees ───────────────────────────────────────────────
 check('the function never uses the service role', !/SERVICE_ROLE/.test(FN));

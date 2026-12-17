@@ -144,6 +144,12 @@ export interface MemoryApi {
   listAllItems(): Promise<MemoryItem[]>;
   /** Returns the item id, new or existing. Appends a version and an audit entry. */
   saveItem(input: SaveMemoryItemInput): Promise<string>;
+  /**
+   * Files an item in another Brain the caller owns. Saved through the same RPC
+   * as an edit, so the move is a version with a note and an audit entry, and
+   * the server refuses a Brain that is not the caller's or is in the trash.
+   */
+  moveItem(item: MemoryItem, toSpaceId: string, note: string): Promise<void>;
   trashItem(id: string): Promise<void>;
   /** `name` is only used to word the collision message when the name was reused. */
   restoreItem(id: string, name?: string): Promise<void>;
@@ -504,6 +510,28 @@ export const memoryApi: MemoryApi = {
     });
     if (error) throw memoryWriteError(error, input.name.trim(), 'save');
     return data as string;
+  },
+
+  async moveItem(item, toSpaceId, note) {
+    const editorDisplay = await currentEditorDisplay();
+    // Every column is passed through as it stands: the RPC rewrites each one it
+    // receives, so only the space changes. Name, summary and body are the same,
+    // which leaves an approved item approved.
+    const { error } = await supabase.rpc('memory_save_shard', {
+      p_shard_id: item.id,
+      p_name: item.name,
+      p_summary: item.summary,
+      p_body: item.body,
+      p_editor_display: editorDisplay,
+      p_space_id: toSpaceId,
+      p_kind: item.kind,
+      p_metadata: item.metadata,
+      p_pinned: item.pinned,
+      p_priority: item.priority,
+      p_edit_note: note,
+      p_surface: 'dashboard',
+    });
+    if (error) throw memoryWriteError(error, item.name, 'save');
   },
 
   async trashItem(id) {

@@ -57,6 +57,8 @@ import { AssetAboutButton } from '@/components/shared/AssetAboutButton';
 import { BrainIcon } from '@/components/shared/BrainIcon';
 import { TeamLastUseLine } from '@/components/shared/TeamLastUseLine';
 import { ReviewStatusMenu } from '@/components/shared/ReviewStatusMenu';
+import { UsageDescriptionField } from '@/components/shared/UsageDescriptionField';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 import {
   DraftFromTextButton,
   DraftNotice,
@@ -587,6 +589,8 @@ export function PromptBlockEditor() {
   // Temperature starts on Balanced for a new prompt. A prompt saved before it
   // existed shows no step and keeps its text until a step is picked.
   const [temperature, setTemperature] = useState<number | null>(DEFAULT_TEMPERATURE);
+  // The note on when to use the prompt: null is no note and the switch is off.
+  const [usageDescription, setUsageDescription] = useState<string | null>(null);
 
   // Intent suggestion
   const [suggestion, setSuggestion] = useState<ClassificationResult | null>(null);
@@ -655,6 +659,7 @@ export function PromptBlockEditor() {
       setFolderId(editingPrompt.folder_id);
       setAskUserQuestions(editingPrompt.ask_user_questions);
       setTemperature(editingPrompt.temperature);
+      setUsageDescription(editingPrompt.usage_description);
       // Read once on open: the picker owns the draft from here, so a background
       // refresh can't stomp an in-progress edit.
       setLabelIds(useLabelStore.getState().promptLabels.get(editingPrompt.id) ?? []);
@@ -683,6 +688,7 @@ export function PromptBlockEditor() {
       setLabelIds([]);
       setAskUserQuestions(seed ? seed.ask_user_questions : true);
       setTemperature(seed?.temperature ?? DEFAULT_TEMPERATURE);
+      setUsageDescription(null);
       // A new prompt starts at its name. preventScroll: the panel is still
       // sliding in.
       nameRef.current?.focus({ preventScroll: true });
@@ -916,6 +922,7 @@ export function PromptBlockEditor() {
       blocks,
       ask_user_questions: askUserQuestions,
       temperature,
+      usage_description: cleanUsageDescription(usageDescription),
       folder_id: folderId,
     };
 
@@ -1106,6 +1113,13 @@ export function PromptBlockEditor() {
               </p>
             )}
           </div>
+          <UsageDescriptionField
+            noun="prompt"
+            value={usageDescription}
+            onChange={setUsageDescription}
+            disabled={saving}
+            labelClassName={FIELD_LABEL}
+          />
           <div>
             <label htmlFor="prompt-task" className={FIELD_LABEL}>
               What should the AI do?

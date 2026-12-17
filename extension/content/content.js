@@ -1395,9 +1395,34 @@ function _fieldTriggerSpan(el, span) {
   } catch(_) { return span; }
 }
 
+// ── SNIPPET INSIDE A SNIPPET ───────────────────────────────────────
+// A copy of a snippet with every {import: ::shortcut} in it put in place from
+// the library on this page, so its fields join one form and a ready snippet
+// that takes in one with a field opens the form like any snippet to fill.
+// Decided in shared/fill-form.js (inlineSnippet); the stored snippet is never
+// changed. An import that cannot be put in prints nothing (the engine).
+function _withImports(snip) {
+  if (!snip || !_SBFF || !_SBFF.inlineSnippet) return snip;
+  var r = _SBFF.inlineSnippet(snip.body, snip.bodyHtml || null, snippets, {
+    lang: snip.lang || '', self: snip.shortcut ? [snip.shortcut] : []
+  });
+  if (!r.changed) return snip;
+  var copy = {};
+  for (var k in snip) copy[k] = snip[k];
+  copy.body = r.body;
+  copy.bodyHtml = r.html || '';
+  var cfg = {};
+  for (var a in r.fieldCfg) cfg[a] = r.fieldCfg[a];
+  var own = snip.fieldCfg || {};
+  for (var b in own) cfg[b] = own[b];
+  copy.fieldCfg = cfg;
+  return copy;
+}
+
 function handleMatch(el, snip, scLen) {
   if (processing) return;
   processing = true;
+  snip = _withImports(snip);
   scLen = _fieldTriggerSpan(el, scLen);
   var fieldSnapshot = captureFieldState(el, scLen);
   var vars = parsePlaceholders(snip.body);
@@ -4146,6 +4171,9 @@ var PICKER_TEXT_MIN = 4;
 function _pickerLook(item, q) {
   var text = [], bodies = item.bodies, lang;
   if (q.length >= PICKER_TEXT_MIN) {
+    // The note on when to use it comes first: a match there is shown as that
+    // line under the row, before any piece of the body.
+    if (item.usage_description) text.push(item.usage_description);
     text.push(item.body || '');
     if (bodies && typeof bodies === 'object') {
       for (lang in bodies) { if (typeof bodies[lang] === 'string') text.push(bodies[lang]); }
@@ -4164,7 +4192,14 @@ function _pickerNamed(look) {
 // second line when that is how it was found. The found word is bold and azure:
 // the menu draws on other people's pages, so its styles are written in place.
 function _pickerNameHtml(item, why) {
-  var name = '<span style="' + (why ? '' : 'flex:1 1 auto;min-width:0;') + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + xesc(item.title) + '</span>';
+  var name = '<span style="' + (why || item.usage_description ? '' : 'flex:1 1 auto;min-width:0;') + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + xesc(item.title) + '</span>';
+  // No match to explain: the note on when to use it takes the second line.
+  if (!why && item.usage_description) {
+    return '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px">' + name
+      + '<span style="font-size:12px;font-weight:400;color:#52525B;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">'
+      + xesc(item.usage_description)
+      + '</span></span>';
+  }
   if (!why) return name;
   return '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px">' + name
     + '<span style="font-size:12px;font-weight:400;color:#52525B;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">'
@@ -4433,6 +4468,7 @@ function selectTriggerItem(idx) {
   }
 
   var fieldSnapshot = captureFieldState(el, dLen);
+  if (mode === 'snippet') item = _withImports(item);
 
   function doInsert() {
     if (mode === 'snippet') {
@@ -5014,7 +5050,7 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 // Receives snippet from background.js when user clicks context menu
 chrome.runtime.onMessage.addListener(function(msg) {
   if (msg.type !== 'SB_CONTEXT_INSERT') return;
-  var snip = msg.snippet;
+  var snip = _withImports(msg.snippet);
   if (!snip) return;
 
   var fields = extractFields(snip.body);

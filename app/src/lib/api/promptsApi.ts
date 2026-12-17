@@ -4,6 +4,7 @@ import { notionPushError } from '@/lib/api/notionPushError';
 import type { Prompt, PromptBlock, PromptVersion, StrategyType, ThinkingMode, PreferredModel, ComplexityLevel, IntentCategory, OutputType } from '@/types/database';
 import type { PromptFormValues } from '@/types/schemas';
 import { toReviewStatus, type NewItemOptions } from '@/lib/reviewStatus';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 
 export interface PromptsApi {
   listPrompts(): Promise<Prompt[]>;
@@ -71,6 +72,7 @@ type DbPrompt = {
   blocks: PromptBlock[] | null;
   ask_user_questions: boolean | null;
   temperature: number | string | null;
+  usage_description: string | null;
   folder_id: string | null;
   notion_page_id: string | null;
   pinned: boolean | null;
@@ -89,7 +91,7 @@ type DbPrompt = {
 const PROMPT_SELECT = [
   'id', 'user_id', 'name', 'content', 'shortcut', 'type',
   'strategy_type', 'thinking_mode', 'preferred_model', 'complexity_level',
-  'intent_category', 'output_type', 'blocks', 'ask_user_questions', 'temperature',
+  'intent_category', 'output_type', 'blocks', 'ask_user_questions', 'temperature', 'usage_description',
   'folder_id', 'notion_page_id', 'pinned', 'updated_at', 'updated_by', 'last_used_at',
   // created_at is the fallback anchor for the unused-asset banner: a prompt
   // never executed is measured from the day it was added (INACTIVE-001).
@@ -123,6 +125,7 @@ function dbPromptToPrompt(row: DbPrompt): Prompt {
     blocks: row.blocks ?? null,
     ask_user_questions: row.ask_user_questions ?? false,
     temperature: temperatureOf(row.temperature),
+    usage_description: cleanUsageDescription(row.usage_description),
     folder_id: row.folder_id ?? null,
     organization_id: row.organization_id ?? null,
     review_status: toReviewStatus(row.review_status),
@@ -178,6 +181,7 @@ export const promptsApi: PromptsApi = {
         blocks: payload.blocks ?? null,
         ask_user_questions: payload.ask_user_questions,
         temperature: payload.temperature ?? null,
+        usage_description: cleanUsageDescription(payload.usage_description),
         folder_id: payload.folder_id ?? null,
         updated_at: now,
         // Sent with the row, so the prompt is never approved in between.
@@ -206,6 +210,7 @@ export const promptsApi: PromptsApi = {
     if ('blocks' in patch) update['blocks'] = patch.blocks ?? null;
     if (patch.ask_user_questions !== undefined) update['ask_user_questions'] = patch.ask_user_questions;
     if (patch.temperature !== undefined) update['temperature'] = patch.temperature;
+    if (patch.usage_description !== undefined) update['usage_description'] = cleanUsageDescription(patch.usage_description);
     if ('folder_id' in patch) update['folder_id'] = patch.folder_id ?? null;
 
     const { data, error } = await supabase
@@ -329,6 +334,10 @@ export const promptsApi: PromptsApi = {
       p_edit_note: editNote ?? null,
       // Null keeps the value the prompt has (save_prompt_with_version).
       p_temperature: values.temperature ?? null,
+      // Null keeps the note the prompt has; a blank one takes it away. A caller
+      // that leaves the field out (undefined) keeps it.
+      p_usage_description:
+        values.usage_description === undefined ? null : (cleanUsageDescription(values.usage_description) ?? ''),
     });
     if (error) throw toApiError(error);
     return data as number;
@@ -353,6 +362,7 @@ export const promptsApi: PromptsApi = {
         output_type: current.output_type,
         ask_user_questions: current.ask_user_questions,
         temperature: current.temperature,
+        usage_description: current.usage_description,
         folder_id: current.folder_id,
       },
       `restored from v${version.version_number}`,

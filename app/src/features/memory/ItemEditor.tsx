@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { estimateTokens } from '@/lib/memory/engine';
 import { nameFromEvent, sanitizeName } from '@/lib/nameText';
+import { kindChoices } from '@/features/memory/itemKinds';
 import type { MemoryItem, MemoryItemKind } from '@/types/database';
 import type { SaveMemoryItemInput } from '@/lib/api/memoryApi';
 import { ReviewStatusMenu } from '@/components/shared/ReviewStatusMenu';
@@ -47,9 +48,6 @@ const KIND_LABELS: Record<MemoryItemKind, string> = {
   document: 'Document',
   conversation: 'Conversation',
 };
-
-/** Document chunks are produced by an upload, so the editor does not offer that kind. */
-const AUTHORABLE_KINDS: MemoryItemKind[] = ['fact', 'note', 'conversation'];
 
 interface ItemEditorProps {
   /** 'new' creates in `spaceId`; an item edits it; null is closed. */
@@ -244,7 +242,7 @@ export function ItemEditor({ target, spaceId, onClose, onSave, onOpenHistory, on
                   onChange={(event) => setKind(event.target.value as MemoryItemKind)}
                   className="h-10 rounded-[12px] border border-line bg-card px-3 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
-                  {AUTHORABLE_KINDS.map((value) => (
+                  {kindChoices(editing?.kind ?? null).map((value) => (
                     <option key={value} value={value}>
                       {KIND_LABELS[value]}
                     </option>

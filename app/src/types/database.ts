@@ -189,6 +189,13 @@ export interface Snippet extends ReviewFields {
   is_malformed: boolean;
   /** Keyword synonyms for context-based snippet matching (ALTERNATIVE-QUERIES-001). */
   alternative_queries: string[];
+  /**
+   * One short note on when and how to use this snippet, or null when it has
+   * none (lib/usageDescription.ts). Belongs to the row, like the keywords:
+   * each language variant keeps its own. Required, not optional, so a surface
+   * that forgets to map it fails to compile.
+   */
+  usage_description: string | null;
   updated_at: IsoDateTime;
   /**
    * Last modifier — stamped in the DB by app.stamp_asset_audit whenever a
@@ -260,6 +267,8 @@ export interface Prompt extends ReviewFields {
    * (lib/promptTemperature.ts, assembleBlocks).
    */
   temperature: number | null;
+  /** One short note on when and how to use this prompt, or null when it has none (lib/usageDescription.ts). */
+  usage_description: string | null;
   folder_id: Uuid | null;
   /** The team this prompt belongs to (derived from its folder), or null when personal. Decides who approves it. */
   organization_id: Uuid | null;

@@ -6,6 +6,7 @@ import { validateTemplate } from '@/lib/statusSignals';
 import type { Folder, Snippet, SnippetBodies, SnippetRow } from '@/types/database';
 import type { SnippetFormValues, FolderFormValues } from '@/types/schemas';
 import { toReviewStatus, type NewItemOptions } from '@/lib/reviewStatus';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 
 const EDGE_FN_SHARE = 'notion-snippet-push';
 
@@ -42,6 +43,12 @@ export interface SnippetsApi {
    * nothing be written.
    */
   setCheckUnfinished(id: string, on: boolean): Promise<SnippetRow>;
+  /**
+   * Write the usage description (null takes it away), touching nothing else.
+   * The editor's save calls it beside `save_snippet_with_revision`, which does
+   * not know the note. Throws when RLS let nothing be written.
+   */
+  setUsageDescription(id: string, value: string | null): Promise<SnippetRow>;
   /** Insert a copy of an existing snippet with a "(COPY)" name suffix: names are in capitals. */
   duplicateSnippet(id: string): Promise<SnippetRow>;
   createFolder(payload: FolderFormValues): Promise<Folder>;
@@ -77,6 +84,7 @@ type DbSnippetJoined = {
   check_unfinished: boolean | null;
   is_malformed: boolean | null;
   alternative_queries: string[] | null;
+  usage_description: string | null;
   created_at: string | null;
   organization_id: string | null;
   review_status: string | null;
@@ -159,6 +167,7 @@ function dbSnippetToSnippetRow(
     check_unfinished: row.check_unfinished ?? true,
     is_malformed: row.is_malformed ?? false,
     alternative_queries: Array.isArray(row.alternative_queries) ? row.alternative_queries : [],
+    usage_description: cleanUsageDescription(row.usage_description),
     updated_at: row.updated_at,
     updated_by: row.updated_by ?? null,
     folder_name: row.folders?.name ?? null,
@@ -192,7 +201,7 @@ async function readLanguage(id: string): Promise<Snippet['language']> {
 }
 
 const SNIPPET_SELECT =
-  'id, user_id, title, shortcut, body, bodies, body_html, bodies_html, lang, lang_group_id, folder_id, field_cfg, sort_order, updated_at, updated_by, notion_page_id, pinned, is_active, check_unfinished, is_malformed, alternative_queries, created_at, organization_id, review_status, reviewed_by, reviewed_at, folders(name)';
+  'id, user_id, title, shortcut, body, bodies, body_html, bodies_html, lang, lang_group_id, folder_id, field_cfg, sort_order, updated_at, updated_by, notion_page_id, pinned, is_active, check_unfinished, is_malformed, alternative_queries, usage_description, created_at, organization_id, review_status, reviewed_by, reviewed_at, folders(name)';
 
 /**
  * Expansion counts per snippet, from the `snippet_usage_counts()` RPC.
@@ -308,6 +317,7 @@ function buildSnippetInsert(
     is_malformed: malformedFlag(bodies, payload.content),
     pinned: payload.pinned ?? false,
     alternative_queries: payload.alternative_queries ?? [],
+    usage_description: cleanUsageDescription(payload.usage_description),
     check_unfinished: payload.check_unfinished ?? true,
   };
 }
@@ -385,6 +395,7 @@ export const snippetsApi: SnippetsApi = {
     if (patch.folder_id !== undefined) update['folder_id'] = patch.folder_id;
     if (patch.pinned !== undefined) update['pinned'] = patch.pinned;
     if (patch.alternative_queries !== undefined) update['alternative_queries'] = patch.alternative_queries;
+    if (patch.usage_description !== undefined) update['usage_description'] = cleanUsageDescription(patch.usage_description);
     if (patch.check_unfinished !== undefined) update['check_unfinished'] = patch.check_unfinished;
 
     // Body fields need to update together so the JSONB map, the active
@@ -490,6 +501,23 @@ export const snippetsApi: SnippetsApi = {
     return dbSnippetToSnippetRow(row);
   },
 
+  async setUsageDescription(id, value) {
+    // No `updated_at` bump: the save that sends this one has just stamped the
+    // row through the revision function, and a note alone is no edit of the
+    // text, so the review guard ignores it as well.
+    const { data, error } = await supabase
+      .from('snippets')
+      .update({ usage_description: cleanUsageDescription(value) })
+      .eq('id', id)
+      .select(SNIPPET_SELECT);
+    if (error) throw toApiError(error);
+    const row = ((data ?? []) as unknown as DbSnippetJoined[])[0];
+    if (!row) {
+      throw new Error("You don't have permission to change this snippet, or it no longer exists.");
+    }
+    return dbSnippetToSnippetRow(row);
+  },
+
   async duplicateSnippet(id) {
     const userId = await currentUserId();
     // Read the source row first so we copy every column (incl. pin).
@@ -531,6 +559,8 @@ export const snippetsApi: SnippetsApi = {
         source.body ?? '',
       ),
       alternative_queries: Array.isArray(source.alternative_queries) ? source.alternative_queries : [],
+      // A copy is used the same way as its source, so it keeps the note.
+      usage_description: cleanUsageDescription(source.usage_description),
     };
     const { data, error } = await supabase
       .from('snippets')

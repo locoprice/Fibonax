@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/layout/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { BrainItemActions } from '@/features/memory/BrainItemActions';
 import { ItemEditor } from '@/features/memory/ItemEditor';
 import { HistoryPanel, type HistoryEntry } from '@/features/history/HistoryPanel';
 import { SpaceIcon } from '@/features/memory/spaceIcon';
@@ -29,7 +30,7 @@ import { useMemoryStore } from '@/stores/memoryStore';
 import { useUiStore } from '@/stores/uiStore';
 import { memoryApi } from '@/lib/api/memoryApi';
 import { ACCEPTED_EXTENSIONS, DocumentTextError } from '@/lib/documentText';
-import type { MemoryDocument, MemoryItem } from '@/types/database';
+import type { MemoryDocument, MemoryItem, MemorySpace } from '@/types/database';
 import { ReviewStatusBadge } from '@/components/shared/ReviewStatusBadge';
 
 // One space and its items.
@@ -144,12 +145,16 @@ function StatTile({
 
 function ItemCard({
   item,
+  targets,
   onEdit,
-  onTrash,
+  onMove,
+  onDelete,
 }: {
   item: MemoryItem;
+  targets: MemorySpace[];
   onEdit: () => void;
-  onTrash: () => void;
+  onMove: (target: MemorySpace) => Promise<void>;
+  onDelete: () => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -191,24 +196,13 @@ function ItemCard({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onEdit}
-            title="Edit"
-            className="rounded-md p-1.5 text-ink-subtle hover:bg-bg-alt hover:text-ink"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onTrash}
-            title="Move to trash"
-            className="rounded-md p-1.5 text-ink-subtle hover:bg-danger-bg hover:text-danger"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <BrainItemActions
+          item={item}
+          targets={targets}
+          onEdit={onEdit}
+          onMove={onMove}
+          onDelete={onDelete}
+        />
       </div>
 
       {item.summary ? (
@@ -249,6 +243,7 @@ export function MemorySpacePage() {
   const loadItems = useMemoryStore((s) => s.loadItems);
   const saveItem = useMemoryStore((s) => s.saveItem);
   const trashItem = useMemoryStore((s) => s.trashItem);
+  const moveItem = useMemoryStore((s) => s.moveItem);
   const restoreItem = useMemoryStore((s) => s.restoreItem);
   const showToast = useUiStore((s) => s.showToast);
 
@@ -408,16 +403,44 @@ export function MemorySpacePage() {
     );
   }
 
-  /** The row leaves the list at once; the toast offers the way back. */
-  function trashItemNow(item: MemoryItem) {
-    trashItem(item.id).then(
-      () =>
-        showToast(`"${item.name}" moved to trash.`, 'success', {
-          label: 'Undo',
-          onClick: () => restoreItemNow(item),
-        }),
-      (err: unknown) => reportFailure(err, 'Could not trash that item.'),
-    );
+  /**
+   * The row leaves the list at once; the toast offers the way back. Rejects
+   * after the toast, so the item menu can drop its confirm step.
+   */
+  async function trashItemNow(item: MemoryItem) {
+    try {
+      await trashItem(item.id);
+    } catch (err) {
+      reportFailure(err, 'Could not delete that item.');
+      throw err;
+    }
+    showToast(`"${item.name}" moved to trash.`, 'success', {
+      label: 'Undo',
+      onClick: () => restoreItemNow(item),
+    });
+  }
+
+  /**
+   * Files the item in `target` and says so, with Undo putting it back here.
+   * The history note names both Brains, so the move reads in the item's history.
+   */
+  async function moveItemNow(item: MemoryItem, target: MemorySpace) {
+    const from = space?.name ?? 'this Brain';
+    try {
+      await moveItem(item, target.id, `moved from ${from} to ${target.name}`);
+    } catch (err) {
+      reportFailure(err, 'Could not move that item.');
+      throw err;
+    }
+    showToast(`"${item.name}" moved to ${target.name}.`, 'success', {
+      label: 'Undo',
+      onClick: () => {
+        moveItem({ ...item, space_id: target.id }, item.space_id, `moved back from ${target.name} to ${from}`).then(
+          () => showToast(`"${item.name}" is back in ${from}.`),
+          (err: unknown) => reportFailure(err, 'Could not move that item back.'),
+        );
+      },
+    });
   }
 
   function trashDocumentNow(doc: MemoryDocument) {
@@ -666,8 +689,10 @@ export function MemorySpacePage() {
             <ItemCard
               key={item.id}
               item={item}
+              targets={spaces}
               onEdit={() => setEditorTarget(item)}
-              onTrash={() => trashItemNow(item)}
+              onMove={(target) => moveItemNow(item, target)}
+              onDelete={() => trashItemNow(item)}
             />
           ))}
         </div>

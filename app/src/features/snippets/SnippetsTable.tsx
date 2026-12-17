@@ -11,12 +11,15 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { formatScore } from '@/lib/qualityScore';
 import { lowestSnippetScore, type LowestScore } from '@/lib/snippetQuality';
 import { useUnfinishedRule } from '@/lib/useUnfinishedRule';
+import { useFrozenOrder } from '@/lib/frozenOrder';
 import { ReviewStatusBadge } from '@/components/shared/ReviewStatusBadge';
+import { UsageDescription } from '@/components/shared/UsageDescription';
 import { DND_SNIPPET } from '@/features/org/FolderTree';
 import { SnippetContextMenu } from '@/features/snippets/SnippetContextMenu';
 import { SnippetRowActions } from '@/features/snippets/SnippetRowActions';
 import {
   useFilteredSnippets,
+  useSnippetListView,
   useSnippetStore,
 } from '@/stores/snippetStore';
 import type { SortColumn } from '@/stores/snippetStore';
@@ -203,10 +206,14 @@ function useListWidth(): [(el: HTMLDivElement | null) => void, ListWidth] {
 }
 
 const PAGE_SIZE_OPTIONS = [10, 25, 100] as const;
+const snippetId = (row: SnippetRow): string => row.id;
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 
 export function SnippetsTable() {
-  const rows = useFilteredSnippets();
+  // Held in place once a snippet is opened, so a save does not move the row
+  // the person is about to click (lib/frozenOrder.ts).
+  const editorOpen = useUiStore((s) => s.newSnippetOpen || s.editSnippetId !== null);
+  const rows = useFrozenOrder(useFilteredSnippets(), editorOpen, useSnippetListView(), snippetId);
   // Collapse translated variants (sharing a base trigger) into one row each.
   const groups = useMemo(() => groupSnippetsByLanguage(rows), [rows]);
   const loading = useSnippetStore((s) => s.loading);
@@ -569,6 +576,11 @@ export function SnippetsTable() {
                           ) : <LangPill lang={activeLang} />}
                         />
                       </div>
+                      {/* When to use it: this language's note, else the first variant that has one. */}
+                      <UsageDescription
+                        value={row.usage_description ?? group.variants.find((v) => v.usage_description)?.usage_description}
+                        className="pt-1"
+                      />
                       {!showShortcutAndUsage && (
                         <div className="pt-1.5">
                           <ShortcutTag trigger={trigger} />
@@ -660,7 +672,7 @@ export function SnippetsTable() {
                   className="pl-2 pr-4 py-3"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <SnippetRowActions snippet={row} />
+                  <SnippetRowActions snippet={row} variantIds={variantIds} />
                 </td>
               </tr>
             );

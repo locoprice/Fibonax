@@ -60,6 +60,7 @@ const MOCK_SNIPPET: SnippetRow = {
   is_active: true,
   check_unfinished: true,
   alternative_queries: [],
+  usage_description: null,
   updated_at: '2026-01-01T00:00:00Z',
   updated_by: 'user-1',
   folder_name: null,
@@ -91,6 +92,7 @@ const PATCH: SnippetFormValues = {
   language: 'EN',
   pinned: false,
   alternative_queries: [],
+  usage_description: null,
   check_unfinished: true,
 };
 

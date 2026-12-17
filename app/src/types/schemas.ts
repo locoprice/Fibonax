@@ -100,6 +100,13 @@ export const snippetFormSchema = z.object({
   language: languageEnum,
   pinned: z.boolean().default(false),
   alternative_queries: z.array(z.string()).default([]),
+  // One short note on when and how to use the snippet. Null = none: the editor's
+  // switch is off and nothing is saved (lib/usageDescription.ts).
+  usage_description: z
+    .string()
+    .max(200, 'The note must be 200 characters or fewer')
+    .nullable()
+    .default(null),
   // Warn before inserting when the text looks unfinished. On for every new
   // snippet; off only once someone asks not to be warned about this one.
   check_unfinished: z.boolean().default(true),
@@ -158,6 +165,14 @@ export const promptFormSchema = z.object({
   // sentence; the number is what the editor reads back. Optional, so a caller
   // that does not set it leaves the prompt's value alone.
   temperature: z.number().min(0).max(2).nullable().optional(),
+  // One short note on when and how to use the prompt. Null = none. Optional, so
+  // a caller that does not set it leaves the prompt's note alone
+  // (save_prompt_with_version).
+  usage_description: z
+    .string()
+    .max(200, 'The note must be 200 characters or fewer')
+    .nullable()
+    .optional(),
   // Folder ids are TEXT (legacy + org folders), not necessarily UUIDs.
   folder_id: z.string().nullable(),
 });

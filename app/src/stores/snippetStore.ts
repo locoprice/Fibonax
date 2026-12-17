@@ -15,6 +15,7 @@ import { expandWithDescendants } from '@/lib/labelTree';
 import { reviewApi } from '@/lib/api/reviewApi';
 import type { ImportBatchResult } from '@/lib/fileIo';
 import type { NewItemOptions, ReviewStatus } from '@/lib/reviewStatus';
+import { cleanUsageDescription } from '@/lib/usageDescription';
 
 export type SortColumn = 'updated_at' | 'usage_count' | 'name';
 
@@ -54,6 +55,12 @@ interface SnippetStore {
   setLabelFilter: (labelIds: string[]) => void;
   /** Move selected snippets to a folder in one network request. Clears selection on success. */
   bulkMoveSnippets: (ids: string[], folderId: string | null) => Promise<void>;
+  /**
+   * Move snippets to a folder (null = no folder) without touching the
+   * selection: a row's Move to folder passes its language variants. Optimistic;
+   * rolls back and rethrows on failure.
+   */
+  moveSnippets: (ids: string[], folderId: string | null) => Promise<void>;
   /** Delete multiple snippets in one network request. Clears selection on success. */
   bulkDeleteSnippets: (ids: string[]) => Promise<void>;
 
@@ -194,6 +201,17 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
 
   bulkMoveSnippets: async (ids, folderId) => {
     if (ids.length === 0) return;
+    set({ bulkMoving: true });
+    try {
+      await get().moveSnippets(ids, folderId);
+      set({ selectedIds: new Set<string>() });
+    } finally {
+      set({ bulkMoving: false });
+    }
+  },
+
+  moveSnippets: async (ids, folderId) => {
+    if (ids.length === 0) return;
     const preState = get().snippets;
     const folder = folderId ? get().folders.find((f) => f.id === folderId) : null;
     // Optimistic update.
@@ -203,16 +221,14 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
           ? { ...sn, folder_id: folderId, folder_name: folder?.name ?? null }
           : sn,
       ),
-      bulkMoving: true,
     }));
     try {
       await snippetsApi.bulkMoveSnippets(ids, folderId);
-      set({ selectedIds: new Set<string>(), bulkMoving: false, error: null });
+      set({ error: null });
     } catch (err) {
       // Rollback optimistic update on failure.
       set({
         snippets: preState,
-        bulkMoving: false,
         error: err instanceof Error ? err.message : 'Failed to move snippets',
       });
       throw err;
@@ -558,29 +574,41 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       if (checkUnfinished !== snippet.check_unfinished) {
         await snippetsApi.setCheckUnfinished(id, checkUnfinished);
       }
+      // The note is written the same way, and only when it changed.
+      const usageDescription =
+        patch.usage_description === undefined
+          ? snippet.usage_description
+          : cleanUsageDescription(patch.usage_description);
+      if (usageDescription !== snippet.usage_description) {
+        await snippetsApi.setUsageDescription(id, usageDescription);
+      }
       const folder = patch.folder_id
         ? get().folders.find((f) => f.id === patch.folder_id)
         : null;
+      // The row as it stands now: something else may have changed it (its
+      // review status, a refresh) while the save was on its way.
+      const current = get().snippets.find((s) => s.id === id) ?? snippet;
       const updatedRow: SnippetRow = {
-        ...snippet,
+        ...current,
         name: patch.name,
         content: patch.content,
         bodies: patch.bodies,
-        bodies_html: patch.bodies_html ?? snippet.bodies_html,
+        bodies_html: patch.bodies_html ?? current.bodies_html,
         triggers: [patch.trigger],
         language: patch.language,
         folder_id: patch.folder_id,
         folder_name:
-          patch.folder_id === snippet.folder_id
-            ? snippet.folder_name
+          patch.folder_id === current.folder_id
+            ? current.folder_name
             : (folder?.name ?? null),
         pinned: patch.pinned ?? false,
         alternative_queries: patch.alternative_queries ?? [],
+        usage_description: usageDescription,
         check_unfinished: checkUnfinished,
         updated_at: new Date().toISOString(),
         // The DB stamps updated_by = auth.uid() on this write; mirror it
         // locally so the attribution labels stay fresh without a refetch.
-        updated_by: useAuthStore.getState().user?.id ?? snippet.updated_by,
+        updated_by: useAuthStore.getState().user?.id ?? current.updated_by,
       };
       set((s) => ({
         snippets: s.snippets.map((sn) => (sn.id === id ? updatedRow : sn)),
@@ -643,6 +671,16 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     }
   },
 }));
+
+/** The list's sort, filters and folder as one string: a change re-sorts a held list (lib/frozenOrder.ts). */
+export function useSnippetListView(): string {
+  const folderId = useSnippetStore((s) => s.selectedFolderId);
+  const languageFilter = useSnippetStore((s) => s.languageFilter);
+  const labelFilter = useSnippetStore((s) => s.labelFilter);
+  const sortBy = useSnippetStore((s) => s.sortBy);
+  const sortDir = useSnippetStore((s) => s.sortDir);
+  return JSON.stringify([sortBy, sortDir, folderId, languageFilter, labelFilter]);
+}
 
 // Selector: filtered + sorted snippet list derived from current store state.
 export function useFilteredSnippets(): SnippetRow[] {

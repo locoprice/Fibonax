@@ -223,6 +223,7 @@ describe('siblingLanguages', () => {
       is_active: true,
       check_unfinished: true,
       alternative_queries: [],
+      usage_description: null,
       updated_at: updatedAt,
       updated_by: 'u1',
       folder_name: null,
