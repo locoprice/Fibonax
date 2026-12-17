@@ -22,6 +22,7 @@ import { ProSoonLock } from '@/components/shared/ProSoon';
 import { DraftFromTextButton } from '@/components/shared/DraftWithAi';
 import { LabelSuggestions } from '@/features/labels/LabelSuggestions';
 import { isProFeatureAvailable, isProPlan, PRO_SOON_LABEL, type ProFeature } from '@/lib/proFeatures';
+import { proLockLabel } from '@/lib/billing';
 import { useAuthStore } from '@/stores/authStore';
 import type { User } from '@/lib/supabase';
 
@@ -87,7 +88,7 @@ describe('ProSoonLock', () => {
     const html = renderToStaticMarkup(<ProSoonLock />);
     expect(html).toContain('<svg');
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain(`<span class="sr-only">${PRO_SOON_LABEL}</span>`);
+    expect(html).toContain(`<span class="sr-only">${proLockLabel()}</span>`);
   });
 });
 
@@ -102,7 +103,7 @@ describe('Draft from text, locked', () => {
     expect(html).toContain('Draft from text');
     expect(html).toContain('aria-disabled="true"');
     expect(html).toContain('cursor-not-allowed');
-    expect(html).toContain(PRO_SOON_LABEL);
+    expect(html).toContain(proLockLabel());
   });
 
   it('opens nothing: no paste box, no Write draft button', () => {
@@ -128,7 +129,7 @@ describe('Suggest labels, locked', () => {
     );
     expect(html).toContain('Suggest labels');
     expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain(PRO_SOON_LABEL);
+    expect(html).toContain(proLockLabel());
     expect(suggestForSnippet).not.toHaveBeenCalled();
   });
 });
@@ -144,7 +145,7 @@ describe('AI controls, for a Pro account', () => {
       <DraftFromTextButton kind="snippet" noun="snippet" onDrafted={() => {}} />,
     );
     expect(draftHtml).toContain('Draft from text');
-    expect(draftHtml).not.toContain(PRO_SOON_LABEL);
+    expect(draftHtml).not.toContain(proLockLabel());
     expect(draftHtml).not.toContain('aria-disabled="true"');
     const labelsHtml = renderToStaticMarkup(
       <LabelSuggestions
@@ -154,6 +155,6 @@ describe('AI controls, for a Pro account', () => {
       />,
     );
     expect(labelsHtml).toContain('Suggest labels');
-    expect(labelsHtml).not.toContain(PRO_SOON_LABEL);
+    expect(labelsHtml).not.toContain(proLockLabel());
   });
 });

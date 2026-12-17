@@ -100,8 +100,8 @@ describe('the panel', () => {
 describe('the switch and the price', () => {
   const REPO = resolve(process.cwd(), '..');
 
-  it('stays off until payments are live', () => {
-    expect(BILLING_OPEN).toBe(false);
+  it('is on now that live payments work', () => {
+    expect(BILLING_OPEN).toBe(true);
   });
 
   it('keeps the manual page unpublished while off, and publishes it when on', () => {

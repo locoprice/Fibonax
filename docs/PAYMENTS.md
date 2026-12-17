@@ -58,15 +58,15 @@ Supabase > Edge Functions > Secrets:
 
 Undo: remove the three functions, then `services/supabase/rollbacks/20261211120000_billing_stripe.undo.sql`.
 
-## The screens (built, switched off)
+## The screens (switched on 2026-12-17)
 
-Settings > **Plan & billing** and the "Upgrade to Pro" words on locked features are built and switched off with `BILLING_OPEN` (`app/src/lib/billing.ts` and the phone's copy). See `docs/pro-features/README.md`, "Plan & billing".
+Settings > **Plan & billing** and the "Upgrade to Pro" words on locked features are switched on with `BILLING_OPEN` (`app/src/lib/billing.ts` and the phone's copy). See `docs/pro-features/README.md`, "Plan & billing".
 
 `start-payment` sends the person back to `https://app.fibonax.com/settings?tab=billing&billing=done` (or `=cancelled`). `billing-portal` returns to the same tab. `delete-account` cancels a running subscription first and refuses to delete if Stripe cannot be reached.
 
 ## Going live
 
-The live Stripe account is not open yet (payments and payouts are paused; the owners are working with Stripe support). Until it is, everything is built and tested in the sandbox only.
+The live Stripe account opened in December 2026. Live: the same 4 products and 7 prices (same lookup keys), the customer portal `bpc_1UlpNWL2Z1W8yZnxgQlIuMc6`, the webhook destination `we_1UlpTOL2Z1W8yZnxJueXJhn1` (snapshot payload), and the Supabase secrets set to the live restricted key and live signing secret. One endpoint serves one mode: the sandbox destination is disabled, and a sandbox test means swapping both secrets back for its duration.
 
 1. Live Stripe account open and verified. Make the same products and prices as in the table above, in live mode.
 2. Register the live webhook endpoint, set `STRIPE_SECRET_KEY` (`sk_live_…`) and `STRIPE_WEBHOOK_SECRET`; save the live customer portal configuration (cancel at period end, invoices, card).
@@ -74,7 +74,7 @@ The live Stripe account is not open yet (payments and payouts are paused; the ow
 4. Terms of sale (14-day withdrawal waiver for digital content) and the privacy policy lines for payments (Stripe, the customer id, invoices kept for the books). Alessandro approves.
 5. ~~Trial `20261211120000_billing_stripe.sql` on live, apply it, deploy the three functions and the new `delete-account`.~~ Done 2026-12-12.
 6. One real Pro purchase and refund by Valentina herself.
-7. Set `BILLING_OPEN` to `true` (dashboard and phone), move `docs/pro-features/plans-and-billing.mdx` to `user-docs/settings/plans-and-billing.mdx` (remove its top comment), add it to `docs.json` and `docs/USER_DOCS.md`.
+7. ~~Set `BILLING_OPEN` to `true` (dashboard and phone) and publish `user-docs/settings/plans-and-billing.mdx`.~~ Done 2026-12-17, after the live catalogue, portal, webhook and secrets were set up and a real €9.90 Pro payment turned an account Pro through the live webhook.
 
 **Founding Members.** The offer was extended from 2026-12-31 to **2027-02-28 23:59:59 Italian time** (Alex, 2026-12-11), because live payments are not ready: `FOUNDING_DEADLINE` here, `PRICING.deadline` and `closesFrom` on the pricing page, and the pricing text in English, Italian and Spanish moved together (`check-billing-config.js` and `check-pricing-config.js` keep them equal). `start-payment` decides it from the account's creation date. The home page's separate "free for life" offer still says December 31, 2026: it is a different promise and was left as written. If live payments slip past February 28 again, extend the same places together.
 

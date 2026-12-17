@@ -6,17 +6,17 @@
  * the switch, the words, and how the dashboard reads the account's plan and
  * the page Stripe sends a person back to.
  *
- * SWITCHED OFF until payments are live: the live Stripe account is not open
- * yet. While off, Plan & billing shows the plan and says Upgrade is coming, no
- * request leaves the dashboard, and locked AI features keep saying "Available
- * to Pro users soon". Turning it on: docs/PAYMENTS.md ("Going live").
+ * SWITCHED ON since live payments work (December 2026, docs/PAYMENTS.md,
+ * "Going live"). Turned off, Plan & billing shows the plan and says Upgrade is
+ * coming, no request leaves the dashboard, and locked AI features say
+ * "Available to Pro users soon".
  */
 
 import { PRO_SOON_LABEL, isProPlan } from '@/lib/proFeatures';
 
 // Typed `boolean`, not left to infer `false`, so every call site reads as a
 // live condition instead of dead code.
-export const BILLING_OPEN: boolean = false;
+export const BILLING_OPEN: boolean = true;
 
 /** Pinned to PRICING (scripts/templates/pricing.html) by scripts/check-billing-config.js. */
 export const PRO_PRICE_TEXT = '€9.90';
