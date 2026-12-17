@@ -108,6 +108,18 @@ body.sb-opening .home-hero,body.sb-opening .home-body{animation:sb-open-rise .5s
 .home-account:active{background:var(--navy-soft)}
 .home-account,.sb-profile-avatar{overflow:hidden}
 .home-account img,.sb-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+/* Pro marks, the dashboard's (docs/DESIGN_SYSTEM.md, Pro badge): an azure ring
+   around the account picture with a gap in the colour behind it, and the PRO
+   pill. A shadow, not a border, so the button keeps its size. */
+.home-account.is-pro{box-shadow:0 0 0 2px var(--navy),0 0 0 4px var(--primary-grad)}
+.sb-profile-avatar.is-pro{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--primary)}
+.sb-pro-badge{display:inline-flex;align-items:center;gap:4px;flex:none;height:18px;padding:0 6px;border-radius:999px;
+  background:linear-gradient(var(--primary),var(--primary-dk));color:#fff;font-size:10px;font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase;line-height:1;
+  box-shadow:0 1px 2px rgba(20,64,176,.35),0 3px 8px rgba(27,79,216,.28),inset 0 1px 0 rgba(255,255,255,.28)}
+.sb-pro-badge svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.sb-profile-plan{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12.5px;font-weight:600;color:var(--text2)}
+.sb-profile-plan[hidden]{display:none}
 .home-hero{position:relative;margin-top:30px}
 .home-orbit{position:absolute;width:122px;height:122px;right:-38px;top:-17px;opacity:.32;pointer-events:none;
   stroke:#829BDD;stroke-width:1;fill:none}
@@ -2596,6 +2608,7 @@ svg.brain-type-icon{stroke-width:1.8}
         <div class="sb-profile-lbl">Signed in as</div>
         <div class="sb-profile-name" id="sb-profile-name"></div>
         <div class="sb-profile-email" id="sb-profile-email"></div>
+        <div class="sb-profile-plan" id="sb-profile-plan" hidden><span class="sb-pro-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.94 15.5a2 2 0 0 0-1.44-1.44l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></svg>Pro</span><span id="sb-profile-plan-until"></span></div>
       </div>
     </div>
     <ul class="sb-sheet-actions">
@@ -19139,6 +19152,7 @@ function openProfileSheet(){
   nameEl.hidden=!name;
   document.getElementById('sb-profile-email').textContent=email;
   paintAvatar(document.getElementById('sb-profile-avatar'),profileInitials(name,email));
+  applyProMarks();
   var sh=document.getElementById('sb-profile-sheet');
   sh.classList.remove('sb-hidden');
   sh.setAttribute('aria-hidden','false');
@@ -20648,6 +20662,24 @@ function applyHomeHeader(){
   document.querySelectorAll('#home-account,.lib-account').forEach(function(btn){
     paintAvatar(btn,initials!=='👤'?initials:'');
   });
+  applyProMarks();
+}
+/* Pro marks: the ring on every account button and, in My Account, the PRO
+   badge with the date Pro runs to ("Fibonax Pro until 20 January 2027"; the
+   dashboard's account menu splits the same words over two lines). Read from the session, like
+   isProAccount(); nothing shows for a Free account. */
+function applyProMarks(){
+  var pro=isProAccount();
+  document.querySelectorAll('#home-account,.lib-account,#sb-profile-avatar').forEach(function(el){
+    el.classList.toggle('is-pro',pro);
+  });
+  var row=document.getElementById('sb-profile-plan');
+  if(!row)return;
+  row.hidden=!pro;
+  if(!pro)return;
+  var ends=new Date(SESSION.user.app_metadata.pro_until);
+  document.getElementById('sb-profile-plan-until').textContent='Fibonax Pro until '+
+    ends.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
 }
 /* The person's occasions, for the seasonal line ({seasonal}). They are written
    in the dashboard (Your occasions) and kept with the account's settings; the

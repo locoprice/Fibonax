@@ -50,6 +50,8 @@ export const BILLING_TEXT = {
   unavailable: 'Payments are not available right now. Try again later.',
   failed: 'Could not open the payment page. Nothing was charged. Try again.',
   noCustomer: 'There is nothing to manage yet.',
+  menuPro: 'Fibonax Pro',
+  menuProUntil: (date: string) => `Until ${date}`,
 } as const;
 
 /** Where a locked Pro feature points once billing is open. */

@@ -1,6 +1,7 @@
 import { BrainIcon } from '@/components/shared/BrainIcon';
 import { Fragment, useState, useRef, useEffect, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
 import {
   Activity,
   ArrowUpRight,
@@ -19,12 +20,15 @@ import {
   PlayCircle,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { SnippetIcon } from '@/components/shared/SnippetIcon';
 import { PromptIcon } from '@/components/shared/PromptIcon';
 import { cn } from '@/lib/utils';
+import { ProBadge, PRO_RING, useAccountPlan } from '@/components/shared/ProBadge';
+import { BILLING_OPEN, BILLING_TEXT } from '@/lib/billing';
 import { pickHttpsUrl } from '@/lib/branding';
 import { RESOURCE_LINKS } from '@/lib/links';
 import { useGettingStartedVisible } from '@/lib/useGettingStartedVisible';
@@ -140,6 +144,7 @@ export function Sidebar() {
   const displayName = pickDisplayName(user?.user_metadata, email);
   const initial = displayName.slice(0, 1).toUpperCase();
   const avatarUrl = pickHttpsUrl(user?.user_metadata, 'avatar_url');
+  const plan = useAccountPlan();
 
   const PRIMARY: NavItem[] = [
     { to: '/', label: 'Snippets', keepName: true, icon: SnippetIcon, end: true, count: snippetCount },
@@ -191,6 +196,11 @@ export function Sidebar() {
   function onSettings() {
     setMenuOpen(false);
     navigate('/settings');
+  }
+
+  function onPlan() {
+    setMenuOpen(false);
+    navigate('/settings?tab=billing');
   }
 
   return (
@@ -366,6 +376,32 @@ export function Sidebar() {
             {/* Email header */}
             <div className="px-3 py-2.5 text-xs text-[#8E8E93]" translate="no">{email}</div>
 
+            {/* Plan: Pro with its date, or Free with the way up. Both open Plan & billing. */}
+            {plan.isPro || BILLING_OPEN ? (
+              <div className="border-t border-white/[0.08]">
+                <button type="button" onClick={onPlan} className={MENU_ITEM}>
+                  {plan.isPro ? (
+                    <>
+                      <ProBadge />
+                      <span className="min-w-0 flex-1 text-left">
+                        <span className="block truncate">{BILLING_TEXT.menuPro}</span>
+                        {plan.until ? (
+                          <span className="block truncate text-xs text-[#8E8E93]">
+                            {BILLING_TEXT.menuProUntil(format(plan.until, 'd MMMM yyyy'))}
+                          </span>
+                        ) : null}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 text-[#8E8E93]" />
+                      {BILLING_TEXT.upgrade}
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : null}
+
             {/* Settings */}
             <div className="border-t border-white/[0.08]">
               <button type="button" onClick={onSettings} className={MENU_ITEM}>
@@ -474,14 +510,14 @@ export function Sidebar() {
           </div>
         )}
 
-        <RailTooltip collapsed={collapsed} label={displayName}>
+        <RailTooltip collapsed={collapsed} label={plan.isPro ? `${displayName} · ${BILLING_TEXT.proPlan}` : displayName}>
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             className={cn(
-              'flex w-full items-center gap-3 rounded-[10px] p-2 text-left hover:bg-card',
+              'group flex w-full items-center gap-3 rounded-[10px] p-2 text-left hover:bg-card',
               collapsed && 'overflow-hidden',
             )}
           >
@@ -490,15 +526,24 @@ export function Sidebar() {
                 src={avatarUrl}
                 alt=""
                 draggable={false}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
+                className={cn('h-8 w-8 shrink-0 rounded-full object-cover', plan.isPro && PRO_RING)}
               />
             ) : (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary" translate="no">
+              <div
+                className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary',
+                  plan.isPro && PRO_RING,
+                )}
+                translate="no"
+              >
                 {initial}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-ink" translate="no">{displayName}</div>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm font-medium text-ink" translate="no">{displayName}</span>
+                {plan.isPro ? <ProBadge /> : null}
+              </div>
               <div className="truncate text-xs text-ink-subtle" translate="no">{email}</div>
             </div>
           </button>
