@@ -1706,7 +1706,7 @@
    */
   function bareShortcut(s) {
     return trim(String(s === null || s === undefined ? '' : s).split(';')[0])
-      .replace(/^[^0-9a-zÀ-￿]+/i, '')
+      .replace(/^[^0-9a-zÀ-\uffff]+/i, '')
       .toLowerCase();
   }
 

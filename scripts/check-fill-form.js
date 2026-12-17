@@ -23,6 +23,28 @@ for (const fn of ['fillForm', 'inferType', 'chooseLayout', 'dayValue', 'clockVal
   if (typeof ff[fn] !== 'function') fail('fill-form.js no longer exports ' + fn);
 }
 
+// ── CHROME CAN LOAD EVERY FILE ──────────────────────────────────────
+// Chrome refuses the whole extension ("It isn't UTF-8 encoded") when a content
+// script holds invalid UTF-8 or one of Unicode's noncharacters, such as a
+// U+FFFF typed as itself instead of as an escape. Node reads both happily.
+const extDir = path.join(__dirname, '..', 'extension');
+const textFiles = require('fs').readdirSync(extDir, { recursive: true }).filter((f) => /\.(js|json|html|css)$/.test(f));
+if (!textFiles.length) fail('no extension files found to check');
+for (const file of textFiles) {
+  let text = '';
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(require('fs').readFileSync(path.join(extDir, file)));
+  } catch (err) {
+    fail('extension/' + file + ' is not valid UTF-8, so Chrome refuses the extension: ' + err.message);
+  }
+  const at = text.search(/\p{Noncharacter_Code_Point}/u);
+  if (at !== -1) {
+    fail('extension/' + file + ':' + text.slice(0, at).split('\n').length +
+      ' holds an invisible character Chrome refuses; write it as an escape');
+  }
+}
+console.log('OK Chrome can load every extension file (' + textFiles.length + ')');
+
 // ── AN EMAIL LAYOUT, DECIDED IN TWO PLACES ──────────────────────────
 // The editor tells an email layout from the bar's lines before this module has
 // loaded (isEmailLayout in app/src/lib/emailLayout.ts), and every preview tells
