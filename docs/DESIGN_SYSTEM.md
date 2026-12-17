@@ -423,6 +423,22 @@ The number beside Snippets, Prompts, Brains, Team and Review: one component for 
 
 Motion is transform and opacity only, like the status badges.
 
+### Pro badge (2026-12)
+
+How an account shows it is on Pro, after Google One: a ring around the avatar and a small tag beside the name. One component on the dashboard, `app/src/components/shared/ProBadge.tsx` (`ProBadge`, `PRO_RING`, `useAccountPlan`); the phone draws the same mark in `applyProMarks()`. Shown only while `readBilling` says Pro (the server's `is_pro()` rule), never for a free or lapsed account.
+
+| Part | Value |
+| --- | --- |
+| Avatar ring (dashboard) | `ring-2` `primary`, 2 px offset in the surface colour (`bg-alt`, `card` while the row is hovered) |
+| Badge | 18 px tall, `r-pill`, 6 px side padding, `primary` to `primary-dark` gradient top to bottom, white text, `shadow-pill` |
+| Badge text | **Pro**, 10 px semibold uppercase, 0.06em tracking, a 10 px sparkle before it, `translate="no"` |
+| Sidebar | Badge after the name; the collapsed rail's tooltip reads "Name · Pro" |
+| Account menu | A row under the email: the badge, then "Fibonax Pro" over "Until d MMMM yyyy" in 12 px `#8E8E93` (the menu's muted grey), opening Plan & billing. Free accounts get "Upgrade to Pro" with the sparkle in its place |
+| Phone, navy bands | Ring as `box-shadow`: 2 px `--navy` gap, then 2 px `--primary-grad` (azure reads poorly on navy) |
+| Phone, Profile sheet | 2 px `--card` gap, then 2 px `--primary`; under the email, the badge (`.sb-pro-badge`) and "Fibonax Pro until d Month yyyy" in `--text2` |
+
+No crown, no gold: the brand azure carries the meaning, and the word Pro says it in plain text, so colour is never the only signal.
+
 ## Surface-specific rules (v1.1)
 
 - **Dashboard topbar** spans the full width (60 px) above sidebar + main. Brand square (28 px, `--primary` solid) on the left.

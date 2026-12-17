@@ -11,6 +11,7 @@ import { DeleteAccountPanel } from '@/features/settings/DeleteAccountPanel';
 import { FiboTokenRatePanel } from '@/features/settings/FiboTokenRatePanel';
 import { ImportExportPanel } from '@/features/settings/ImportExportPanel';
 import { InactivityPanel } from '@/features/settings/InactivityPanel';
+import { PlanBillingPanel } from '@/features/settings/PlanBillingPanel';
 import { LanguagePanel } from '@/features/settings/LanguagePanel';
 import { InlineTriggerPanel } from '@/features/settings/InlineTriggerPanel';
 import { IntegrationsPanel } from '@/features/settings/IntegrationsPanel';
@@ -19,10 +20,12 @@ import { OccasionsPanel } from '@/features/settings/OccasionsPanel';
 import { PasswordPanel } from '@/features/settings/PasswordPanel';
 import { SaintOfDayPanel } from '@/features/settings/SaintOfDayPanel';
 import { SecurityPanel } from '@/features/settings/SecurityPanel';
+import { BILLING_TEXT } from '@/lib/billing';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 const SECTION_OPTIONS = [
   { value: 'account', label: 'Account' },
+  { value: 'billing', label: BILLING_TEXT.tab },
   { value: 'security', label: 'Security' },
   { value: 'integrations', label: 'Integrations' },
 ] as const;
@@ -32,6 +35,7 @@ type SectionKey = (typeof SECTION_OPTIONS)[number]['value'];
 const SECTION_DESCRIPTIONS: Record<SectionKey, string> = {
   account:
     'Your profile, your company brand, how snippets are inserted, the FiboToken rate, and your import and export files.',
+  billing: BILLING_TEXT.lead,
   security: 'Your password, the devices signed in and your recent sign-ins.',
   integrations: 'The AI apps that can use your prompts and Brains, and the other places where you use Fibonax.',
 };
@@ -108,6 +112,12 @@ export function SettingsPage() {
             <div className="h-[520px] animate-pulse rounded-[16px] bg-card" />
           </div>
         )
+      ) : null}
+
+      {section === 'billing' ? (
+        <div className={GOLDEN_COLUMNS}>
+          <PlanBillingPanel />
+        </div>
       ) : null}
 
       {section === 'security' ? (

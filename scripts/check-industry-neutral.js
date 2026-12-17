@@ -27,6 +27,11 @@ const AREAS = [
   { dir: 'app/src/features/library', what: 'the starter library' },
 ];
 
+// Stripe's own names for its payment page ("/checkout/sessions", the events
+// "checkout.session.completed") cannot be renamed, so they are not read as the
+// hospitality word. Our own words for it ("payment page") never need it.
+const STRIPE_API_NAMES = /\/checkout\/sessions|checkout\.session\.[a-z_]+/g;
+
 const problems = [];
 const counts = [];
 for (const { dir, what } of AREAS) {
@@ -47,7 +52,7 @@ for (const { dir, what } of AREAS) {
   for (const file of files) {
     const lines = fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/);
     lines.forEach((line, i) => {
-      const word = line.match(VERTICAL);
+      const word = line.replace(STRIPE_API_NAMES, '').match(VERTICAL);
       if (word) problems.push(`${dir}/${file}:${i + 1} says "${word[0]}": ${what} must fit every industry`);
     });
   }

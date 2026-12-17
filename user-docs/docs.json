@@ -93,6 +93,7 @@
             "group": "Account and settings",
             "pages": [
               "settings/account",
+              "settings/plans-and-billing",
               "settings/triggers",
               "settings/security",
               "settings/analytics",

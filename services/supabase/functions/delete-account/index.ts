@@ -4,6 +4,11 @@
 // The account is always the caller's own, read from the verified JWT. The
 // function accepts no user parameter, so it cannot delete anyone else.
 //
+// 0. Billing: a running Stripe subscription is cancelled first, so nobody keeps
+//    paying for an account that no longer exists. If Stripe cannot be reached,
+//    nothing is deleted and the caller is told to try again. The Stripe customer
+//    itself stays, because invoices must be kept for the books; it holds no
+//    Fibonax content.
 // 1. public.delete_account(uid), one transaction: team items handed to another
 //    admin, teams with no other admin deleted, then the auth.users row, which
 //    cascades to everything personal. See
@@ -14,10 +19,14 @@
 //    A file that will not go is logged with its bucket and path for cleanup;
 //    the account is already gone, so the caller still gets success.
 //
-// Environment secrets (all injected automatically by the runtime):
-//   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+// Environment secrets:
+//   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY   injected
+//   STRIPE_SECRET_KEY   set by the owners; only read for an account that has a
+//                       Stripe customer
 
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+import { LIVE_SUBSCRIPTION_STATUSES } from '../_shared/billing.ts';
+import { stripe } from '../_shared/stripe.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -63,6 +72,20 @@ async function emptyFolder(
   }
 }
 
+/** Cancel every subscription of this Stripe customer that still bills. Throws when Stripe cannot say. */
+async function cancelSubscriptions(customer: string): Promise<number> {
+  const list = await stripe.get<{ data: { id: string; status: string }[] }>('/subscriptions', {
+    customer,
+    status: 'all',
+    limit: 100,
+  });
+  const live = list.data.filter((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status));
+  for (const sub of live) {
+    await stripe.delete(`/subscriptions/${encodeURIComponent(sub.id)}`, { invoice_now: false, prorate: false });
+  }
+  return live.length;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -88,6 +111,16 @@ Deno.serve(async (req: Request) => {
   }
 
   const serviceClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+  const customer = user.app_metadata?.stripe_customer_id;
+  if (typeof customer === 'string' && customer) {
+    try {
+      await cancelSubscriptions(customer);
+    } catch (err) {
+      console.error(`delete-account: could not cancel billing for ${user.id}: ${(err as Error).message}`);
+      return json({ error: 'billing_cancel_failed' }, 502);
+    }
+  }
 
   const { data: deletedTeams, error: deleteError } = await serviceClient.rpc('delete_account', {
     p_user: user.id,
