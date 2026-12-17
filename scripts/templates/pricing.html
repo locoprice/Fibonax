@@ -321,7 +321,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
         <h3 class="plan-name" id="plan-monthly">PRO</h3>
         <p class="plan-price"><span class="plan-amount" data-pricing="monthlyEuros">€9.90</span><span class="plan-per">/month</span></p>
         <p class="plan-tagline">No FiboTokens to count. Unlimited assets.</p>
-        <a class="btn btn-ghost plan-cta" href="#compare" data-compare-open>Compare plans</a>
+        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup?next=%2Fsettings%3Ftab%3Dbilling">Get Pro</a>
         <ul class="plan-list">
           <li><span>Unlimited snippet, prompt and Brain uses</span></li>
           <li><span>No FiboTokens needed</span></li>
@@ -356,7 +356,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
       </tbody>
     </table>
     </div>
-    <p class="pr-note">All prices include VAT. Packs and the monthly plan open on January 1, 2027. The free allowance applies today.</p>
+    <p class="pr-note">All prices include VAT. The monthly plan is open now. Packs open on January 1, 2027. The free allowance applies today.</p>
     </div>
   </section>
 
@@ -544,8 +544,7 @@ var PRICING = {
 })();
 
 // The comparison starts folded behind Compare plans, as on the reference
-// page; without JavaScript it stays open. The third card's button and the
-// address #compare open it.
+// page; without JavaScript it stays open. The address #compare opens it.
 (function () {
   var toggle = document.getElementById('compare-toggle');
   var body = document.getElementById('compare-body');
@@ -555,9 +554,6 @@ var PRICING = {
     toggle.textContent = toggle.getAttribute(open ? 'data-close' : 'data-open');
   }
   toggle.addEventListener('click', function () { set(body.hidden); });
-  Array.from(document.querySelectorAll('[data-compare-open]')).forEach(function (link) {
-    link.addEventListener('click', function () { set(true); });
-  });
   set(location.hash === '#compare');
   window.addEventListener('hashchange', function () { if (location.hash === '#compare') set(true); });
 })();
