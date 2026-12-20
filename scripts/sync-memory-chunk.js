@@ -17,6 +17,8 @@
 //   pickBrain       which Brain is selected: suggested, last used, default
 //   loadLastBrain   the last Brain a capture went to on this device, and
 //   saveLastBrain   keeping it
+//   aiImportItems   Import what your AI knows: an AI's answer, one item per
+//                   heading (its prompt is AI_IMPORT_PROMPT)
 //
 // --check also fails if the phone stops reaching them through the module.
 
@@ -102,6 +104,7 @@ function structure() {
     ['function capPickBrain(', 'SBMemoryChunk.pickBrain(', 'the Brain selected comes from the module'],
     ['function capPickBrain(', 'SBMemoryChunk.loadLastBrain(', 'the last Brain used is read through the module'],
     ['function saveCapture(', 'SBMemoryChunk.saveLastBrain(', 'the Brain saved to is kept through the module'],
+    ['function aiImportPayloads(', 'SBMemoryChunk.aiImportItems(', 'an AI\'s answer is cut and named by the module'],
   ].forEach(([decl, call, what]) => {
     if (fnSource(html, decl).indexOf(call) === -1) problems.push('Save to Brain: ' + what + ' (' + decl + '... must call ' + call + '...)');
   });

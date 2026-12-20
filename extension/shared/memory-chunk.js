@@ -457,6 +457,135 @@
     return list.length ? list[0].id : null;
   }
 
+  // ── What your AI knows ──────────────────────────────────────────────────
+  // ChatGPT, Claude and Gemini each keep their own memory of a person. Import
+  // what your AI knows hands out one prompt that asks the AI to write that
+  // memory down, and turns the answer the person pastes back into Brain items:
+  // one per heading, so "Work" and "How I like answers" land as two items a
+  // Context list can pick apart. The dashboard (MemoryImportTip) and the phone
+  // (the import sheet) both read the prompt and the cut from here, so an answer
+  // saves the same whichever one it was pasted into.
+
+  var AI_IMPORT_PROMPT = [
+    'Tell me everything you know about me and my work: from your memory, my saved instructions and our past chats.',
+    '',
+    'Rules:',
+    '1. Group it under short headings, for example: About me, Work, Projects, Goals, Tools I use, How I like answers. Skip a heading you know nothing for.',
+    '2. Start each heading with ## and put one fact per line under it, starting with -.',
+    '3. Facts only, short and plain. No guesses.',
+    '4. Leave out passwords, account numbers and anything I would not want saved.',
+    '5. Put the whole answer in one code block, so I can copy it in one click.'
+  ].join('\n');
+
+  // What a piece with no heading of its own is called: an answer written as
+  // one plain list, or lines above the first heading.
+  var AI_IMPORT_UNTITLED = 'What my AI knows';
+
+  var FENCE = /^\s*(```|~~~)/;
+  var HEADING_PATTERNS = [
+    /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/,      // ## Work
+    /^\s*\*\*([^*]+?)\*\*\s*:?\s*$/,         // **Work**
+    /^\s*__([^_]+?)__\s*:?\s*$/              // __Work__
+  ];
+
+  /** The heading a line is, or '' when it is an ordinary line. */
+  function headingOf(line) {
+    for (var i = 0; i < HEADING_PATTERNS.length; i++) {
+      var m = HEADING_PATTERNS[i].exec(line);
+      if (m) return flatten(m[1].replace(/[*_`]/g, '')).replace(/:$/, '').trim();
+    }
+    return '';
+  }
+
+  /**
+   * The text an answer holds. Asked for, the AI puts it in a code block; a
+   * person who copies the whole reply brings the AI's opening and closing
+   * words along, and only what is inside the block is the answer. Without a
+   * block, every line is.
+   */
+  function answerText(text) {
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var inside = [];
+    var open = false;
+    var fenced = false;
+    for (var i = 0; i < lines.length; i++) {
+      if (FENCE.test(lines[i])) {
+        open = !open;
+        fenced = true;
+        continue;
+      }
+      if (open) inside.push(lines[i]);
+    }
+    if (fenced && inside.join('').trim()) return inside;
+    return lines.filter(function (line) { return !FENCE.test(line); });
+  }
+
+  /** "- Lives in Spain\n- Speaks Italian" as "Lives in Spain; Speaks Italian". */
+  function factsLine(body) {
+    return body.split('\n').map(function (line) {
+      return line.replace(/^\s*(?:[-*•+]|\d+[.)])\s+/, '').trim();
+    }).filter(Boolean).join('; ');
+  }
+
+  /**
+   * The items an AI's answer becomes: [{name, summary, body}], in the order
+   * the answer gives them. One per heading; a heading that comes twice (any
+   * capitals) is one item; a heading with nothing under it is none; the lines
+   * above the first heading, or a whole answer without headings, are one item
+   * called AI_IMPORT_UNTITLED. Names are captureName's, so a second import
+   * adds beside the first rather than failing on a name already taken, and a
+   * piece over the column cap is cut by chunkText into numbered parts. Nothing
+   * the person pasted is left out: what is not a heading is in a body.
+   */
+  function aiImportItems(text, when) {
+    var moment = when instanceof Date && !isNaN(when.getTime()) ? when : new Date();
+    var sections = [];
+    var byKey = {};
+    var current = null;
+
+    function open(title) {
+      var name = captureName(title, moment, 1, 1).toLowerCase();
+      if (!byKey[name]) {
+        byKey[name] = { title: title, lines: [] };
+        sections.push(byKey[name]);
+      } else {
+        // Coming back to a heading continues its list, without the gap that
+        // ended it.
+        var kept = byKey[name].lines;
+        while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+      }
+      current = byKey[name];
+    }
+
+    answerText(text).forEach(function (line) {
+      var heading = headingOf(line);
+      if (heading) {
+        open(heading);
+        return;
+      }
+      if (!current) {
+        if (!line.trim()) return;
+        open(AI_IMPORT_UNTITLED);
+      }
+      current.lines.push(line.replace(/\s+$/, ''));
+    });
+
+    var items = [];
+    sections.forEach(function (section) {
+      var body = section.lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!body) return;
+      var parts = chunkText(body).chunks;
+      parts.forEach(function (part, i) {
+        items.push({
+          name: captureName(section.title, moment, i + 1, parts.length),
+          summary: captureSummary(factsLine(part)),
+          body: part
+        });
+      });
+    });
+    return items;
+  }
+
   var API = {
     MAX_BODY: MAX_BODY,
     chunkBlocks: chunkBlocks,
@@ -465,6 +594,9 @@
     captureSummary: captureSummary,
     suggestBrain: suggestBrain,
     pickBrain: pickBrain,
+    AI_IMPORT_PROMPT: AI_IMPORT_PROMPT,
+    AI_IMPORT_UNTITLED: AI_IMPORT_UNTITLED,
+    aiImportItems: aiImportItems,
     loadLastBrain: loadLastBrain,
     saveLastBrain: saveLastBrain,
     LAST_BRAIN_KEY: LAST_BRAIN_KEY

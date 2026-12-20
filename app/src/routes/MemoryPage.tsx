@@ -16,6 +16,7 @@ import { LibraryButton, LibraryDialog, LibraryEmptyActions } from '@/features/li
 import { toAtlasBrains } from '@/features/memory/atlas/atlasData';
 import { BrainFilters } from '@/features/memory/BrainFilters';
 import { MemoryCleanupTip } from '@/features/memory/MemoryCleanupTip';
+import { MemoryImportTip } from '@/features/memory/MemoryImportTip';
 import { SpaceDialog } from '@/features/memory/SpaceDialog';
 import { SpaceIcon } from '@/features/memory/spaceIcon';
 import { TrashPanel, type TrashPanelRow } from '@/features/memory/TrashPanel';
@@ -345,6 +346,7 @@ export function MemoryPage() {
           </div>
         )}
 
+        {loaded ? <MemoryImportTip /> : null}
         {loaded ? <MemoryCleanupTip /> : null}
       </div>
 

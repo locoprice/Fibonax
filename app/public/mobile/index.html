@@ -1516,6 +1516,9 @@ svg.brain-type-icon{stroke-width:1.8}
   font-family:inherit;font-size:13px;line-height:1.5;color:var(--text);
   background:var(--bg-alt);border:1px solid var(--border);border-radius:var(--r-in)}
 .mclean-body .mbrain-act{width:100%}
+.mclean-body .mbrain-act+.mbrain-act{margin-top:10px}
+/* Import what your AI knows: the Save to Brain sheet without Read a picture. */
+#sb-cap-modal.is-import .cap-pic,#sb-cap-modal.is-import #sb-cap-tip{display:none}
 @media(prefers-reduced-motion:reduce){.mclean-chev{transition:none}}
 /* Second line of an empty state: what to do about it. */
 .empty .empty-hint{margin-top:6px;font-size:13px;color:var(--text3)}
@@ -2096,6 +2099,20 @@ svg.brain-type-icon{stroke-width:1.8}
     <div class="fhead" id="mem-head" hidden></div>
     <div class="msec"><span class="msec-t" id="mem-sec-t">All Brains</span><span class="msec-a" id="mem-meta" hidden></span></div>
     <div id="mem-list"></div>
+    <details class="mclean" id="mem-import" hidden>
+      <summary>
+        <span class="mclean-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></span>
+        <span class="mclean-t"><strong>Import what your AI knows</strong><small>Bring what ChatGPT, Claude or Gemini remembers about you into a Brain.</small></span>
+        <svg class="mclean-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="mclean-body">
+        <p><strong>1.</strong> Copy this prompt and paste it into the AI you use. It writes down what it knows about you, under short headings.</p>
+        <pre id="mem-import-prompt"></pre>
+        <p><strong>2.</strong> Copy the AI&#39;s answer, come back and tap Paste the answer. Each heading becomes one item.</p>
+        <button type="button" class="mbrain-act" id="mem-import-copy"><span>Copy prompt</span></button>
+        <button type="button" class="mbrain-act is-primary" id="mem-import-paste"><span>Paste the answer</span></button>
+      </div>
+    </details>
     <details class="mclean" id="mem-clean" hidden>
       <summary>
         <span class="mclean-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17v4M17 19h4"/></svg></span>
@@ -7789,6 +7806,135 @@ svg.brain-type-icon{stroke-width:1.8}
     return list.length ? list[0].id : null;
   }
 
+  // ── What your AI knows ──────────────────────────────────────────────────
+  // ChatGPT, Claude and Gemini each keep their own memory of a person. Import
+  // what your AI knows hands out one prompt that asks the AI to write that
+  // memory down, and turns the answer the person pastes back into Brain items:
+  // one per heading, so "Work" and "How I like answers" land as two items a
+  // Context list can pick apart. The dashboard (MemoryImportTip) and the phone
+  // (the import sheet) both read the prompt and the cut from here, so an answer
+  // saves the same whichever one it was pasted into.
+
+  var AI_IMPORT_PROMPT = [
+    'Tell me everything you know about me and my work: from your memory, my saved instructions and our past chats.',
+    '',
+    'Rules:',
+    '1. Group it under short headings, for example: About me, Work, Projects, Goals, Tools I use, How I like answers. Skip a heading you know nothing for.',
+    '2. Start each heading with ## and put one fact per line under it, starting with -.',
+    '3. Facts only, short and plain. No guesses.',
+    '4. Leave out passwords, account numbers and anything I would not want saved.',
+    '5. Put the whole answer in one code block, so I can copy it in one click.'
+  ].join('\n');
+
+  // What a piece with no heading of its own is called: an answer written as
+  // one plain list, or lines above the first heading.
+  var AI_IMPORT_UNTITLED = 'What my AI knows';
+
+  var FENCE = /^\s*(```|~~~)/;
+  var HEADING_PATTERNS = [
+    /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/,      // ## Work
+    /^\s*\*\*([^*]+?)\*\*\s*:?\s*$/,         // **Work**
+    /^\s*__([^_]+?)__\s*:?\s*$/              // __Work__
+  ];
+
+  /** The heading a line is, or '' when it is an ordinary line. */
+  function headingOf(line) {
+    for (var i = 0; i < HEADING_PATTERNS.length; i++) {
+      var m = HEADING_PATTERNS[i].exec(line);
+      if (m) return flatten(m[1].replace(/[*_`]/g, '')).replace(/:$/, '').trim();
+    }
+    return '';
+  }
+
+  /**
+   * The text an answer holds. Asked for, the AI puts it in a code block; a
+   * person who copies the whole reply brings the AI's opening and closing
+   * words along, and only what is inside the block is the answer. Without a
+   * block, every line is.
+   */
+  function answerText(text) {
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var inside = [];
+    var open = false;
+    var fenced = false;
+    for (var i = 0; i < lines.length; i++) {
+      if (FENCE.test(lines[i])) {
+        open = !open;
+        fenced = true;
+        continue;
+      }
+      if (open) inside.push(lines[i]);
+    }
+    if (fenced && inside.join('').trim()) return inside;
+    return lines.filter(function (line) { return !FENCE.test(line); });
+  }
+
+  /** "- Lives in Spain\n- Speaks Italian" as "Lives in Spain; Speaks Italian". */
+  function factsLine(body) {
+    return body.split('\n').map(function (line) {
+      return line.replace(/^\s*(?:[-*•+]|\d+[.)])\s+/, '').trim();
+    }).filter(Boolean).join('; ');
+  }
+
+  /**
+   * The items an AI's answer becomes: [{name, summary, body}], in the order
+   * the answer gives them. One per heading; a heading that comes twice (any
+   * capitals) is one item; a heading with nothing under it is none; the lines
+   * above the first heading, or a whole answer without headings, are one item
+   * called AI_IMPORT_UNTITLED. Names are captureName's, so a second import
+   * adds beside the first rather than failing on a name already taken, and a
+   * piece over the column cap is cut by chunkText into numbered parts. Nothing
+   * the person pasted is left out: what is not a heading is in a body.
+   */
+  function aiImportItems(text, when) {
+    var moment = when instanceof Date && !isNaN(when.getTime()) ? when : new Date();
+    var sections = [];
+    var byKey = {};
+    var current = null;
+
+    function open(title) {
+      var name = captureName(title, moment, 1, 1).toLowerCase();
+      if (!byKey[name]) {
+        byKey[name] = { title: title, lines: [] };
+        sections.push(byKey[name]);
+      } else {
+        // Coming back to a heading continues its list, without the gap that
+        // ended it.
+        var kept = byKey[name].lines;
+        while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+      }
+      current = byKey[name];
+    }
+
+    answerText(text).forEach(function (line) {
+      var heading = headingOf(line);
+      if (heading) {
+        open(heading);
+        return;
+      }
+      if (!current) {
+        if (!line.trim()) return;
+        open(AI_IMPORT_UNTITLED);
+      }
+      current.lines.push(line.replace(/\s+$/, ''));
+    });
+
+    var items = [];
+    sections.forEach(function (section) {
+      var body = section.lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!body) return;
+      var parts = chunkText(body).chunks;
+      parts.forEach(function (part, i) {
+        items.push({
+          name: captureName(section.title, moment, i + 1, parts.length),
+          summary: captureSummary(factsLine(part)),
+          body: part
+        });
+      });
+    });
+    return items;
+  }
+
   var API = {
     MAX_BODY: MAX_BODY,
     chunkBlocks: chunkBlocks,
@@ -7797,6 +7943,9 @@ svg.brain-type-icon{stroke-width:1.8}
     captureSummary: captureSummary,
     suggestBrain: suggestBrain,
     pickBrain: pickBrain,
+    AI_IMPORT_PROMPT: AI_IMPORT_PROMPT,
+    AI_IMPORT_UNTITLED: AI_IMPORT_UNTITLED,
+    aiImportItems: aiImportItems,
     loadLastBrain: loadLastBrain,
     saveLastBrain: saveLastBrain,
     LAST_BRAIN_KEY: LAST_BRAIN_KEY
@@ -15185,6 +15334,23 @@ var MEM_CLEANUP_PROMPT="Look at everything you remember about me.\n\nGoal: a sho
     },memCopyFailed);
   });
 })();
+/* Import what your AI knows: the prompt and the cut come from the shared
+   module (SB_MEMORY_CHUNK), word for word the dashboard's MemoryImportTip.
+   The answer is saved through the Save to Brain sheet, one item per heading. */
+(function(){
+  document.getElementById('mem-import-prompt').textContent=SBMemoryChunk.AI_IMPORT_PROMPT;
+  var btn=document.getElementById('mem-import-copy'), t;
+  btn.addEventListener('click',function(){
+    copyText(SBMemoryChunk.AI_IMPORT_PROMPT,function(){
+      btn.firstElementChild.textContent='Copied!';
+      clearTimeout(t);
+      t=setTimeout(function(){btn.firstElementChild.textContent='Copy prompt';},1800);
+    },memCopyFailed);
+  });
+  document.getElementById('mem-import-paste').addEventListener('click',function(){
+    pasteCapture(null,true);
+  });
+})();
 /* Paste & save, in one place on All Brains and in every open Brain. */
 function memPasteActHtml(){
   return '<button type="button" class="mbrain-act is-wide" data-mem-act="paste">'
@@ -15231,6 +15397,7 @@ function renderMemory(){
   var brain=curBrain?memBrainById(curBrain):null;
   renderMemHead(brain);
   document.getElementById('mem-clean').hidden=!memLoaded||!!brain;
+  document.getElementById('mem-import').hidden=!memLoaded||!!brain||!allBrains.length;
   document.getElementById('mem-sec-t').textContent=brain?'Contents':'All Brains';
   var meta=document.getElementById('mem-meta');
   meta.hidden=true;
@@ -15747,6 +15914,7 @@ var capBatch=null;        // the pieces of a save that stopped part way
 var capBrainTouched=false;// the Brain was picked by hand: never moved again
 var capSuggestTimer=null;
 var capSaving=false, capLeaving=false;
+var capImport=false;      // Import what your AI knows: one item per heading
 
 /* The first web address in a text, without the punctuation a sentence puts
    after it. */
@@ -15790,6 +15958,7 @@ function capTitle(src,text){
 /* The items one capture becomes. Pinned by scripts/sync-memory-chunk.js: the
    cut, the names and the summaries all come from the shared module. */
 function capturePayloads(text,brainId,src){
+  if(capImport)return aiImportPayloads(text,brainId);
   var packed=SBMemoryChunk.chunkText(text);
   var parts=packed.chunks, when=new Date(), title=capTitle(src,text);
   return parts.map(function(body,i){
@@ -15813,6 +15982,30 @@ function capturePayloads(text,brainId,src){
   });
 }
 
+/* The items an AI's answer becomes, cut and named by the shared module the
+   way the dashboard's import cuts and names them. They wait for a person to
+   approve them, as anything an AI wrote does. */
+function aiImportPayloads(text,brainId){
+  return SBMemoryChunk.aiImportItems(text,new Date()).map(function(it){
+    return {
+      p_shard_id:null,
+      p_name:it.name,
+      p_summary:it.summary,
+      p_body:it.body,
+      p_editor_display:memEditorDisplay(),
+      p_space_id:brainId,
+      p_kind:'fact',
+      p_metadata:{from:'ai_import'},
+      p_pinned:false, p_priority:0, p_edit_note:null, p_surface:'mobile',
+      p_review_status:'ai_generated'
+    };
+  });
+}
+/* "About me · 2026-12-20 09:00:00 (1/2)" read back as "About me". */
+function aiImportHeading(name){
+  var cut=name.lastIndexOf(' · ');
+  return cut===-1?name:name.slice(0,cut);
+}
 function capOpen(){return !document.getElementById('sb-cap-modal').classList.contains('sb-hidden');}
 function capDirty(){return document.getElementById('sb-cap-text').value!==capInitial;}
 function capError(msg){
@@ -15831,7 +16024,15 @@ function capCount(){
   document.getElementById('sb-cap-count').textContent=
     [src.host,words.toLocaleString()+' '+(words===1?'word':'words')].filter(Boolean).join(' · ');
   var note='';
-  if(text.length>SBMemoryChunk.MAX_BODY){
+  if(capImport){
+    var found=SBMemoryChunk.aiImportItems(text);
+    var heads=found.map(function(it){return aiImportHeading(it.name);})
+      .filter(function(h,i,all){return all.indexOf(h)===i;});
+    note=found.length
+      ?'Saves '+found.length+' '+(found.length===1?'item':'items')+': '+heads.join(', ')
+        +'. They wait for your approval.'
+      :'Each heading in the answer becomes one item.';
+  }else if(text.length>SBMemoryChunk.MAX_BODY){
     var packed=SBMemoryChunk.chunkText(text);
     if(packed.chunks.length>1){
       note='Long text: it is saved as '+packed.chunks.length+' items.'
@@ -15883,15 +16084,20 @@ function capPickBrain(){
   if(capSaving||!memLoaded||!allBrains.length)return;
   if(capBrainTouched&&memBrainById(sel.value)){why.textContent='';return;}
   if(memBrainById(capWantBrain)){sel.value=capWantBrain;why.textContent='';return;}
-  var hint=capSuggest();
+  // What an AI knows about the person is about everything they do, so no
+  // Brain is suggested by its words: the last one used, else the default.
+  var hint=capImport?null:capSuggest();
   SBMemoryChunk.loadLastBrain(function(last){
     var target=SBMemoryChunk.pickBrain(hint,last,allBrains);
     if(target)sel.value=target;
-    why.textContent=hint.note;
+    why.textContent=hint?hint.note:'';
   });
 }
 /* Opens on a capture ({title,url,host,text}); bid is the Brain it started in. */
-function openCapture(src,bid,placeholder){
+function openCapture(src,bid,placeholder,aiImport){
+  capImport=!!aiImport;
+  document.getElementById('sb-cap-modal').classList.toggle('is-import',capImport);
+  document.getElementById('sb-cap-modal-title').textContent=capImport?'Import what your AI knows':'Save to Brain';
   capSource=src;capInitial=src.text||'';capWantBrain=bid||null;
   capBatch=null;capSaving=false;capLeaving=false;capBrainsMissing=false;capBrainTouched=false;
   clearTimeout(capSuggestTimer);
@@ -15899,7 +16105,7 @@ function openCapture(src,bid,placeholder){
   document.getElementById('sb-cap-why').textContent='';
   var ta=document.getElementById('sb-cap-text');
   ta.value=capInitial;
-  ta.placeholder=placeholder||'Paste or type what to save';
+  ta.placeholder=placeholder||(capImport?'Paste the AI’s answer here':'Paste or type what to save');
   document.getElementById('sb-cap-brain').innerHTML='';
   document.getElementById('sb-cap-save').textContent='Save';
   capError('');
@@ -15913,15 +16119,19 @@ function openCapture(src,bid,placeholder){
 /* Paste & save: the clipboard's text, read on the tap that asked for it. A
    phone that will not hand it over (permission refused, or no way to read a
    clipboard at all) still gets the form, with the box ready for a paste. */
-function pasteCapture(bid){
+function pasteCapture(bid,aiImport){
   var clip=navigator.clipboard;
   var manual='Press and hold here, then tap Paste';
-  if(!clip||!clip.readText){openCapture(capFromShare('','',''),bid,manual);return;}
+  if(!clip||!clip.readText){openCapture(capFromShare('','',''),bid,manual,aiImport);return;}
   clip.readText().then(function(t){
-    if(!String(t||'').trim()){showToast('Nothing to paste. Copy some text or a link first');return;}
-    openCapture(capFromShare('',t,''),bid);
+    if(!String(t||'').trim()){
+      showToast(aiImport?'Nothing to paste. Copy the AI’s answer first':'Nothing to paste. Copy some text or a link first');
+      return;
+    }
+    // An AI's answer is saved as it came: no link is pulled out of it.
+    openCapture(aiImport?{title:'',url:'',host:'',text:String(t).trim()}:capFromShare('',t,''),bid,undefined,aiImport);
   },function(){
-    openCapture(capFromShare('','',''),bid,manual);
+    openCapture(capFromShare('','',''),bid,manual,aiImport);
   });
 }
 /* ── Save to Brain: Read a picture ── */
@@ -16085,6 +16295,11 @@ function saveCapture(){
   var text=document.getElementById('sb-cap-text').value;
   var brain=memBrainById(document.getElementById('sb-cap-brain').value);
   if(!brain){capError('Pick a Brain.');return;}
+  if(capImport&&!SBMemoryChunk.aiImportItems(text).length){
+    capError('Nothing to save yet. Paste the AI’s answer first.');
+    document.getElementById('sb-cap-text').focus();
+    return;
+  }
   if(!text.trim()){
     capError('Nothing to save yet. Paste or type the text first.');
     document.getElementById('sb-cap-text').focus();
@@ -16106,7 +16321,8 @@ function saveCapture(){
     if(batch.done>=items.length){
       items.forEach(function(p){memTakenNames[p.p_name.toLowerCase()]=true;});
       leaveCapture();
-      showToast(items.length>1?'Saved to Brain as '+items.length+' items ✓':'Saved to Brain ✓');
+      showToast(capImport?'Saved '+items.length+' '+(items.length===1?'item':'items')+' ✓ Check them, then approve'
+        :items.length>1?'Saved to Brain as '+items.length+' items ✓':'Saved to Brain ✓');
       loadMemory();
       return;
     }

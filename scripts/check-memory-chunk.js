@@ -373,6 +373,61 @@ check('a file whose text is only whitespace produces nothing to import', () => {
   assert.deepStrictEqual(chunk.chunkText('').chunks, []);
 });
 
+console.log('\nImport what your AI knows');
+
+const IMPORT_WHEN = new Date(2026, 11, 20, 9, 0, 0);
+const IMPORT_STAMP = ' · 2026-12-20 09:00:00';
+
+check('one item per heading, in the order the answer gives them', () => {
+  const items = chunk.aiImportItems('## About me\n- Works from home\n- Speaks Italian\n\n## Tools I use\n- Notion', IMPORT_WHEN);
+  assert.deepStrictEqual(items.map((i) => i.name), ['About me' + IMPORT_STAMP, 'Tools I use' + IMPORT_STAMP]);
+  assert.strictEqual(items[0].body, '- Works from home\n- Speaks Italian');
+  assert.strictEqual(items[0].summary, 'Works from home; Speaks Italian');
+});
+
+check('only the code block is the answer, the AI\'s own words around it are not', () => {
+  const items = chunk.aiImportItems('Sure, here it is:\n\n```markdown\n## Work\n- Runs a small team\n```\n\nAnything else?', IMPORT_WHEN);
+  assert.strictEqual(items.length, 1);
+  assert.strictEqual(items[0].body, '- Runs a small team');
+});
+
+check('bold lines count as headings, and a repeated heading is one item', () => {
+  const items = chunk.aiImportItems('**Goals:**\n- Ship v2\n\n__Work__\n- Sales\n\n## GOALS\n- Hire one person', IMPORT_WHEN);
+  assert.deepStrictEqual(items.map((i) => i.name), ['Goals' + IMPORT_STAMP, 'Work' + IMPORT_STAMP]);
+  assert.strictEqual(items[0].body, '- Ship v2\n- Hire one person');
+});
+
+check('an answer without headings is one item, and lines above the first heading are kept', () => {
+  const flat = chunk.aiImportItems('- Prefers short answers\n- Uses a Mac', IMPORT_WHEN);
+  assert.deepStrictEqual(flat.map((i) => i.name), [chunk.AI_IMPORT_UNTITLED + IMPORT_STAMP]);
+  const lead = chunk.aiImportItems('Prefers short answers\n## Work\n- Sales', IMPORT_WHEN);
+  assert.deepStrictEqual(lead.map((i) => i.name), [chunk.AI_IMPORT_UNTITLED + IMPORT_STAMP, 'Work' + IMPORT_STAMP]);
+});
+
+check('a heading with nothing under it, and an empty answer, make nothing', () => {
+  assert.deepStrictEqual(chunk.aiImportItems('## Empty\n\n## Work\n- Sales', IMPORT_WHEN).map((i) => i.name), ['Work' + IMPORT_STAMP]);
+  assert.deepStrictEqual(chunk.aiImportItems('   \n```\n```\n', IMPORT_WHEN), []);
+  assert.deepStrictEqual(chunk.aiImportItems('', IMPORT_WHEN), []);
+});
+
+check('every name and summary fits its column, and a long section is cut into parts that fit', () => {
+  const long = '## ' + 'A very long heading that goes on and on and on'.repeat(3) + '\n' + ('- fact number\n').repeat(3000);
+  const items = chunk.aiImportItems(long, IMPORT_WHEN);
+  assert.ok(items.length > 1, 'expected parts');
+  items.forEach((item, i) => {
+    assert.ok(item.name.length <= 64, 'name too long: ' + item.name);
+    assert.ok(item.summary.length <= 280);
+    assert.ok(item.body.length <= MAX);
+    assert.ok(item.name.endsWith('(' + (i + 1) + '/' + items.length + ')'));
+  });
+});
+
+check('the prompt asks for headings, lines and one code block, without long dashes', () => {
+  assert.match(chunk.AI_IMPORT_PROMPT, /## and put one fact per line/);
+  assert.match(chunk.AI_IMPORT_PROMPT, /one code block/);
+  assert.doesNotMatch(chunk.AI_IMPORT_PROMPT, /[–—]/);
+});
+
 if (failures > 0) {
   console.error('\nX Memory chunk check FAILED: ' + failures + ' case(s).');
   process.exit(1);

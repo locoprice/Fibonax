@@ -13,6 +13,7 @@ import {
   type SaveMemoryItemInput,
 } from '@/lib/api/memoryApi';
 import { reviewApi } from '@/lib/api/reviewApi';
+import type { AiImportItem } from '@/lib/memoryChunk';
 import { uniqueName } from '@/lib/aiDraft';
 import type { BrainFileEntry } from '@/lib/brainIo';
 import type { ImportBatchResult } from '@/lib/fileIo';
@@ -113,6 +114,15 @@ interface MemoryStore {
   deleteSpaceForever: (id: string) => Promise<DeleteForeverResult>;
 
   saveItem: (input: SaveMemoryItemInput) => Promise<void>;
+  /**
+   * Import what your AI knows: saves the items an AI's answer was cut into
+   * (memory-chunk.js `aiImportItems`) into one Brain, marked AI generated, and
+   * resolves to their ids for Undo. All or nothing: when one is refused, the
+   * ones already saved go to the trash and the error is thrown.
+   */
+  importAiAnswer: (spaceId: string, items: AiImportItem[]) => Promise<string[]>;
+  /** Undo for importAiAnswer: the items go to the trash, where they can still be restored. */
+  trashImported: (ids: string[]) => Promise<void>;
   /**
    * Files an item in another Brain. It leaves the open Brain's list at once
    * and comes back if the server refuses. `note` goes into its history.
@@ -454,6 +464,42 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     // The cross-space search index no longer reflects what is stored, so the
     // next search rebuilds it rather than offering the old text.
     set({ totals, allItemsLoaded: false });
+  },
+
+  importAiAnswer: async (spaceId, items) => {
+    const saved: string[] = [];
+    try {
+      for (const item of items) {
+        saved.push(
+          await memoryApi.saveItem({
+            space_id: spaceId,
+            name: item.name,
+            summary: item.summary,
+            body: item.body,
+            kind: 'fact',
+            metadata: { from: 'ai_import' },
+            reviewStatus: 'ai_generated',
+          }),
+        );
+      }
+    } catch (err) {
+      await Promise.allSettled(saved.map((id) => memoryApi.trashItem(id)));
+      throw err;
+    } finally {
+      set({ allItemsLoaded: false });
+      refreshTotals();
+      if (get().activeSpaceId === spaceId) await get().loadItems(spaceId);
+    }
+    return saved;
+  },
+
+  trashImported: async (ids) => {
+    try {
+      await Promise.all(ids.map((id) => memoryApi.trashItem(id)));
+    } finally {
+      set({ allItemsLoaded: false });
+      refreshTotals();
+    }
   },
 
   setReviewStatus: async (id, status) => {

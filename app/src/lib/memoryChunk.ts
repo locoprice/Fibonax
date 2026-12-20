@@ -20,10 +20,23 @@ export interface SbChunkResult {
   forced: number;
 }
 
+/** One Brain item cut from an AI's answer by Import what your AI knows. */
+export interface AiImportItem {
+  name: string;
+  summary: string;
+  body: string;
+}
+
 export interface SbMemoryChunkApi {
   MAX_BODY: number;
   chunkText(text: string, limit?: number): SbChunkResult;
   chunkBlocks(blocks: string[], limit?: number): SbChunkResult;
+  /** The prompt that asks an AI to write down what it knows about the person. */
+  AI_IMPORT_PROMPT: string;
+  /** What a piece without a heading is called. */
+  AI_IMPORT_UNTITLED: string;
+  /** The answer the person pasted, as items: one per heading. */
+  aiImportItems(text: string, when?: Date): AiImportItem[];
 }
 
 declare global {
