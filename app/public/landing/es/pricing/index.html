@@ -742,7 +742,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
           <li><span class="pack-price" data-pricing="pack50Euros">€50</span><span class="pack-tokens"><strong data-pricing="pack50Tokens">5250</strong> FiboTokens <span class="pack-bonus">+<span data-pricing="pack50BonusPercent">5%</span></span></span></li>
           <li><span class="pack-price" data-pricing="pack100Euros">€100</span><span class="pack-tokens"><strong data-pricing="pack100Tokens">11.000</strong> FiboTokens <span class="pack-bonus">+<span data-pricing="pack100BonusPercent">10%</span></span></span></li>
         </ul>
-        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup">Comprar FiboTokens</a>
+        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup?next=%2Fsettings%3Ftab%3Dbilling">Comprar FiboTokens</a>
         <p class="plan-note">Los paquetes abren el 1 de enero de 2027. Los Founding Members tienen un <span data-pricing="foundingDiscountPercent">20%</span> de descuento en cada paquete: <span data-pricing="foundingTopUpEuros">€20</span>, <span data-pricing="foundingPack50Euros">€40</span> y <span data-pricing="foundingPack100Euros">€80</span>. Precios con IVA incluido.</p>
         <ul class="plan-list">
           <li><span>Una compra única, nada recurrente</span></li>
@@ -1154,7 +1154,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.174.3';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.175.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.

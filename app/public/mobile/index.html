@@ -120,6 +120,30 @@ body.sb-opening .home-hero,body.sb-opening .home-body{animation:sb-open-rise .5s
 .sb-pro-badge svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .sb-profile-plan{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12.5px;font-weight:600;color:var(--text2)}
 .sb-profile-plan[hidden]{display:none}
+/* FiboTokens in My Account: the balance, then the three packs, each a button
+   to Stripe's payment page (the dashboard's FiboTokenPanel in the phone's frame). */
+.sb-tokens{padding:14px 22px 16px;border-bottom:1px solid var(--bg-alt)}
+.sb-tokens-bal{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sb-tokens-lbl{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.sb-tokens-num{font-size:22px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+.sb-tokens-num small{font-size:13px;font-weight:600;color:var(--text2);margin-left:5px}
+.sb-tokens-note{margin-top:4px;font-size:12.5px;color:var(--text2)}
+.sb-tokens-note[hidden]{display:none}
+.sb-packs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.sb-pack{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;
+  border:1px solid var(--border);border-radius:12px;background:var(--bg);font:inherit;text-align:left;
+  color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sb-pack:active:not(:disabled){background:var(--primary-lt);border-color:var(--primary)}
+.sb-pack:disabled{opacity:.6;cursor:default}
+.sb-pack-price{font-size:17px;font-weight:800;min-width:56px}
+.sb-pack-price s{font-size:11.5px;font-weight:500;color:var(--text3);margin-left:4px}
+.sb-pack-tokens{flex:1;text-align:right;font-size:13.5px;color:var(--text2)}
+.sb-pack-tokens strong{color:var(--text);font-weight:700}
+.sb-pack-bonus{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;
+  background:var(--primary-lt);color:var(--primary);font-size:11.5px;font-weight:700}
+.sb-tokens-founding{margin-top:8px;font-size:12px;font-weight:700;color:var(--primary)}
+.sb-tokens-founding[hidden]{display:none}
+.sb-tokens-foot{margin-top:8px;font-size:12px;color:var(--text3)}
 .home-hero{position:relative;margin-top:30px}
 /* A golden rectangle cut into Fibonacci squares (21, 13, 8, 5, 3, 2, 1, 1)
    with the spiral running through them: the idea behind the name. */
@@ -2617,6 +2641,14 @@ svg.brain-type-icon{stroke-width:1.8}
         <div class="sb-profile-email" id="sb-profile-email"></div>
         <div class="sb-profile-plan" id="sb-profile-plan" hidden><span class="sb-pro-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.94 15.5a2 2 0 0 0-1.44-1.44l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></svg>Pro</span><span id="sb-profile-plan-until"></span></div>
       </div>
+    </div>
+    <div class="sb-tokens" id="sb-tokens">
+      <div class="sb-tokens-bal"><span class="sb-tokens-lbl">Your FiboTokens</span><span class="sb-tokens-num" id="sb-tokens-num" aria-live="polite">…<small>FiboTokens</small></span></div>
+      <p class="sb-tokens-note" id="sb-tokens-pro" hidden>On Pro nothing is counted, so your FiboTokens wait for you.</p>
+      <ul class="sb-packs" id="sb-packs" aria-label="Buy FiboTokens"></ul>
+      <p class="sb-tokens-founding" id="sb-tokens-founding" hidden>Founding Member price</p>
+      <p class="sb-tokens-note" id="sb-tokens-soon" hidden></p>
+      <p class="sb-tokens-foot">Prices include VAT. FiboTokens never expire.</p>
     </div>
     <ul class="sb-sheet-actions">
       <li id="sb-profile-docs"><span class="sb-sheet-act-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> Documentation</li>
@@ -19160,11 +19192,117 @@ function openProfileSheet(){
   document.getElementById('sb-profile-email').textContent=email;
   paintAvatar(document.getElementById('sb-profile-avatar'),profileInitials(name,email));
   applyProMarks();
+  renderTokenPacks();
+  loadTokenBalance();
   var sh=document.getElementById('sb-profile-sheet');
   sh.classList.remove('sb-hidden');
   sh.setAttribute('aria-hidden','false');
   void sh.offsetWidth;
   sh.classList.add('sb-open');
+}
+/* FiboToken packs: the phone's copy of FIBOTOKEN_PACKS and FOUNDING_DEADLINE in
+   app/src/lib/fiboTokenPacks.ts (src/__tests__/fiboTokenPacks.test.ts keeps the
+   two equal to the server's PLANS). What a pack costs is decided by the server;
+   these only draw the buttons. Packs are on sale from FIBOTOKEN_RATE.packsFrom. */
+var FIBOTOKEN_PACKS=[
+  {id:'pack25',euros:25,foundingEuros:20,tokens:2500},
+  {id:'pack50',euros:50,foundingEuros:40,tokens:5250},
+  {id:'pack100',euros:100,foundingEuros:80,tokens:11000}
+];
+var FOUNDING_DEADLINE='2027-02-28T23:59:59+01:00';
+var _packBusy=false;
+function packsOpen(){
+  return BILLING_OPEN&&Date.now()>=Date.parse(window.FIBOTOKEN_RATE.packsFrom+'T00:00:00+01:00');
+}
+function isFoundingAccount(){
+  var created=Date.parse((SESSION&&SESSION.user&&SESSION.user.created_at)||'');
+  return isFinite(created)&&created<=Date.parse(FOUNDING_DEADLINE);
+}
+function tokenNum(n){return Number(n).toLocaleString('en-US');}
+function renderTokenPacks(){
+  var list=document.getElementById('sb-packs');
+  var open=packsOpen(), founding=isFoundingAccount();
+  list.textContent='';
+  FIBOTOKEN_PACKS.forEach(function(p){
+    var price=founding?p.foundingEuros:p.euros;
+    var bonus=Math.round((p.tokens/(p.euros*100)-1)*100);
+    var li=document.createElement('li');
+    var b=document.createElement('button');
+    b.type='button';b.className='sb-pack';b.disabled=!open;
+    b.setAttribute('aria-label','Buy FiboTokens: '+tokenNum(p.tokens)+' FiboTokens for €'+price);
+    var pr=document.createElement('span');pr.className='sb-pack-price';pr.textContent='€'+price;
+    if(founding){var was=document.createElement('s');was.textContent='€'+p.euros;pr.appendChild(was);}
+    var tk=document.createElement('span');tk.className='sb-pack-tokens';
+    var st=document.createElement('strong');st.textContent=tokenNum(p.tokens);
+    tk.appendChild(st);tk.appendChild(document.createTextNode(' FiboTokens'));
+    if(bonus>0){var bo=document.createElement('span');bo.className='sb-pack-bonus';bo.textContent='+'+bonus+'%';tk.appendChild(bo);}
+    b.appendChild(pr);b.appendChild(tk);
+    b.addEventListener('click',function(){buyPack(p.id,b);});
+    li.appendChild(b);list.appendChild(li);
+  });
+  var soon=document.getElementById('sb-tokens-soon');
+  soon.hidden=open;
+  if(!open)soon.textContent='FiboToken packs go on sale on '+new Date(window.FIBOTOKEN_RATE.packsFrom+'T12:00:00Z')
+    .toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'})+'.';
+  document.getElementById('sb-tokens-founding').hidden=!founding;
+}
+/* The balance and Pro, from fibotoken_status. A failure leaves a dash and says so. */
+function loadTokenBalance(){
+  var num=document.getElementById('sb-tokens-num');
+  var zone='';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+  fetch(SUPA+'/rest/v1/rpc/fibotoken_status',{method:'POST',
+    headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({p_time_zone:zone||null})})
+    .then(function(r){if(handle401(r))throw new Error('signed out');if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(s){
+      if(!s||typeof s.balance!=='number')throw new Error('no balance');
+      num.firstChild.nodeValue=tokenNum(Math.max(0,Math.trunc(s.balance)));
+      document.getElementById('sb-tokens-pro').hidden=s.pro!==true;
+    })
+    .catch(function(err){
+      console.error('fibotoken_status failed: '+err.message);
+      num.firstChild.nodeValue='–';
+      showToast('Could not load your FiboTokens. Try again.');
+    });
+}
+function buyPack(plan,btn){
+  if(_packBusy||!packsOpen())return;
+  _packBusy=true;
+  var tk=btn.querySelector('.sb-pack-tokens'), was=tk.innerHTML;
+  tk.textContent='Opening…';
+  fetch(SUPA+'/functions/v1/start-payment',{method:'POST',
+    headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({plan:plan,from:'mobile'})})
+    .then(function(r){
+      if(handle401(r))throw new Error('signed out');
+      return r.json().catch(function(){return {};}).then(function(d){
+        if(!r.ok||typeof d.url!=='string'||d.url.indexOf('https://')!==0)throw new Error(d.error||('HTTP '+r.status));
+        location.assign(d.url);
+      });
+    })
+    .catch(function(err){
+      console.error('start-payment '+plan+' failed: '+err.message);
+      _packBusy=false;tk.innerHTML=was;
+      showToast(err.message==='payments_unavailable'
+        ?'Payments are not available right now. Try again later.'
+        :'Could not open the payment page. Nothing was charged. Try again.');
+    });
+}
+/* Back from Stripe: /mobile/?billing=done&plan=pack… or ?billing=cancelled.
+   Kept before the sign-in check and taken off the address; said once signed in. */
+var _billingReturn=(function(){
+  var q;try{q=new URLSearchParams(location.search);}catch(e){return null;}
+  var b=q.get('billing');
+  if(b!=='done'&&b!=='cancelled')return null;
+  q.delete('billing');q.delete('plan');
+  var rest=q.toString();
+  try{history.replaceState(history.state,'',location.pathname+(rest?'?'+rest:'')+location.hash);}catch(e){}
+  return b;
+})();
+function sayBillingReturn(){
+  if(!_billingReturn)return;
+  showToast(_billingReturn==='done'
+    ?'Payment received. Your FiboTokens are added within a minute.'
+    :'No payment was taken.');
+  _billingReturn=null;
 }
 function closeProfileSheet(){
   var sh=document.getElementById('sb-profile-sheet');
@@ -21203,6 +21341,7 @@ function playOpening(){
 if(requireAuth()){
   applyHeroName();applyCompanyBrand();applyHomeHeader();applyOccasions();loadMyDetails();showHome();loadSnips();sbCheckAlive();refreshAccountDetails();
   captureResume();
+  sayBillingReturn();
   focusInit();
   playOpening();
   document.addEventListener('visibilitychange',function(){

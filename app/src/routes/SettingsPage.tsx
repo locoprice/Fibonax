@@ -11,6 +11,7 @@ import { DeleteAccountPanel } from '@/features/settings/DeleteAccountPanel';
 import { FiboTokenRatePanel } from '@/features/settings/FiboTokenRatePanel';
 import { ImportExportPanel } from '@/features/settings/ImportExportPanel';
 import { InactivityPanel } from '@/features/settings/InactivityPanel';
+import { FiboTokenPanel } from '@/features/settings/FiboTokenPanel';
 import { PlanBillingPanel } from '@/features/settings/PlanBillingPanel';
 import { LanguagePanel } from '@/features/settings/LanguagePanel';
 import { InlineTriggerPanel } from '@/features/settings/InlineTriggerPanel';
@@ -117,6 +118,7 @@ export function SettingsPage() {
       {section === 'billing' ? (
         <div className={GOLDEN_COLUMNS}>
           <PlanBillingPanel />
+          <FiboTokenPanel />
         </div>
       ) : null}
 

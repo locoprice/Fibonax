@@ -439,6 +439,19 @@ How an account shows it is on Pro, after Google One: a ring around the avatar an
 
 No crown, no gold: the brand azure carries the meaning, and the word Pro says it in plain text, so colour is never the only signal.
 
+### FiboToken Buy window (2026-12)
+
+**Your FiboTokens** in Settings > Plan & billing, the second golden column beside **Your plan** (`app/src/features/settings/FiboTokenPanel.tsx`); the phone draws the same block in My Account (`.sb-tokens`, `renderTokenPacks()`).
+
+| Part | Value |
+| --- | --- |
+| Balance tile | Like the plan tile: `line` border with a 4 px `primary` top, `bg`, `r-btn`+2 (12 px). Label 12 px semibold uppercase `ink-subtle`; number 24 px extra-bold, tabular figures; "FiboTokens" in `ink-muted`, `translate="no"`. Loading: a pulse bar |
+| Pack row | One button per pack, 44 px tall at least, `line` border, `bg`, 10 px radius. Price 17 px extra-bold left; FiboTokens right; a trailing arrow. Hover: `primary` border on `primary-light`. Disabled (before packs open): 60% opacity |
+| Bonus chip | `+5%` / `+10%`, `primary` on `primary-light`, 12 px bold, `r-pill` |
+| Founding Member | Founding price, the full price struck through in 12 px `ink-subtle`, and a "Founding Member price" line in `primary` |
+| Notes | "FiboToken packs go on sale on …" until `packsFrom`; footer "Prices include VAT. FiboTokens never expire." in 12 px `ink-subtle` |
+| Phone | Same order inside My Account: balance row (22 px number), three 48 px pack rows (`--border`, 12 px radius, `--primary-lt` on press), founding line, notes |
+
 ## Surface-specific rules (v1.1)
 
 - **Dashboard topbar** spans the full width (60 px) above sidebar + main. Brand square (28 px, `--primary` solid) on the left.

@@ -186,7 +186,9 @@ check('the phone sends Read a picture from one place, readPicture', (MOBILE.matc
   && fnBody('function readPicture(file){').includes('/functions/v1/read-picture'));
 // Free server functions the phone may call without a switch. Not AI: adding a
 // name here is a statement that the function never calls the AI service.
-const PHONE_FREE_FUNCTIONS = ['read-link'];
+const PHONE_FREE_FUNCTIONS = ['read-link', 'start-payment'];
+check('the phone opens a pack payment from one place, buyPack', (MOBILE.match(/\/functions\/v1\/start-payment/g) || []).length === 1
+  && fnBody('function buyPack(plan,btn){').includes('/functions/v1/start-payment'));
 const PHONE_AI_FUNCTIONS = ['ask-sprintbrain', 'read-picture'];
 const phoneCalls = (MOBILE.match(/\/functions\/v1\/[a-z-]+/g) || []).map((u) => u.slice('/functions/v1/'.length));
 check('the phone sends Fill from link from one place, fillFromLink', (MOBILE.match(/\/functions\/v1\/read-link/g) || []).length === 1
