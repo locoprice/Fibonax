@@ -757,6 +757,26 @@
       "count": 1
     },
     {
+      "find": ">Your prompt<",
+      "replace": ">Il tuo prompt<",
+      "count": 1
+    },
+    {
+      "find": ">Write the weekly update<",
+      "replace": ">Scrivi l’aggiornamento settimanale<",
+      "count": 1
+    },
+    {
+      "find": ">Brings its Brain<",
+      "replace": ">Porta con sé il suo Brain<",
+      "count": 1
+    },
+    {
+      "find": ">Project notes<",
+      "replace": ">Note di progetto<",
+      "count": 1
+    },
+    {
       "find": ">Fibonax is designed to sit above the individual AI tools, helping you keep your own context organized and portable.<",
       "replace": ">Fibonax è pensato come uno spazio comune ai diversi strumenti AI, per aiutarti a mantenere il tuo contesto organizzato e portabile.<",
       "count": 1
