@@ -43,7 +43,7 @@ export const LIVE_SUBSCRIPTION_STATUSES: readonly string[] = ['active', 'trialin
 /** Where Stripe sends the person back to. The dashboard opens Settings on the Plan & billing tab. */
 export const RETURN_PAGES = {
   settings: 'https://app.fibonax.com/settings?tab=billing',
-  mobile: 'https://fibonax.com/mobile/',
+  mobile: 'https://app.fibonax.com/mobile/',
 } as const;
 
 /** A return page with the outcome added: `?…&billing=done`. */

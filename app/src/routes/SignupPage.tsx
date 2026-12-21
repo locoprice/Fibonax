@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { Navigate, Link, useSearchParams } from 'react-router-dom';
 import { Gift, MailCheck } from 'lucide-react';
 import { supabase, setRememberMe } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { analytics } from '@/lib/analytics';
+import { safeNextPath, withNext } from '@/lib/authNext';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { securityApi } from '@/lib/api/securityApi';
 import { Input } from '@/components/ui/input';
@@ -43,6 +44,8 @@ export function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const humanCheck = useHumanCheck();
+  const [params] = useSearchParams();
+  const next = safeNextPath(params.get('next'));
   // Arrived through a friend's invite link (lib/referral.ts).
   const [invited] = useState(() => pendingReferralCode() !== null);
 
@@ -52,7 +55,7 @@ export function SignupPage() {
 
   // Already-authed users skip the page entirely
   if (status === 'authed') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={next} replace />;
   }
 
   // Show a neutral spinner while the session check is in flight
@@ -90,7 +93,7 @@ export function SignupPage() {
 
     const { error: err } = await supabase.auth.signInWithOtp({
       email: trimmed,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback`, captchaToken },
+      options: { emailRedirectTo: `${window.location.origin}${withNext('/auth/callback', next)}`, captchaToken },
     });
 
     if (err) {
@@ -159,7 +162,7 @@ export function SignupPage() {
     const { data, error: err } = await supabase.auth.signUp({
       email: trimmed,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback`, captchaToken },
+      options: { emailRedirectTo: `${window.location.origin}${withNext('/auth/callback', next)}`, captchaToken },
     });
 
     if (err) {
@@ -291,7 +294,7 @@ export function SignupPage() {
               )}
 
               {/* Signup has no remember-me checkbox, so Google is always persistent too. */}
-              <GoogleSignIn next="/" remember disabled={loading} onError={setError} />
+              <GoogleSignIn next={next} remember disabled={loading} onError={setError} />
 
               <RecentSignups />
 
@@ -320,7 +323,7 @@ export function SignupPage() {
               <p className="text-center text-sm text-ink-muted">
                 Already have an account?{' '}
                 <Link
-                  to="/login"
+                  to={withNext('/login', next)}
                   className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
                 >
                   Sign in

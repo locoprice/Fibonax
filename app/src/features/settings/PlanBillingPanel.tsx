@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { billingApi } from '@/lib/api/billingApi';
 import { BILLING_OPEN, BILLING_TEXT, readBilling, readBillingReturn } from '@/lib/billing';
+import { isPackId } from '@/lib/fiboTokenPacks';
 import { isProPlan } from '@/lib/proFeatures';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
@@ -20,7 +21,8 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => window.set
 /**
  * Settings > Plan & billing: the plan, Upgrade to Pro (Stripe Checkout) and
  * Manage billing (Stripe's portal). Back from Checkout (`?billing=done`) the
- * session is refreshed until Pro shows, so it appears at once.
+ * session is refreshed until Pro shows, so it appears at once. A paid pack
+ * comes back with `plan=pack…` and is left to FiboTokenPanel.
  */
 export function PlanBillingPanel() {
   const user = useAuthStore((s) => s.user);
@@ -36,7 +38,8 @@ export function PlanBillingPanel() {
   // The page Stripe sends people back to. Read once, then removed from the address.
   useEffect(() => {
     const outcome = readBillingReturn(params);
-    if (!outcome || handled.current) return;
+    // A paid pack is the FiboTokens card's to welcome back (FiboTokenPanel).
+    if (!outcome || handled.current || isPackId(params.get('plan'))) return;
     handled.current = true;
     const next = new URLSearchParams(params);
     next.delete('billing');

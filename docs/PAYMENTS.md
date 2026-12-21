@@ -27,7 +27,7 @@ The functions look prices up by lookup key, so test mode and live mode keep thei
 | `stripe-webhook` | **off** (Stripe sends no sign-in; every call is checked by its `Stripe-Signature`) | Credits a paid pack with `fibotoken_credit` (ref = PaymentIntent id), extends Pro on every paid invoice with `billing_extend_pro`, takes back a refunded pack's share (ref = Refund id). |
 | `billing-portal` | on | `POST { from? }` → `{ url }` of the Stripe customer portal for the caller's own customer. 404 `no_customer` if they never paid. |
 
-`from` is `settings` (back to `app.fibonax.com/settings`) or `mobile` (back to `fibonax.com/mobile/`). After Checkout the page gets `?billing=done&plan=…` or `?billing=cancelled`; what it shows then is step 3.
+`from` is `settings` (back to `app.fibonax.com/settings`) or `mobile` (back to `app.fibonax.com/mobile/`, where the phone page and its sign-in live). After Checkout the page gets `?billing=done&plan=…` or `?billing=cancelled`; what it shows then is step 3.
 
 All three talk to Stripe through `_shared/stripe.ts`, pinned to API version `2026-08-26.dahlia`.
 
@@ -80,5 +80,6 @@ The live Stripe account opened in December 2026. Live: the same 4 products and 7
 
 ## Still open
 
-- FiboToken packs (January): the Balance card and Buy window (dashboard, popup, phone) that call `start-payment` with a pack, and every surface calling `fibotoken_spend`.
+- FiboToken Buy window: built 2026-12 (dashboard `features/settings/FiboTokenPanel.tsx` beside Your plan; phone My Account). Balance from `fibotoken_status`, packs through `start-payment`, buttons enabled from `packsFrom` (2027-01-01 Italian time) in `app/src/config/fiboTokenRate.json`. The popup shows no plan or balance and has no Buy window. The phone needs `start-payment` redeployed with `RETURN_PAGES.mobile` = `https://app.fibonax.com/mobile/` (was `fibonax.com/mobile/`, a different address from the phone page's sign-in).
+- Every surface calling `fibotoken_spend` (counting on uses from January 1).
 - Refer a friend (`20261118130000_referrals.sql`) can be applied once Pro is paid through Stripe.

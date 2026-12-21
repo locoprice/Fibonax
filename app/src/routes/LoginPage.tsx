@@ -4,6 +4,7 @@ import { MailCheck } from 'lucide-react';
 import { supabase, setRememberMe } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { analytics } from '@/lib/analytics';
+import { safeNextPath, withNext } from '@/lib/authNext';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { securityApi } from '@/lib/api/securityApi';
 import { leaveForMobile } from '@/lib/api/referralApi';
@@ -376,7 +377,7 @@ export function LoginPage() {
               <p className="text-center text-sm text-ink-muted">
                 New to Fibonax?{' '}
                 <Link
-                  to="/signup"
+                  to={withNext('/signup', safeNextPath(next))}
                   className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
                 >
                   Create an account

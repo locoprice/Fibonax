@@ -742,7 +742,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
           <li><span class="pack-price" data-pricing="pack50Euros">€50</span><span class="pack-tokens"><strong data-pricing="pack50Tokens">5.250</strong> FiboToken <span class="pack-bonus">+<span data-pricing="pack50BonusPercent">5%</span></span></span></li>
           <li><span class="pack-price" data-pricing="pack100Euros">€100</span><span class="pack-tokens"><strong data-pricing="pack100Tokens">11.000</strong> FiboToken <span class="pack-bonus">+<span data-pricing="pack100BonusPercent">10%</span></span></span></li>
         </ul>
-        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup">Compra FiboToken</a>
+        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup?next=%2Fsettings%3Ftab%3Dbilling">Compra FiboToken</a>
         <p class="plan-note">I pacchetti aprono il 1º gennaio 2027. I Founding Member hanno il <span data-pricing="foundingDiscountPercent">20%</span> di sconto su ogni pacchetto: <span data-pricing="foundingTopUpEuros">€20</span>, <span data-pricing="foundingPack50Euros">€40</span> e <span data-pricing="foundingPack100Euros">€80</span>. Prezzi IVA inclusa.</p>
         <ul class="plan-list">
           <li><span>Un acquisto una tantum, niente di ricorrente</span></li>
@@ -757,7 +757,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
         <h3 class="plan-name" id="plan-monthly">PRO</h3>
         <p class="plan-price"><span class="plan-amount" data-pricing="monthlyEuros">€9,90</span><span class="plan-per">/mese</span></p>
         <p class="plan-tagline">Nessun FiboToken da contare. Asset illimitati.</p>
-        <a class="btn btn-ghost plan-cta" href="#compare" data-compare-open>Confronta i piani</a>
+        <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup?next=%2Fsettings%3Ftab%3Dbilling">Passa a Pro</a>
         <ul class="plan-list">
           <li><span>Usi illimitati di snippet, prompt e Brain</span></li>
           <li><span>Nessun FiboToken necessario</span></li>
@@ -792,7 +792,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
       </tbody>
     </table>
     </div>
-    <p class="pr-note">Tutti i prezzi sono IVA inclusa. Pacchetti e piano mensile aprono il 1º gennaio 2027. La quota gratuita vale da oggi.</p>
+    <p class="pr-note">Tutti i prezzi sono IVA inclusa. Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. La quota gratuita vale da oggi.</p>
     </div>
   </section>
 
@@ -1154,7 +1154,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.174.0';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.175.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
@@ -1297,8 +1297,7 @@ var PRICING = {
 })();
 
 // The comparison starts folded behind Compare plans, as on the reference
-// page; without JavaScript it stays open. The third card's button and the
-// address #compare open it.
+// page; without JavaScript it stays open. The address #compare opens it.
 (function () {
   var toggle = document.getElementById('compare-toggle');
   var body = document.getElementById('compare-body');
@@ -1308,9 +1307,6 @@ var PRICING = {
     toggle.textContent = toggle.getAttribute(open ? 'data-close' : 'data-open');
   }
   toggle.addEventListener('click', function () { set(body.hidden); });
-  Array.from(document.querySelectorAll('[data-compare-open]')).forEach(function (link) {
-    link.addEventListener('click', function () { set(true); });
-  });
   set(location.hash === '#compare');
   window.addEventListener('hashchange', function () { if (location.hash === '#compare') set(true); });
 })();

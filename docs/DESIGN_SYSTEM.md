@@ -118,7 +118,7 @@ Azure stays the one action color and is never a bar. These values apply only to
 | `mobile-danger-bg` | `#FEF2F2` | Error surfaces |
 
 The home screen follows the mockup, made quieter at Valentina's request: the
-band carries the wordmark, the account picture (initials when there is none), **What's next?**
+band carries the Fibonax T (no typed name beside it since 2026-12-19), the account picture (initials when there is none), **What's next?**
 and three equal white buttons (**Use a snippet**, **Prepare a prompt**,
 **Capture a note**), each with an icon tile, a line saying what it does and a
 blue arrow. They sit on a raised edge and sink 3px when pressed, so each one
@@ -439,6 +439,19 @@ How an account shows it is on Pro, after Google One: a ring around the avatar an
 
 No crown, no gold: the brand azure carries the meaning, and the word Pro says it in plain text, so colour is never the only signal.
 
+### FiboToken Buy window (2026-12)
+
+**Your FiboTokens** in Settings > Plan & billing, the second golden column beside **Your plan** (`app/src/features/settings/FiboTokenPanel.tsx`); the phone draws the same block in My Account (`.sb-tokens`, `renderTokenPacks()`).
+
+| Part | Value |
+| --- | --- |
+| Balance tile | Like the plan tile: `line` border with a 4 px `primary` top, `bg`, `r-btn`+2 (12 px). Label 12 px semibold uppercase `ink-subtle`; number 24 px extra-bold, tabular figures; "FiboTokens" in `ink-muted`, `translate="no"`. Loading: a pulse bar |
+| Pack row | One button per pack, 44 px tall at least, `line` border, `bg`, 10 px radius. Price 17 px extra-bold left; FiboTokens right; a trailing arrow. Hover: `primary` border on `primary-light`. Disabled (before packs open): 60% opacity |
+| Bonus chip | `+5%` / `+10%`, `primary` on `primary-light`, 12 px bold, `r-pill` |
+| Founding Member | Founding price, the full price struck through in 12 px `ink-subtle`, and a "Founding Member price" line in `primary` |
+| Notes | "FiboToken packs go on sale on …" until `packsFrom`; footer "Prices include VAT. FiboTokens never expire." in 12 px `ink-subtle` |
+| Phone | Same order inside My Account: balance row (22 px number), three 48 px pack rows (`--border`, 12 px radius, `--primary-lt` on press), founding line, notes |
+
 ## Surface-specific rules (v1.1)
 
 - **Dashboard topbar** spans the full width (60 px) above sidebar + main. Brand square (28 px, `--primary` solid) on the left.
@@ -555,7 +568,12 @@ The four local, content-hashed image assets live in `app/public/landing/assets/p
   already sit at the top of the list), and **Find anything in your library** is
   **Search snippets**. Keep the pinned work, bottom navigation, company logo,
   version/update line in the Home band and Snippets/Prompts usage counts in place; Brains do
-  not show usage counts.
+  not show usage counts. Under the version/update line sits the white Fibonax wordmark
+  (`/mobile/fibonax-logo-white.png`, 120 px wide, centred, 18 px above). Behind the title, top right, a
+  golden rectangle cut into Fibonacci squares (21, 13, 8, 5, 3, 2, 1, 1) with its spiral
+  (`.home-orbit`, `#829BDD` lines at 32%, 230 x 142 px; 300 x 185 px from 700 px wide; it runs on
+  behind the white buttons, partly hidden, as the rings did)
+  replaced the target rings on 2026-12-19.
 
 - Mobile "Recently used" carousel: omitted from `app/public/mobile/index.html` until we track snippet `last_used_at`. Slot is reserved in the section layout.
 - Mobile bottom sheet: Use now / Copy text / Pin to top / Share… / info on snippets and prompts, the same pattern on Brains and their items. Share… goes through one `shareOut()` helper: the phone's Share menu, or a copy with a toast where there is none. On a snippet with fields it opens the snippet page first, so the text is filled in before it leaves.

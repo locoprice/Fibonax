@@ -41,7 +41,7 @@ export const BILLING_TEXT = {
   lapsed: (date: string) => `Your Pro plan ended on ${date}.`,
   active: (date: string) => `Your Pro access runs until ${date}.`,
   activeHelp: 'It renews by itself. If you cancel, you keep Pro until this date.',
-  cancelledReturn: 'No payment was taken. You can upgrade whenever you like.',
+  cancelledReturn: 'No payment was taken. You can come back whenever you like.',
   waiting: 'Payment received. Switching on Pro…',
   proOn: 'You are on Pro. Thank you!',
   proLate:

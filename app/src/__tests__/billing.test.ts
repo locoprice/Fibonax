@@ -148,7 +148,7 @@ describe('where Stripe sends people back', () => {
       'https://app.fibonax.com/settings?tab=billing&billing=done&plan=pro',
     );
     expect(returnUrl(RETURN_PAGES.mobile, { billing: 'cancelled' })).toBe(
-      'https://fibonax.com/mobile/?billing=cancelled',
+      'https://app.fibonax.com/mobile/?billing=cancelled',
     );
   });
 });

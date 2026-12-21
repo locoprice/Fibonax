@@ -1649,8 +1649,8 @@
       "count": 1
     },
     {
-      "find": "All prices include VAT. Packs and the monthly plan open on January 1, 2027. The free allowance applies today.",
-      "replace": "Tutti i prezzi sono IVA inclusa. Pacchetti e piano mensile aprono il 1º gennaio 2027. La quota gratuita vale da oggi.",
+      "find": "All prices include VAT. The monthly plan is open now. Packs open on January 1, 2027. The free allowance applies today.",
+      "replace": "Tutti i prezzi sono IVA inclusa. Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. La quota gratuita vale da oggi.",
       "count": 1
     },
     {
@@ -2014,8 +2014,8 @@
       "count": 2
     },
     {
-      "find": ">Compare plans<",
-      "replace": ">Confronta i piani<",
+      "find": ">Get Pro<",
+      "replace": ">Passa a Pro<",
       "count": 1
     },
     {
