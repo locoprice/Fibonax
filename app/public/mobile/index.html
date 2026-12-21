@@ -637,6 +637,18 @@ body.sb-opening .home-hero,body.sb-opening .home-body{animation:sb-open-rise .5s
 .sb-info-row.is-multi .sb-info-v{white-space:normal;overflow:visible;text-overflow:clip;
   overflow-wrap:anywhere;line-height:1.6}
 .sb-info-item{white-space:nowrap}
+/* Usage description: tap the row to open the whole text, like a question in the website's FAQ. */
+.sb-info-row[data-expand]{cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:center;min-height:44px}
+.sb-info-row[data-expand]:active{background:var(--bg-alt)}
+.sb-info-row[data-expand]:focus-visible{outline:2px solid var(--primary-border);outline-offset:2px}
+.sb-info-caret{flex:none;width:18px;height:18px;color:var(--primary-copy);transition:transform .28s ease}
+.sb-info-row.is-open .sb-info-caret{transform:rotate(180deg)}
+.sb-info-row.is-open .sb-info-v{white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:anywhere;line-height:1.6;text-align:left}
+.sb-info-row.is-open{flex-wrap:wrap;align-items:center}
+.sb-info-row.is-open .sb-info-k{flex:1}
+.sb-info-row.is-open .sb-info-v{order:3;flex:1 0 100%;margin-top:2px}
+@media(prefers-reduced-motion:reduce){.sb-info-caret{transition:none}}
 .sb-info-sep{color:var(--text2);font-weight:500}
 .sb-info-close{position:absolute;right:12px;top:18px;min-height:44px;min-width:44px;
   border:0;border-radius:8px;background:var(--bg-alt);color:var(--text);font-size:20px;cursor:pointer}
@@ -18346,9 +18358,10 @@ function openSnippetInfo(s){
   var labels=assetLabelNames(s.id,snipLabelMap,true);
   if(s.alternative_queries&&s.alternative_queries.length)rows.unshift(['Search keywords',s.alternative_queries.join('\n')]);
   if(labels.length)rows.unshift(['Labels',labels.join('\n')]);
-  var useNote=usageNoteFor(s,variants);
-  if(useNote)rows.unshift(['Usage description',useNote]);
   rows.unshift(['Languages',Array.from(new Set((variants&&variants.length?variants:[s]).map(function(v){return v.lang||'EN';}))).join('\n')]);
+  // First row, and only when the author wrote one: no empty label otherwise.
+  var useNote=(usageNoteFor(s,variants)||'').trim();
+  if(useNote)rows.unshift(['Usage description',useNote]);
   // ID last: the least glanceable, most technical fact here, kept for support
   // and API use. Tappable — a full id does not fit the row, so read-by-eye is
   // not the point; copy is.
@@ -18365,16 +18378,19 @@ function showInfoSheet(title,rows,foot){
   _infoReturnFocus=document.activeElement;
   document.getElementById('sb-info-title').textContent=title;
   document.getElementById('sb-info-body').innerHTML=rows.map(function(r){
-    var isId=r[0]==='ID',isLanguages=r[0]==='Languages',isMulti=r[0]==='Labels'||r[0]==='Search keywords';
+    var isId=r[0]==='ID',isUse=r[0]==='Usage description',isLanguages=r[0]==='Languages',isMulti=r[0]==='Labels'||r[0]==='Search keywords';
     var value=isLanguages?r[1].split('\n').map(function(lang){
       return '<span class="lbadge l'+esc(lang)+'">'+esc(LANG_NAMES[lang]||lang)+'</span>';
     }).join(''):isMulti?r[1].split('\n').map(function(item,i,all){
       // The dot stays with the word before it, so a wrapped line never starts with one.
       return '<span class="sb-info-item">'+esc(item)+(i<all.length-1?'<span class="sb-info-sep"> ·</span>':'')+'</span>';
     }).join(' '):esc(r[1]);
-    return '<div class="sb-info-row'+(isMulti?' is-multi':'')+'"'+(isId?' data-copy="'+esc(r[1])+'"':'')+'>'
+    return '<div class="sb-info-row'+(isMulti?' is-multi':'')+'"'+(isId?' data-copy="'+esc(r[1])+'"':'')
+      +(isUse?' data-expand role="button" tabindex="0" aria-expanded="false"':'')+'>'
       +'<span class="sb-info-k">'+esc(r[0])+'</span>'
-      +'<span class="sb-info-v'+(isId?' sb-info-mono':isLanguages?' sb-info-languages':'')+'">'+value+'</span></div>';
+      +'<span class="sb-info-v'+(isId?' sb-info-mono':isLanguages?' sb-info-languages':'')+'">'+value+'</span>'
+      +(isUse?'<svg class="sb-info-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'')
+      +'</div>';
   }).join('')+(foot?'<div class="sb-info-foot">'+esc(foot)+'</div>':'');
   var sh=document.getElementById('sb-info-sheet');
   sh.classList.remove('sb-hidden');
@@ -19348,7 +19364,17 @@ function setupSheetDrag(sheetEl,closeFn){
     if(e.key==='Tab'){e.preventDefault();sheet.querySelector('.sb-info-close').focus();}
   });
   setupSheetDrag(sheet,closeSnippetInfo);
+  function toggleUse(row){
+    var open=row.classList.toggle('is-open');
+    row.setAttribute('aria-expanded',open?'true':'false');
+  }
+  document.getElementById('sb-info-body').addEventListener('keydown',function(e){
+    var row=e.target.closest('[data-expand]');
+    if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleUse(row);}
+  });
   document.getElementById('sb-info-body').addEventListener('click',function(e){
+    var use=e.target.closest('[data-expand]');
+    if(use){toggleUse(use);return;}
     var row=e.target.closest('[data-copy]');
     if(!row)return;
     copyText(row.getAttribute('data-copy'),function(){showToast('ID copied ✓');});
