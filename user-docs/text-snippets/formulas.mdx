@@ -43,21 +43,26 @@ A **Calculator** works out a number from figures you fill in, and prints the wor
 
 ## Interest
 
-**Interest** has three buttons: **Simple interest**, **Compound interest** and **Present value**. Each adds its number boxes and prints the working with the answers:
+**Interest** has four buttons: **Simple interest**, **Compound interest**, **Present value** and **Geometric progression**. Each adds its number boxes and prints the working with the answers:
 
 | Button | Boxes | Prints |
 |---|---|---|
 | Simple interest | principal, rate % a year, years | `1000 × 5% × 3 = 150 (1000 + 150 = 1150)` |
 | Compound interest | principal, rate % a year, years, times a year | `1000 × (1 + 5% / 12)^(12 × 3) = 1161.47 (+161.47)` |
 | Present value | payment, rate % a period, periods | `100 × (1 - (1 + 5%)^-10) / 5% = 772.17` |
+| Geometric progression | payment, rate % a period, periods, growth % a period | `100 × (1 - (1 + 5%)^-10 × (1 + 3%)^10) / (5% - 3%) = 874.76` |
 
 - Simple interest prints the interest, then the total with the principal.
 - Compound interest prints the final amount, then the interest earned.
 - Present value prints what a run of equal payments is worth today, when each payment is made at the end of its period. 10 payments of 100 at 5% a period are worth 772.17 today.
+- Geometric progression prints what payments that grow by the same percentage each period are worth today. The first payment is made at the end of the first period, and each one after it is larger by the growth. Type percentages as they are: 5 for 5%, 3 for 3%. A growth of 0 gives equal payments, and a negative growth makes them smaller.
+- When the rate and the growth are the same, the answer is the payment × periods / (1 + rate). The window switches to it by itself.
+- Geometric progression never prints a broken number. It prints a short message instead: **Fill in all four numbers.** for an empty box, **The number of payments must be more than 0.**, **A rate cannot be -100% or lower.** or **Use numbers only.** You can reword the messages in the text.
+- Geometric progression cannot go inside a show or hide rule. Put it outside.
 - For present value the rate is for one period. With monthly payments, type the monthly rate and the number of months.
 - **Times a year** starts on 12, which is monthly. Type 1 for yearly, 4 for quarterly or 365 for daily.
-- An empty, zero or negative box prints no answer instead of a wrong one.
-- Compound interest and Present value need extension version 3.52.0 or later. An older one prints the working without the answer.
+- For the other three, an empty, zero or negative box prints no answer instead of a wrong one.
+- Compound interest, Present value and Geometric progression need extension version 3.52.0 or later. An older one prints the working without the answer.
 
 ## Change or remove a formula
 

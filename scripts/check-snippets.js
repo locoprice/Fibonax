@@ -612,8 +612,30 @@ const PRESENT_VALUE =
   '{formtext: name=PAYMENT; type=number} × (1 - (1 + {formtext: name=RATE; type=number}%)^-' +
   '{formtext: name=PERIODS; type=number}) / {RATE}% = {if: min(PAYMENT, RATE, PERIODS) > 0}' +
   '{=PAYMENT * (1 - pow(1 + RATE / 100, -PERIODS)) / (RATE / 100)}{endif}';
+// The line the Geometric progression window writes: boxes, working, then one
+// chain of answers and messages.
+const GEOMETRIC_USABLE = 'abs(PAYMENT) + 1, PERIODS, RATE + 100, GROWTH + 100';
+const GEOMETRIC =
+  '{formtext: name=PAYMENT; type=number} × (1 - (1 + {formtext: name=RATE; type=number}%)^-' +
+  '{formtext: name=PERIODS; type=number} × (1 + {formtext: name=GROWTH; type=number}%)^{PERIODS}) / ' +
+  '({RATE}% - {GROWTH}%) = ' +
+  '{if: PAYMENT = ""}Fill in all four numbers.{elseif: RATE = ""}Fill in all four numbers.' +
+  '{elseif: PERIODS = ""}Fill in all four numbers.{elseif: GROWTH = ""}Fill in all four numbers.' +
+  '{elseif: min(' + GEOMETRIC_USABLE + ', 1 - abs(RATE - GROWTH) * 100000000) > 0}' +
+  '{=PAYMENT * PERIODS / (1 + RATE / 100)}' +
+  '{elseif: min(' + GEOMETRIC_USABLE + ') > 0}' +
+  '{=PAYMENT * (1 - pow(1 + RATE / 100, -PERIODS) * pow(1 + GROWTH / 100, PERIODS)) / ((RATE - GROWTH) / 100)}' +
+  '{elseif: PERIODS <= 0}The number of payments must be more than 0.' +
+  '{elseif: min(RATE, GROWTH) <= -100}A rate cannot be -100% or lower.' +
+  '{else}Use numbers only.{endif}';
 const expansionCases = [
   [PRESENT_VALUE, { PAYMENT: '100', RATE: '5', PERIODS: '10' }],
+  [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '10', GROWTH: '3' }],
+  [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '10', GROWTH: '5' }],
+  [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '10', GROWTH: '' }],
+  [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '0', GROWTH: '3' }],
+  [GEOMETRIC, { PAYMENT: '100', RATE: '-100', PERIODS: '10', GROWTH: '3' }],
+  [GEOMETRIC, { PAYMENT: 'abc', RATE: '5', PERIODS: '10', GROWTH: '3' }],
   [PRESENT_VALUE, { PAYMENT: '100', RATE: '0', PERIODS: '10' }],
   [PRESENT_VALUE, { PAYMENT: '100', RATE: '', PERIODS: '10' }],
   ['Rate: {formmenu: A,B; name=R}.', { R: 'B' }],

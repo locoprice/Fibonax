@@ -41,6 +41,7 @@ import {
   isValidFieldName,
   nextNumberName,
 } from '@/lib/formNumberToken';
+import { PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
 
 export type FormulaOperation =
   | 'add'
@@ -552,7 +553,7 @@ export function buildPriceAdjustToken(cfg: PriceAdjustConfig): string {
 // v3.52.0 knows. An older extension prints the working and no answer until it
 // updates.
 
-export type InterestKind = 'simple' | 'compound' | 'annuity';
+export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric';
 
 export interface InterestSpec {
   id: InterestKind;
@@ -593,13 +594,22 @@ export const INTEREST_SPECS: Record<InterestKind, InterestSpec> = {
     defaults: ['', '', ''],
     sample: ['100', '5', '10'],
   },
+  geometric: {
+    id: 'geometric',
+    label: 'Geometric progression',
+    roles: ['Payment', 'Rate % a period', 'Periods', 'Growth % a period'],
+    baseNames: ['PAYMENT', 'RATE', 'PERIODS', 'GROWTH'],
+    defaults: ['', '', '', ''],
+    sample: ['100', '5', '10', '3'],
+  },
 };
 
 export interface InterestConfig {
   kind: InterestKind;
   /**
    * Principal, rate, years and, for compound, times a year. For present value:
-   * payment, rate a period, periods.
+   * payment, rate a period, periods. For a geometric progression: payment,
+   * rate a period, periods, growth a period.
    */
   names: string[];
   decimals: FormulaDecimals;
@@ -630,7 +640,44 @@ export function isValidInterest(cfg: InterestConfig): boolean {
   const { names } = cfg;
   if (names.length !== INTEREST_SPECS[cfg.kind].roles.length) return false;
   if (!names.every(isValidFieldName)) return false;
+  // Its answer is a chain of `{if:}`, `{elseif:}` and `{else}`, and the engine
+  // ends an `{if:}` at the first `{endif}`, so it cannot sit inside another.
+  if (cfg.kind === 'geometric' && cfg.inCondition) return false;
   return !hasDuplicateNames(names);
+}
+
+/**
+ * The answer of a Geometric progression, as one chain, so the engine reads
+ * the first line that is true and nothing ever prints NaN or Infinity:
+ *
+ *   - a box left empty                       → asks for all four numbers
+ *   - 1 + rate = 1 + growth (to 1e-10)        → payment × periods / (1 + rate)
+ *   - periods, 1 + rate and 1 + growth all
+ *     above 0                                → the standard answer
+ *   - periods 0 or less                      → says so
+ *   - a rate of -100% or lower               → says so
+ *   - anything else (words in a box)         → asks for numbers
+ *
+ * The rates are typed as percentages, so 1 + rate = 1 + RATE / 100 and the
+ * limit case is |RATE - GROWTH| / 100 below 1e-10, written as
+ * |RATE - GROWTH| × 1e8 below 1. A box that is not a number makes the line
+ * unanswerable, so each answer line holds a `min()` over every box: one that
+ * cannot be read ends the line before it prints.
+ */
+function progressionAnswer(cfg: InterestConfig, [c, r, n, g]: string[]): string {
+  const answer = (expr: string) => `{=${withRounding(expr, cfg.decimals)}}`;
+  const m = PROGRESSION_MESSAGES;
+  const usable = `abs(${c}) + 1, ${n}, ${r} + 100, ${g} + 100`;
+  const standard = `${c} * (1 - pow(1 + ${r} / 100, -${n}) * pow(1 + ${g} / 100, ${n})) / ((${r} - ${g}) / 100)`;
+  const limit = `${c} * ${n} / (1 + ${r} / 100)`;
+  return (
+    [c, r, n, g].map((name, i) => `{${i === 0 ? 'if' : 'elseif'}: ${name} = ""}${m.missing}`).join('') +
+    `{elseif: min(${usable}, 1 - abs(${r} - ${g}) * 100000000) > 0}${answer(limit)}` +
+    `{elseif: min(${usable}) > 0}${answer(standard)}` +
+    `{elseif: ${n} <= 0}${m.periods}` +
+    `{elseif: min(${r}, ${g}) <= -100}${m.rate}` +
+    `{else}${m.notNumber}{endif}`
+  );
 }
 
 /** Writes the block: the boxes, the working, then ` = ` and the answers. */
@@ -657,11 +704,16 @@ export function buildInterestToken(cfg: InterestConfig): string {
     const amount = `${p} * pow(1 + ${r} / 100 / ${n}, ${n} * ${t})`;
     working = `${box(0)} × (1 + ${box(1)}% / ${box(3)})^({${n}} × ${box(2)})`;
     result = `${answer(amount)} (+${answer(`${amount} - ${p}`)})`;
-  } else {
+  } else if (cfg.kind === 'annuity') {
     // Here the third box is the number of periods, and the rate is for one.
     const value = `${p} * (1 - pow(1 + ${r} / 100, -${t})) / (${r} / 100)`;
     working = `${box(0)} × (1 - (1 + ${box(1)}%)^-${box(2)}) / {${r}}%`;
     result = answer(value);
+  } else {
+    // Payment, rate a period, periods, growth a period: the payments grow by
+    // the same percentage each period. `n` is the growth box here, `t` the periods.
+    working = `${box(0)} × (1 - (1 + ${box(1)}%)^-${box(2)} × (1 + ${box(3)}%)^{${t}}) / ({${r}}% - {${n}}%)`;
+    return `${working} = ${progressionAnswer(cfg, [p, r, t, n])}`;
   }
   const guarded = cfg.inCondition ? result : `{if: min(${cfg.names.join(', ')}) > 0}${result}{endif}`;
   return `${working} = ${guarded}`;
@@ -819,6 +871,9 @@ const BOX = String.raw`\{formtext:[^}]*\}`;
 const REF = String.raw`\{[A-Za-z_][A-Za-z0-9_]*\}`;
 const ANS = String.raw`\{=[^}]*\}`;
 const GUARD = String.raw`(\{if:[^}]*\})?`;
+// A geometric progression ends in the whole chain, which holds no brace but
+// its own `{elseif:}`, `{else}` and answers.
+const CHAIN = String.raw`\{if:[^}]*\}(?:[^{}]|\{(?:elseif:[^}]*|else|=[^}]*)\})*\{endif\}`;
 const INTEREST_BLOCKS: readonly {
   kind: InterestKind;
   re: RegExp;
@@ -840,6 +895,15 @@ const INTEREST_BLOCKS: readonly {
     re: new RegExp(`${BOX} × \\(1 - \\(1 \\+ ${BOX}%\\)\\^-${BOX}\\) / ${REF}% = ${GUARD}(${ANS})(\\{endif\\})?`, 'g'),
     describe: ([c, r, n]) => `Present value: ${c} at ${r}% for ${n}`,
   },
+  {
+    kind: 'geometric',
+    // Group 1 stands where the others hold a guard, which this one never has.
+    re: new RegExp(
+      `${BOX} × \\(1 - \\(1 \\+ ${BOX}%\\)\\^-${BOX} × \\(1 \\+ ${BOX}%\\)\\^${REF}\\) / \\(${REF}% - ${REF}%\\) = ()(${CHAIN})`,
+      'g',
+    ),
+    describe: ([c, r, n, g]) => `Geometric progression: ${c} at ${r}% growing ${g}% for ${n}`,
+  },
 ];
 
 interface InterestBlock {
@@ -851,12 +915,13 @@ interface InterestBlock {
 
 function interestBlocks(body: string): InterestBlock[] {
   const out: InterestBlock[] = [];
-  for (const { re, describe } of INTEREST_BLOCKS) {
+  for (const { kind, re, describe } of INTEREST_BLOCKS) {
     const all = new RegExp(re.source, 'g');
     let m: RegExpExecArray | null;
     while ((m = all.exec(body)) !== null) {
-      const guard = m[1];
-      const endif = m[3];
+      // The chain of a geometric progression closes itself, with no guard.
+      const guard = kind === 'geometric' ? undefined : m[1];
+      const endif = kind === 'geometric' ? undefined : m[3];
       // An `{if:}` opened here and not closed here is not one the window wrote.
       if (guard !== undefined && endif === undefined) continue;
       const start = m.index;

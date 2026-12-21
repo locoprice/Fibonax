@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildFormNumberToken } from '@/lib/formNumberToken';
+import { rulesInBody } from '@/lib/conditionRule';
+import { PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
 import {
   buildFormulaToken,
   buildInterestToken,
@@ -869,6 +871,126 @@ describe('formulaToken: present value of equal payments', () => {
       const body = `{if: SHOW > 0}${inside}{endif}`;
       expect(formulasInBody(body)).toHaveLength(1);
       expect(remove(body, 0)).toBe('{if: SHOW > 0}{endif}');
+    });
+  });
+});
+
+describe('formulaToken: geometric progression', () => {
+  const NAMES = ['PAYMENT', 'RATE', 'PERIODS', 'GROWTH'];
+  const token = (decimals: FormulaDecimals = 2) => buildInterestToken({ kind: 'geometric', names: NAMES, decimals });
+  const vals = (c: string, i: string, n: string, g: string) => ({ PAYMENT: c, RATE: i, PERIODS: n, GROWTH: g });
+  const printed = (v: Record<string, string>) => engine.resolveBody(token(), v).split(' = ')[1];
+  const M = PROGRESSION_MESSAGES;
+
+  it('starts with the four number boxes and the working', () => {
+    expect(token().startsWith(
+      '{formtext: name=PAYMENT; type=number; label=Geometric progression: payment} × (1 - (1 + ' +
+        '{formtext: name=RATE; type=number; label=Geometric progression: rate % a period}%)^-' +
+        '{formtext: name=PERIODS; type=number; label=Geometric progression: periods} × (1 + ' +
+        '{formtext: name=GROWTH; type=number; label=Geometric progression: growth % a period}%)^{PERIODS}) / ' +
+        '({RATE}% - {GROWTH}%) = {if: PAYMENT = ""}',
+    )).toBe(true);
+  });
+
+  it('works out C × (1 - q^n × (1 + i)^-n) / (1 + i - q) from percentages', () => {
+    // Summing the payments one by one: 100 × 1.03^(k-1) / 1.05^k for k = 1..10.
+    let sum = 0;
+    for (let k = 1; k <= 10; k += 1) sum += (100 * 1.03 ** (k - 1)) / 1.05 ** k;
+    expect(printed(vals('100', '5', '10', '3'))).toBe(String(Math.round(sum * 100) / 100));
+    expect(printed(vals('100', '5', '10', '3'))).toBe('874.76');
+    // Growth below the rate, above it, and negative.
+    expect(Number(printed(vals('250', '4', '12', '6')))).toBeCloseTo(
+      Array.from({ length: 12 }, (_, k) => (250 * 1.06 ** k) / 1.04 ** (k + 1)).reduce((a, b) => a + b, 0), 1);
+    expect(Number(printed(vals('100', '5', '10', '-3')))).toBeCloseTo(
+      Array.from({ length: 10 }, (_, k) => (100 * 0.97 ** k) / 1.05 ** (k + 1)).reduce((a, b) => a + b, 0), 1);
+  });
+
+  it('with no growth, gives the present value of equal payments', () => {
+    expect(printed(vals('100', '5', '10', '0'))).toBe('772.17');
+  });
+
+  it('switches to C × n / (1 + i) when 1 + i = q, with no division by 0', () => {
+    expect(printed(vals('100', '5', '10', '5'))).toBe('952.38');
+    expect(printed(vals('100', '0', '10', '0'))).toBe('1000');
+    expect(printed(vals('100', '5', '10', '5.0000000001'))).toBe('952.38');
+    expect(printed(vals('100', '-20', '4', '-20'))).toBe('500');
+  });
+
+  it('is continuous across the limit case', () => {
+    const near = Number(printed(vals('100', '5', '10', '5.01')));
+    expect(near).toBeCloseTo(952.38, 0);
+  });
+
+  it('prints a message, never NaN or Infinity, for any bad number', () => {
+    expect(printed(vals('', '5', '10', '3'))).toBe(M.missing);
+    expect(printed(vals('100', '', '10', '3'))).toBe(M.missing);
+    expect(printed(vals('100', '5', '', '3'))).toBe(M.missing);
+    expect(printed(vals('100', '5', '10', ''))).toBe(M.missing);
+    expect(printed(vals('100', '5', '0', '3'))).toBe(M.periods);
+    expect(printed(vals('100', '5', '-4', '3'))).toBe(M.periods);
+    expect(printed(vals('100', '-100', '10', '3'))).toBe(M.rate);
+    expect(printed(vals('100', '5', '10', '-100'))).toBe(M.rate);
+    expect(printed(vals('100', '-250', '10', '3'))).toBe(M.rate);
+    expect(printed(vals('abc', '5', '10', '3'))).toBe(M.notNumber);
+    expect(printed(vals('100', '5', 'ten', '3'))).toBe(M.notNumber);
+    expect(printed(vals('100', 'x', '10', 'x'))).toBe(M.notNumber);
+    expect(printed(vals('100', '5', '10', '€3'))).toBe(M.notNumber);
+  });
+
+  it('keeps the decimals asked for', () => {
+    expect(engine.resolveBody(token(0), vals('100', '5', '10', '3')).endsWith('= 875')).toBe(true);
+    expect(engine.resolveBody(token(1), vals('100', '5', '10', '3')).endsWith('= 874.8')).toBe(true);
+  });
+
+  it('cannot go inside a condition, and refuses bad names', () => {
+    expect(isValidInterest({ kind: 'geometric', names: NAMES, decimals: 2 })).toBe(true);
+    expect(isValidInterest({ kind: 'geometric', names: NAMES, decimals: 2, inCondition: true })).toBe(false);
+    expect(isValidInterest({ kind: 'geometric', names: NAMES.slice(0, 3), decimals: 2 })).toBe(false);
+    expect(isValidInterest({ kind: 'geometric', names: ['A', 'a', 'C', 'D'], decimals: 2 })).toBe(false);
+    expect(INTEREST_SPECS.geometric.roles).toHaveLength(NAMES.length);
+    expect(interestNames('', 'geometric')).toEqual(NAMES);
+  });
+
+  it('fills in as four number boxes', () => {
+    expect(fillFormApi.fillForm(token(), {}, {}).fields.map((f) => [f.key, f.type])).toEqual(
+      NAMES.map((n) => [n, 'number']),
+    );
+  });
+
+  describe('in the lists', () => {
+    it('is one formula, removed whole, and put back by undo', () => {
+      const body = `Worth today: ${token()}\nThanks`;
+      const list = formulasInBody(body);
+      expect(list.map((f) => [f.context, f.description])).toEqual([
+        ['Worth today:', 'Geometric progression: PAYMENT at RATE% growing GROWTH% for PERIODS'],
+      ]);
+      expect(list[0]?.expression).toBeUndefined();
+      const f = list[0]!;
+      const removed = body.slice(f.removeStart, f.removeEnd);
+      const after = body.slice(0, f.removeStart) + body.slice(f.removeEnd);
+      expect(after).toBe('Worth today: \nThanks');
+      expect(after.slice(0, f.removeStart) + removed + after.slice(f.removeStart)).toBe(body);
+    });
+
+    it('keeps the boxes another formula reads', () => {
+      const body = `${token()}\nTotal paid: {=PAYMENT * PERIODS}`;
+      const f = formulasInBody(body)[0]!;
+      const after = body.slice(0, f.removeStart) + body.slice(f.removeEnd);
+      expect(after).toBe(`${token().slice(0, token().indexOf(' = ') + 3)}\nTotal paid: {=PAYMENT * PERIODS}`);
+    });
+
+    it('is not offered as a show or hide rule', () => {
+      expect(rulesInBody(`Hi\n${token()}`)).toEqual([]);
+      expect(rulesInBody(`${token()}\n{if: A = "x"}Yes{endif}`)).toHaveLength(1);
+    });
+
+    it('sits beside the other interest blocks', () => {
+      const simple = buildInterestToken({ kind: 'simple', names: ['PRINCIPAL', 'R2', 'YEARS'], decimals: 2 });
+      const list = formulasInBody(`${token()}\n${simple}`);
+      expect(list.map((f) => f.description)).toEqual([
+        'Geometric progression: PAYMENT at RATE% growing GROWTH% for PERIODS',
+        'Simple interest: PRINCIPAL at R2% for YEARS',
+      ]);
     });
   });
 });
