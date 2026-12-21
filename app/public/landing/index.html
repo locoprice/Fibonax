@@ -243,13 +243,14 @@ img,svg{display:block;max-width:100%}
   background-image:radial-gradient(var(--border) .75px,transparent .75px);background-size:var(--space-3) var(--space-3)}
 .context-source{width:100%;max-width:280px;background:var(--card);border:1px solid var(--border);
   border-radius:var(--r-sm);box-shadow:var(--shadow-sm)}
-.context-source-brand{display:flex;align-items:center;justify-content:center;gap:var(--space-3);
-  padding:var(--space-4);font-size:18px;font-weight:650;letter-spacing:-.5px}
-.context-source-brand img{width:auto;height:24px;display:block}
-.context-source-layers{display:flex;justify-content:center;border-top:1px solid var(--border);
-  padding:var(--space-3) var(--space-2);color:var(--text2);font-size:11px;font-family:var(--sb-mono)}
-.context-source-layers span{padding:0 var(--space-3)}
-.context-source-layers span + span{border-left:1px solid var(--border)}
+.context-source-row{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);min-width:0}
+.context-source-row + .context-source-row{border-top:1px solid var(--border)}
+.context-source-icon{display:grid;place-items:center;width:32px;height:32px;flex-shrink:0;
+  color:var(--primary);background:var(--primary-lt);border-radius:var(--r-btn)}
+.context-source-icon svg{width:18px;height:18px}
+.context-source-text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.context-source-text small{font-size:11px;color:var(--text2);font-family:var(--sb-mono)}
+.context-source-text strong{font-size:14px;font-weight:650;color:var(--text)}
 .context-connector{height:var(--space-8);width:1px;background:var(--border);position:relative}
 .context-connector::after{content:'';position:absolute;bottom:-3px;left:-3px;width:7px;height:7px;
   border:1px solid var(--text2);border-radius:var(--r-pill);background:var(--card);z-index:1}
@@ -1497,9 +1498,15 @@ body.cm-locked{overflow:hidden}
         <p class="context-portable-promise">Choose the AI you want. Keep the context you need.</p>
       </div>
       <div class="context-map">
-        <div class="context-source" aria-hidden="true">
-          <div class="context-source-brand"><img src="fibonax-wordmark.png" width="115" height="24" alt="Fibonax" loading="lazy"></div>
-          <div class="context-source-layers"><span>Snippets</span><span>Prompts</span><span>Brains</span></div>
+        <div class="context-source">
+          <div class="context-source-row">
+            <span class="context-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span>
+            <span class="context-source-text"><small>Your prompt</small><strong>Write the weekly update</strong></span>
+          </div>
+          <div class="context-source-row">
+            <span class="context-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span>
+            <span class="context-source-text"><small>Brings its Brain</small><strong>Project notes</strong></span>
+          </div>
         </div>
         <div class="context-connector" aria-hidden="true"></div>
         <div class="context-models"><span>ChatGPT</span><span>Claude</span><span>Gemini</span><span>Kimi</span><span>DeepSeek</span><span class="context-model-future" aria-hidden="true">+</span></div>
@@ -2707,7 +2714,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.175.0';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.175.1';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
