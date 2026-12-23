@@ -2063,12 +2063,12 @@ function _takesFormatting(el) {
   return _isCEEl(el) && !_isLexicalHost(_ceHost(el));
 }
 
-// The fill form of a formatted snippet (a layout, or pictures), or null for
+// The fill form of a formatted snippet (a layout, pictures or a table), or null for
 // plain text. A snippet with no fields expands without the overlay, so this is
 // where its formatted copy, and the count of pictures a plain box leaves out,
 // come from.
 function _pictureForm(snip) {
-  if (!_SBFF || (!snip.bodyHtml && !/\{\s*picture:/i.test(snip.body || ''))) return null;
+  if (!_SBFF || (!snip.bodyHtml && !_SBFF.hasFormattedToken(snip.body))) return null;
   var vm = _SBFF.fillForm(snip.body, {}, { fieldCfg: snip.fieldCfg || {}, lang: snip.lang, formatted: snip.bodyHtml || null });
   return vm.formatted ? vm : null;
 }

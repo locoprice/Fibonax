@@ -149,7 +149,7 @@ export interface SbPicture {
 }
 
 /** One piece of a finished text: some text, or a picture. */
-export type SbPreviewPart = { text: string } | { picture: SbPicture };
+export type SbPreviewPart = { text: string; html?: string } | { picture: SbPicture };
 
 /** Where a text's pictures go, in the shared words (`pictureText`). */
 export type SbPictureTextKey = 'left-out' | 'left-out-done' | 'copy' | 'share' | 'missing';

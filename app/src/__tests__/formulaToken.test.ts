@@ -1006,7 +1006,9 @@ describe('formulaToken: loan amortization', () => {
   });
   const schedule = (v: Record<string, string>) => {
     const lines = engine.resolveBody(block(), v).split('\n');
-    return { head: lines[0], table: lines.slice(1).map((l) => l.split(' | ')) };
+    // The five figures of a line, read by the name printed in front of each.
+    const row = /^Period (\S+): Payment (\S+) \| Interest (\S+) \| Principal repaid (\S+) \| Remaining balance (\S+)$/;
+    return lines.slice(1).map((l) => (row.exec(l) ?? []).slice(1));
   };
 
   it('writes the sentence with its boxes and menu, then the schedule token', () => {
@@ -1034,9 +1036,7 @@ describe('formulaToken: loan amortization', () => {
   });
 
   it('pays 3672.09 a year on 10000 over 3 years at 5%, and closes at exactly 0.00', () => {
-    const { table } = schedule(vals('10000', '3', '5', 'Yearly'));
-    expect(table[0]).toEqual(['Period', 'Payment', 'Interest', 'Principal', 'Balance']);
-    expect(table.slice(1)).toEqual([
+    expect(schedule(vals('10000', '3', '5', 'Yearly'))).toEqual([
       ['1', '3672.09', '500.00', '3172.09', '6827.91'],
       ['2', '3672.09', '341.40', '3330.69', '3497.22'],
       ['3', '3672.08', '174.86', '3497.22', '0.00'],
@@ -1050,8 +1050,7 @@ describe('formulaToken: loan amortization', () => {
     ['Monthly', 3, 12],
     ['12', 3, 12],
   ])('scales the payments and the rate for %s', (frequency, years, perYear) => {
-    const { table } = schedule(vals('25000', String(years), '6', frequency));
-    const rows = table.slice(1);
+    const rows = schedule(vals('25000', String(years), '6', frequency));
     const n = years * perYear;
     expect(rows).toHaveLength(n);
     const i = 0.06 / perYear;
@@ -1075,7 +1074,7 @@ describe('formulaToken: loan amortization', () => {
       ['999.99', '30', '7.25', 'Monthly'],
       ['1', '0.25', '9', 'Monthly'],
     ] as const) {
-      const rows = schedule(vals(loan, years, rate, frequency)).table.slice(1);
+      const rows = schedule(vals(loan, years, rate, frequency));
       expect(rows[rows.length - 1]?.[4]).toBe('0.00');
       const repaid = rows.reduce((sum, r) => sum + Number(r[3]), 0);
       expect(repaid).toBeCloseTo(Number(loan), 2);
@@ -1123,10 +1122,26 @@ describe('formulaToken: loan amortization', () => {
       vals('1000', '1', '5', 'Yearly'),
       { html: true },
     );
-    expect(html).toBe(
-      '<table><thead><tr><th>Period</th><th>Payment</th><th>Interest</th><th>Principal</th><th>Balance</th></tr></thead>' +
-        '<tbody><tr><td>1</td><td>1050.00</td><td>50.00</td><td>1000.00</td><td>0.00</td></tr></tbody></table>',
-    );
+    const cells = (tag: string) => [...html.matchAll(new RegExp(`<${tag} [^>]*>([^<]*)</${tag}>`, 'g'))].map((m) => m[1]);
+    expect(html).toMatch(/^<table [^>]*>.*<\/table>$/);
+    expect(cells('th')).toEqual(['Period', 'Payment', 'Interest', 'Principal repaid', 'Remaining balance']);
+    expect(cells('td')).toEqual(['1', '1050.00', '50.00', '1000.00', '0.00']);
+  });
+
+  it('carries the table beside the text, for an email, and only when there is one', () => {
+    const fill = (v: Record<string, string>) =>
+      fillFormApi.fillForm(`${block()}\nA < B`, v, {}) as unknown as {
+        preview: string;
+        formatted: string | null;
+        parts: { text: string }[] | null;
+      };
+    const vm = fill(vals('1000', '2', '5', 'Yearly'));
+    expect(vm.preview).toContain('Period 2: Payment');
+    expect(vm.formatted).toMatch(/^Loan 1000 over 2 years at 5% a year\. Payments: Yearly<br><table .*<\/table>A &lt; B$/);
+    expect(vm.parts?.map((p) => p.text).join('')).toBe(vm.preview);
+    const wrong = fill(vals('1000', '2', '0', 'Yearly'));
+    expect(wrong.preview).toContain('the rate must be above 0%');
+    expect(wrong.formatted).toBeNull();
   });
 
   describe('in the formula list', () => {
