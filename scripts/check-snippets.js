@@ -659,6 +659,55 @@ for (const [body, vals] of [['<b>{A}</b> item(s) and {B}&nbsp;<i>day(s)</i>', { 
     fail('formatted singular or plural: engine ' + JSON.stringify(gotE) + ', mobile ' + JSON.stringify(gotM));
   }
 }
+// Loan amortization: the schedule and its sentences must print the same on the
+// phone as in the engine, as text and as a layout, and the last line must close
+// the balance at exactly 0.00 whatever the rounding did on the way.
+const AMORT = '{amortization: principal=L; rate=R; years=Y; frequency=F}';
+const amortInputs = [
+  { L: '1000', Y: '1', R: '5', F: 'Monthly' }, { L: '10000', Y: '3', R: '5', F: 'Yearly' },
+  { L: '123456.78', Y: '7', R: '4.37', F: 'Twice a year' }, { L: '50000', Y: '10', R: '3.9', F: 'Quarterly' },
+  { L: '1000', Y: '0.5', R: '6', F: '12' }, { L: '', Y: '1', R: '5', F: 'Yearly' },
+  { L: '0', Y: '1', R: '5', F: 'Yearly' }, { L: '1000', Y: '0', R: '5', F: 'Yearly' },
+  { L: '1000', Y: '1', R: '0', F: 'Yearly' }, { L: '1000', Y: '1', R: '-2', F: 'Yearly' },
+  { L: 'abc', Y: '1', R: '5', F: 'Yearly' }, { L: '1000', Y: '2.5', R: '5', F: 'Yearly' },
+  { L: '1000', Y: '1', R: '5', F: '' }, { L: '1000', Y: '200', R: '5', F: 'Monthly' },
+];
+let amortOk = 0;
+for (const vals of amortInputs) {
+  for (const opts of [undefined, { html: true }]) {
+    const gotE = engine.resolveBody(AMORT, Object.assign({}, vals), opts);
+    const gotM = mobile.resolveBody(AMORT, Object.assign({}, vals), opts);
+    if (gotM !== gotE) {
+      fail('amortization drift for ' + JSON.stringify(vals) +
+        '\n  engine: ' + JSON.stringify(gotE) + '\n  mobile: ' + JSON.stringify(gotM));
+    }
+    if (/NaN|Infinity|undefined/.test(gotE)) fail('amortization printed a broken number for ' + JSON.stringify(vals));
+    amortOk++;
+  }
+}
+for (const [l, y, r, k] of [[1000, 1, 5, 12], [10000, 3, 5, 1], [123456.78, 7, 4.37, 2], [999.99, 30, 7.25, 12], [1, 0.25, 9, 12]]) {
+  const res = engine.sbAmortization(l, r, y, k);
+  if (!res.ok || res.rows.length !== Math.round(y * k) || res.rows[res.rows.length - 1][4] !== 0) {
+    fail('amortization does not close at 0.00 for ' + [l, y, r, k]);
+  }
+  const owed = res.rows.reduce((sum, row) => sum + row[3], 0);
+  if (Math.abs(owed - l) > 0.005) fail('amortization repays ' + owed + ' of ' + l);
+  const i = r / 100 / k;
+  const plain = l * i / (1 - Math.pow(1 + i, -(y * k)));
+  if (Math.abs(res.payment - plain) > 0.005) fail('amortization payment ' + res.payment + ' is not ' + plain);
+}
+for (const [vals, want] of [
+  [{ L: '1000', Y: '1', R: '0', F: 'Yearly' }, 'Amortization: the rate must be above 0%. A loan with no interest has nothing to split.'],
+  [{ L: '', Y: '1', R: '5', F: 'Yearly' }, 'Amortization: enter the loan amount.'],
+]) {
+  const got = engine.resolveBody(AMORT, vals);
+  if (got !== want) fail('amortization sentence: ' + JSON.stringify(got));
+}
+if (engine.extractFields(AMORT).length !== 0 || mobile.extractFields(AMORT).length !== 0) {
+  fail('an {amortization:} token must not become a field of its own');
+}
+console.log('OK Loan amortization passed all ' + amortOk + ' engine = mobile cases');
+
 let expOk = 0;
 for (const [body, vals] of expansionCases) {
   const gotE = engine.resolveBody(body, Object.assign({}, vals));

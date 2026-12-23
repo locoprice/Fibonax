@@ -196,8 +196,24 @@ export function ExampleBox({ children }: { children: ReactNode }) {
 }
 
 /** The printed answer inside an `ExampleBox` sentence. */
-export function ExampleResult({ children }: { children: ReactNode }) {
-  return <span className="font-mono font-semibold text-primary">{children}</span>;
+export function ExampleResult({
+  children,
+  multiline = false,
+}: {
+  children: ReactNode;
+  /** A table of several lines: kept as lines, and wrapped when wide. */
+  multiline?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        'font-mono font-semibold text-primary',
+        multiline && 'mt-1 block whitespace-pre-wrap break-words',
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** Exactly what lands in the body. */

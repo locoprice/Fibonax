@@ -43,6 +43,12 @@ const COPY: Record<InterestKind, { description: string; numbers: string }> = {
     numbers:
       'Payment, rate % a period and number of periods. Each one is a box you fill in. The payments are equal, each made at the end of its period, and the rate is for one period: for monthly payments, the monthly rate.',
   },
+  amortization: {
+    description:
+      'Numbers filled in when the snippet expands. A table prints with one line for each payment: the payment, the interest, the part of the loan repaid and what is still owed.',
+    numbers:
+      'Loan amount, years, rate % a year and how often the payments are made. Payments start on yearly: pick twice a year, quarterly or monthly instead. The payments are equal, and the last one is adjusted by a few cents so that nothing is owed at the end.',
+  },
 };
 
 interface FormInterestDialogProps {
@@ -167,19 +173,21 @@ export function FormInterestDialog({
         <span className={SECTION_LABEL}>Numbers</span>
         <p className="text-sm text-ink">{COPY[kind].numbers}</p>
         <p className={HINT}>
-          An empty, zero or negative box prints no answer instead of a wrong one.
+          {kind === 'amortization'
+            ? 'An empty box, a zero or negative number, or a rate of 0 prints a short message saying what to fix.'
+            : 'An empty, zero or negative box prints no answer instead of a wrong one.'}
         </p>
       </div>
 
       {example && (
         <ExampleBox>
-          With {listAnd(example.filled)} filled in, the line prints{' '}
-          <ExampleResult>{example.printed}</ExampleResult>
+          With {listAnd(example.filled)} filled in, {kind === 'amortization' ? 'it' : 'the line'} prints{' '}
+          <ExampleResult multiline={kind === 'amortization'}>{example.printed}</ExampleResult>
         </ExampleBox>
       )}
 
       <MoreOptions>
-        <RoundingControl value={decimals} onChange={setDecimals} />
+        {kind !== 'amortization' && <RoundingControl value={decimals} onChange={setDecimals} />}
         <BoxNames
           labels={spec.roles}
           names={names}

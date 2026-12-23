@@ -374,7 +374,7 @@ const FORMULA_REMOVE = {
 // the way the field toggles above read. A new formula is one entry here. The
 // Calculator's By hand is the engine's own vocabulary
 // (extension/formula-engine.js: FUNS, safeEval), for anything no window writes.
-type FormulaWindow = 'price' | 'calculator' | 'simple' | 'compound' | 'annuity';
+type FormulaWindow = 'price' | 'calculator' | 'simple' | 'compound' | 'annuity' | 'amortization';
 
 const MATH_FORMULAS: readonly {
   label: string;
@@ -409,11 +409,12 @@ const MATH_FORMULAS: readonly {
   {
     label: 'Interest',
     description:
-      'Interest on a principal, or what a run of equal payments is worth today, from numbers filled in when the snippet expands. Prints the working and the answers.',
+      'Interest on a principal, what a run of equal payments is worth today, or the schedule of a loan, from numbers filled in when the snippet expands. Prints the working and the answers.',
     actions: [
       { window: 'simple', label: 'Simple interest' },
       { window: 'compound', label: 'Compound interest' },
       { window: 'annuity', label: 'Present value' },
+      { window: 'amortization', label: 'Amortization' },
     ],
     fields: [
       { label: 'Simple',
@@ -422,6 +423,8 @@ const MATH_FORMULAS: readonly {
         hint: 'The final amount and the interest earned, added 12 times a year unless changed: 1000 × (1 + 5% / 12)^(12 × 3) = 1161.47 (+161.47).' },
       { label: 'Present value',
         hint: 'What equal payments, each made at the end of its period, are worth today: 100 × (1 - (1 + 5%)^-10) / 5% = 772.17.' },
+      { label: 'Amortization',
+        hint: 'A table of a loan repaid in equal payments, yearly unless changed: one line for each payment with the payment, the interest, the part repaid and what is still owed. The last payment is adjusted so the balance ends at 0.00.' },
       FORMULA_REMOVE,
     ],
   },
@@ -3101,7 +3104,7 @@ export function NewSnippetDialog() {
               onSave={saveFormula}
             />
 
-            {(['simple', 'compound', 'annuity'] as const).map((kind) => (
+            {(['simple', 'compound', 'annuity', 'amortization'] as const).map((kind) => (
               <FormInterestDialog
                 key={kind}
                 kind={kind}
