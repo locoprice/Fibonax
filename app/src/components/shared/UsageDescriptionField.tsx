@@ -1,5 +1,7 @@
 import { useRef, useId } from 'react';
+import { Info } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip } from '@/components/ui/tooltip';
 import { USAGE_DESCRIPTION_MAX } from '@/lib/usageDescription';
 import { cn } from '@/lib/utils';
 
@@ -7,9 +9,9 @@ import { cn } from '@/lib/utils';
  * The "Usage description" setting in the snippet and the prompt editors: one
  * switch, off until a note exists, and one short box that appears when it is on.
  * It is one component for both editors (the same wording pattern, the same
- * behaviour), as the three sections ask. The field-instruction pattern is the
- * one WordPress Advanced Custom Fields uses: a label, one line that says what
- * the field is for, then the box.
+ * behaviour), as the three sections ask. What the field is for lives behind an
+ * info tooltip beside the label (matching the editor sidebar's section hints),
+ * keeping the row compact while still describing the switch for screen readers.
  *
  * `value` null means "no note": the switch is off and nothing is saved.
  * Turning the switch on opens an empty box (''), and a note left empty is
@@ -50,6 +52,7 @@ export function UsageDescriptionField({
   const areaId = `${uid}-text`;
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const on = value !== null;
+  const hint = `A short note on when to use this ${noun}. It shows on the ${noun} for you and your team.`;
 
   function toggle(next: boolean) {
     onChange(next ? '' : null);
@@ -60,14 +63,27 @@ export function UsageDescriptionField({
 
   return (
     <div className={className}>
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1.5">
           <label htmlFor={switchId} className={cn(labelClassName, 'mb-0')}>
             Usage description <span className="font-normal text-ink-subtle">· optional</span>
           </label>
-          <p id={hintId} className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-            A short note on when to use this {noun}. It shows on the {noun} for you and your team.
-          </p>
+          <Tooltip
+            label={hint}
+            placement="top"
+            className="inline-flex shrink-0 items-center"
+          >
+            <button
+              type="button"
+              aria-label="About usage description"
+              className="inline-flex items-center rounded-full text-ink-subtle transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <Info className="h-3 w-3" aria-hidden />
+            </button>
+          </Tooltip>
+          <span id={hintId} className="sr-only">
+            {hint}
+          </span>
         </div>
         <Switch
           id={switchId}
@@ -75,7 +91,6 @@ export function UsageDescriptionField({
           onChange={toggle}
           disabled={disabled}
           aria-describedby={hintId}
-          className="mt-0.5"
         />
       </div>
 

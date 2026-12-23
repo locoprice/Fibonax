@@ -133,8 +133,10 @@ type Box = [number, number, number, number];
 const VIEW = { x: 230, y: 128, w: 540, h: 572 };
 const HUB_RADIUS = 9;
 /** Brightness of the mesh by depth band: dimmer where the surface curves away. */
-const BAND = [0.45, 0.65, 0.85, 1];
-const GLOW_REACH = 78;
+const BAND = [0.42, 0.62, 0.82, 1];
+const GLOW_REACH = 76;
+/** Batched luminance levels for smooth cortex luminescence under moving Brains. */
+const GLOW_STEPS = 6;
 /** More Brains than this and a label is the name alone: the panel beside the picture has the counts. */
 const ROOMY = 8;
 /** How quickly a highlight fades in or out, per second. */
@@ -143,9 +145,16 @@ const FADE_RATE = 10;
 const RING_REACH = 560;
 /** The soft edge of the wave of light running through the brain. */
 const WAVE_EDGE = 80;
+/** Cap on ambient synaptic walkers so the cortex feels alive without visual noise. */
+const MAX_WALKERS = 6;
+/** Seconds between calm ambient telemetry pulses from hub to Brain. */
+const PULSE_INTERVAL = 2.2;
+/** Seconds per subtle holographic scan sweep across the cortex. */
+const SCAN_PERIOD = 9.5;
 
 const rgba = (rgb: string, alpha: number): string => `rgba(${rgb},${alpha})`;
 const mix = (from: number, to: number, amount: number): number => from + (to - from) * amount;
+const easeInOutQuad = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const plural = (count: number): string => `${count} ${count === 1 ? 'item' : 'items'}`;
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const overlaps = (x0: number, y0: number, x1: number, y1: number, box: Box): boolean =>
@@ -237,7 +246,7 @@ export function createAtlasRenderer(
   }
 
   function spawnPulse(to: Spot): void {
-    pulses.push({ from: hub, to, t: 0, speed: 0.012 + Math.random() * 0.01 });
+    pulses.push({ from: hub, to, t: 0, speed: 0.72 + Math.random() * 0.22 });
   }
 
   function spawnWalker(near: Spot | null): void {
@@ -250,7 +259,14 @@ export function createAtlasRenderer(
       : meshEdges;
     const edge = pool[Math.floor(Math.random() * pool.length)];
     if (!edge) return;
-    walkers.push({ edge, from: edge.a, to: edge.b, t: 0, speed: 1.1 + Math.random() * 0.9, hops: 3 + Math.floor(Math.random() * 5) });
+    walkers.push({
+      edge,
+      from: edge.a,
+      to: edge.b,
+      t: 0,
+      speed: 0.55 + Math.random() * 0.4,
+      hops: 3 + Math.floor(Math.random() * 4),
+    });
   }
 
   function trace(poly: Pt[], close: boolean): void {
@@ -260,6 +276,35 @@ export function createAtlasRenderer(
     ctx.moveTo(first[0], first[1]);
     for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i]![0], poly[i]![1]);
     if (close) ctx.closePath();
+  }
+
+  function roundedRect(x: number, y: number, w: number, h: number, r: number): void {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  /** Segmented circular HUD ring — futuristic precision telemetry accent. */
+  function segmentedRing(
+    cx: number,
+    cy: number,
+    radius: number,
+    segments: number,
+    arcSpan: number,
+    rotation: number,
+  ): void {
+    const step = (Math.PI * 2) / segments;
+    for (let s = 0; s < segments; s++) {
+      const start = rotation + s * step;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, start, start + arcSpan);
+      ctx.stroke();
+    }
   }
 
   /** Points the camera: during the opening everything is drawn larger, about the hub. */
@@ -279,16 +324,40 @@ export function createAtlasRenderer(
     return ctx.measureText(text).width;
   }
 
-  /** Text on a strip of the ground colour, so it reads over the mesh. */
-  function label(text: string, x: number, y: number, size: number, colour: string, weight = 500, backing = 0.74): void {
+  /** Glassmorphic rounded HUD pill with hairline border, keeping labels crisp over the mesh. */
+  function hudPill(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    backing: number,
+    borderColour: string,
+  ): void {
+    roundedRect(x - w / 2, y - h / 2, w, h, px(4));
+    ctx.fillStyle = rgba(ground, backing);
+    ctx.fill();
+    ctx.lineWidth = px(0.8);
+    ctx.strokeStyle = borderColour;
+    ctx.stroke();
+  }
+
+  /** Single-line HUD label tag (used for the central FIBONAX hub). */
+  function label(
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    colour: string,
+    weight = 500,
+    backing = 0.78,
+    border = rgba(fibre, 0.24),
+  ): void {
     ctx.font = font(size, weight);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const w = ctx.measureText(text).width;
-    const h = px(size) * 1.35;
-    const pad = px(4);
-    ctx.fillStyle = rgba(ground, backing);
-    ctx.fillRect(x - w / 2 - pad, y - h / 2, w + pad * 2, h);
+    const w = ctx.measureText(text).width + px(12);
+    const h = px(size) * 1.65;
+    hudPill(x, y, w, h, backing, border);
     ctx.fillStyle = colour;
     ctx.fillText(text, x, y);
   }
@@ -330,18 +399,44 @@ export function createAtlasRenderer(
     ctx.scale(scale, scale);
     aim();
 
-    // Scanner-bed grid.
+    // Spatial HUD grid: radially vignetted so edges dissolve cleanly into space,
+    // paired with whisper-faint concentric range rings centred on the Fibonax hub.
     ctx.globalAlpha = opening.grid;
-    ctx.strokeStyle = rgba(glow, 0.035);
-    ctx.lineWidth = px(1);
+    const gridFade = ctx.createRadialGradient(hub.x, hub.y, 40, hub.x, hub.y, 380);
+    gridFade.addColorStop(0, rgba(glow, 0.042));
+    gridFade.addColorStop(0.65, rgba(glow, 0.02));
+    gridFade.addColorStop(1, rgba(glow, 0));
+    ctx.strokeStyle = gridFade;
+    ctx.lineWidth = px(0.8);
     ctx.beginPath();
-    for (let x = -300; x <= 1300; x += 50) {
-      ctx.moveTo(x, -300);
-      ctx.lineTo(x, 1300);
+    for (let x = 150; x <= 850; x += 50) {
+      ctx.moveTo(x, 80);
+      ctx.lineTo(x, 760);
     }
-    for (let y = -300; y <= 1300; y += 50) {
-      ctx.moveTo(-300, y);
-      ctx.lineTo(1300, y);
+    for (let y = 100; y <= 750; y += 50) {
+      ctx.moveTo(150, y);
+      ctx.lineTo(850, y);
+    }
+    ctx.stroke();
+
+    // Faint concentric HUD calibration rings and cardinal micro-ticks.
+    ctx.strokeStyle = rgba(glow, 0.05);
+    ctx.lineWidth = px(0.75);
+    for (const range of [100, 175, 245]) {
+      ctx.beginPath();
+      ctx.arc(hub.x, hub.y, range, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const tickInner = 239;
+    const tickOuter = 251;
+    ctx.strokeStyle = rgba(spark, 0.09);
+    ctx.beginPath();
+    for (let a = 0; a < 4; a++) {
+      const ang = (a * Math.PI) / 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      ctx.moveTo(hub.x + tickInner * ca, hub.y + tickInner * sa);
+      ctx.lineTo(hub.x + tickOuter * ca, hub.y + tickOuter * sa);
     }
     ctx.stroke();
 
@@ -349,19 +444,19 @@ export function createAtlasRenderer(
     // with the ears. All three fade to nothing just below the brain.
     ctx.globalAlpha = opening.head;
     const headLight = ctx.createLinearGradient(0, 142, 0, 700);
-    headLight.addColorStop(0, rgba(glow, 0.03));
-    headLight.addColorStop(0.45, rgba(glow, 0.055));
+    headLight.addColorStop(0, rgba(glow, 0.025));
+    headLight.addColorStop(0.45, rgba(glow, 0.048));
     headLight.addColorStop(1, rgba(glow, 0));
     trace(scene.head, true);
     ctx.fillStyle = headLight;
     ctx.fill();
     const skin = (y: number): number =>
       (0.3 + 0.7 * Math.min(1, Math.max(0, (y - 150) / 480))) * Math.min(1, Math.max(0, (700 - y) / 90));
-    ctx.lineWidth = px(0.8);
+    ctx.lineWidth = px(0.7);
     for (const [a, b] of scene.faceEdges) {
       const A = scene.facePts[a]!;
       const B = scene.facePts[b]!;
-      ctx.strokeStyle = rgba(spark, 0.09 * skin((A.y + B.y) / 2));
+      ctx.strokeStyle = rgba(spark, 0.065 * skin((A.y + B.y) / 2));
       ctx.beginPath();
       ctx.moveTo(A.x, A.y);
       ctx.lineTo(B.x, B.y);
@@ -369,17 +464,17 @@ export function createAtlasRenderer(
     }
     for (const p of scene.facePts) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, px(1.1), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(mesh, 0.3 * skin(p.y));
+      ctx.arc(p.x, p.y, px(0.95), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(mesh, 0.22 * skin(p.y));
       ctx.fill();
     }
     const headLine = ctx.createLinearGradient(0, 142, 0, 700);
-    headLine.addColorStop(0, rgba(fibre, 0.14));
-    headLine.addColorStop(0.55, rgba(fibre, 0.34));
-    headLine.addColorStop(0.84, rgba(fibre, 0.42));
+    headLine.addColorStop(0, rgba(fibre, 0.12));
+    headLine.addColorStop(0.55, rgba(fibre, 0.28));
+    headLine.addColorStop(0.84, rgba(fibre, 0.34));
     headLine.addColorStop(1, rgba(fibre, 0));
     trace(scene.head, true);
-    ctx.lineWidth = px(1.2);
+    ctx.lineWidth = px(1.1);
     ctx.strokeStyle = headLine;
     ctx.stroke();
     ctx.globalAlpha = 1;
@@ -410,11 +505,12 @@ export function createAtlasRenderer(
       }
       ctx.lineCap = 'butt';
     };
-    // Neural mesh, one stroke per lobe and depth band.
+    // Neural mesh, one stroke per lobe and depth band — kept crisp and
+    // understated so the orbital telemetry reads cleanly above it.
     const strokeMesh = (key: RegionKey): void => {
-      ctx.lineWidth = px(0.8);
+      ctx.lineWidth = px(0.75);
       for (let band = 0; band < 4; band++) {
-        ctx.strokeStyle = rgba(glow, mix(0.17, 0.11, focusLevel) * BAND[band]!);
+        ctx.strokeStyle = rgba(glow, mix(0.115, 0.07, focusLevel) * BAND[band]!);
         ctx.beginPath();
         for (const e of scene.edgesByRegion[key]) {
           if (e.band !== band) continue;
@@ -426,10 +522,10 @@ export function createAtlasRenderer(
         ctx.stroke();
       }
     };
-    // Mesh nodes, with a slow shimmer.
+    // Mesh nodes, with a calm slow shimmer.
     const dotMesh = (key: RegionKey): void => {
-      const base = mix(0.6, 0.42, focusLevel);
-      const r = px(key === 'cb' ? 1.1 : 1.4);
+      const base = mix(0.36, 0.22, focusLevel);
+      const r = px(key === 'cb' ? 0.95 : 1.15);
       for (let band = 0; band < 4; band++) {
         ctx.fillStyle = rgba(mesh, base * BAND[band]!);
         ctx.beginPath();
@@ -443,15 +539,15 @@ export function createAtlasRenderer(
       ctx.fillStyle = rgba(glow, base * 0.35);
       ctx.beginPath();
       for (const p of scene.ptsByRegion[key]) {
-        if (Math.sin(time * 1.3 + p.pulse) > 0.96) {
-          ctx.moveTo(p.x + r * 2.6, p.y);
-          ctx.arc(p.x, p.y, r * 2.6, 0, Math.PI * 2);
+        if (Math.sin(time * 0.85 + p.pulse) > 0.975) {
+          ctx.moveTo(p.x + r * 2.2, p.y);
+          ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2);
         }
       }
       ctx.fill();
     };
-    // Where a Brain passes, the tissue around it lights up: four brightness
-    // levels, strongest right under the planet.
+    // Where a Brain passes, the tissue around it softly illuminates across 6
+    // smooth steps so edges never pop harshly as Brains glide.
     for (let i = 0; i < meshPts.length; i++) {
       const p = meshPts[i]!;
       let level = 0;
@@ -464,23 +560,23 @@ export function createAtlasRenderer(
           if (w > level) level = w;
         }
       }
-      glowLevel[i] = Math.max(0, Math.min(4, Math.ceil(level * 4 - 0.2)));
+      glowLevel[i] = Math.max(0, Math.min(GLOW_STEPS, Math.round(level * GLOW_STEPS)));
     }
     const glowMesh = (stem: boolean): void => {
-      for (let level = 1; level <= 4; level++) {
-        ctx.strokeStyle = rgba(spark, 0.12 * level);
-        ctx.lineWidth = px(1);
+      for (let level = 1; level <= GLOW_STEPS; level++) {
+        ctx.strokeStyle = rgba(spark, 0.045 * level);
+        ctx.lineWidth = px(0.9);
         ctx.beginPath();
         for (const e of meshEdges) {
-          if ((e.region === 'stem') !== stem || Math.ceil((glowLevel[e.a]! + glowLevel[e.b]!) / 2) !== level) continue;
+          if ((e.region === 'stem') !== stem || Math.round((glowLevel[e.a]! + glowLevel[e.b]!) / 2) !== level) continue;
           const A = meshPts[e.a]!;
           const B = meshPts[e.b]!;
           ctx.moveTo(A.x, A.y);
           ctx.lineTo(B.x, B.y);
         }
         ctx.stroke();
-        const r = px(1.4 + level * 0.18);
-        ctx.fillStyle = rgba(mesh, 0.22 * level);
+        const r = px(1.15 + level * 0.12);
+        ctx.fillStyle = rgba(mesh, 0.095 * level);
         ctx.beginPath();
         for (let i = 0; i < meshPts.length; i++) {
           const p = meshPts[i]!;
@@ -498,13 +594,25 @@ export function createAtlasRenderer(
     trace(scene.outline, true);
     ctx.clip();
     planets.forEach((p, i) => {
-      const reach = 92;
+      const reach = 88;
       const light = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, reach);
-      light.addColorStop(0, rgba(glow, 0.12 * views[i]!.glow));
+      light.addColorStop(0, rgba(glow, 0.085 * views[i]!.glow));
       light.addColorStop(1, rgba(glow, 0));
       ctx.fillStyle = light;
       ctx.fillRect(p.x - reach, p.y - reach, reach * 2, reach * 2);
     });
+    // Subtle holographic scan wave drifting calmly through the cortex once settled.
+    if (opening.wave >= 1) {
+      const phase = (time % SCAN_PERIOD) / SCAN_PERIOD;
+      const scanY = 170 + phase * 520;
+      const scanFade = Math.sin(Math.PI * phase);
+      const scan = ctx.createLinearGradient(0, scanY - 52, 0, scanY + 52);
+      scan.addColorStop(0, rgba(glow, 0));
+      scan.addColorStop(0.5, rgba(spark, 0.045 * scanFade));
+      scan.addColorStop(1, rgba(glow, 0));
+      ctx.fillStyle = scan;
+      ctx.fillRect(280, scanY - 52, 440, 104);
+    }
     ctx.restore();
     const silhouette = (): void => {
       trace(scene.outline, true);
@@ -575,16 +683,20 @@ export function createAtlasRenderer(
       const y0 = A.y + (B.y - A.y) * tail;
       const streak = ctx.createLinearGradient(x0, y0, x, y);
       streak.addColorStop(0, rgba(glow, 0));
-      streak.addColorStop(1, rgba(spark, 0.9));
+      streak.addColorStop(1, rgba(spark, 0.65));
       ctx.strokeStyle = streak;
-      ctx.lineWidth = px(1.4);
+      ctx.lineWidth = px(1.1);
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x, y);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(x, y, px(1.8), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(mesh, 0.95);
+      ctx.arc(x, y, px(3.6), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(glow, 0.16);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, px(1.35), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(mesh, 0.85);
       ctx.fill();
     }
 
@@ -625,103 +737,140 @@ export function createAtlasRenderer(
       ctx.restore();
     }
 
-    // The golden spiral, under everything that moves: a soft glow and a line
-    // that brightens as it leaves the hub. It draws itself outwards as the atlas opens.
-    const fade = mix(1, 0.45, focusLevel);
+    // The golden spiral, under everything that moves: architectural blueprint
+    // hairline that brightens smoothly when the Fibonax hub is focused.
+    const fade = mix(1, 0.4, focusLevel);
     const spiralShown = opening.spiral < 1 ? SPIRAL.slice(0, Math.ceil(SPIRAL.length * opening.spiral)) : SPIRAL;
     if (spiralShown.length > 1) {
       trace(spiralShown, false);
-      ctx.strokeStyle = rgba(goldLight, 0.07 * fade);
-      ctx.lineWidth = px(6);
+      ctx.strokeStyle = rgba(goldLight, mix(0.04, 0.09, hubLevel) * fade);
+      ctx.lineWidth = px(4);
       ctx.stroke();
       const spiralLine = ctx.createRadialGradient(SUN[0], SUN[1], 10, SUN[0], SUN[1], FAR[1]);
-      spiralLine.addColorStop(0, rgba(goldLight, 0.34 * fade));
-      spiralLine.addColorStop(1, rgba(goldLight, 0.88 * fade));
+      spiralLine.addColorStop(0, rgba(goldLight, mix(0.14, 0.34, hubLevel) * fade));
+      spiralLine.addColorStop(1, rgba(goldLight, mix(0.36, 0.72, hubLevel) * fade));
       ctx.strokeStyle = spiralLine;
-      ctx.lineWidth = px(1.6);
+      ctx.lineWidth = px(1.1);
       ctx.stroke();
     }
     const small = scale < 0.75;
     // The Fibonacci numbers its width follows, one at each quarter turn. Left out on a small stage.
     if (!small) {
-      ctx.font = font(10, 500);
+      ctx.font = font(9.5, 500);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = rgba(goldLight, 0.62 * fade * opening.spiral ** 2);
+      ctx.fillStyle = rgba(goldLight, mix(0.36, 0.72, hubLevel) * fade * opening.spiral ** 2);
       for (const [psi, text] of QUARTERS) {
-        const [x, y] = spiralPoint(psi, px(12));
+        const [x, y] = spiralPoint(psi, px(13));
         ctx.fillText(text, x, y);
       }
     }
 
-    // Orbits: one ellipse per Brain with the hub at a focus, a mark where it
-    // meets the spiral, and behind each Brain the stretch it has just travelled.
-    // As the atlas opens, each orbit draws itself round from its Brain.
+    // Orbits: razor-sharp Kepler hairlines with the hub at a focus, subtle
+    // aphelion markers where each meets the spiral, and a sleek tapered wake.
     planets.forEach((p, i) => {
       const view = views[i]!;
       const step = steps[i]!;
       if (step.orbit <= 0) return;
       const lit = Math.max(view.focus, hubLevel);
+      if (lit > 0.04) {
+        ctx.beginPath();
+        ctx.ellipse(p.cx, p.cy, p.sa, p.sb, p.peri, -p.anomaly, -p.anomaly + Math.PI * 2 * step.orbit);
+        ctx.lineWidth = px(4);
+        ctx.strokeStyle = rgba(gold, 0.1 * lit);
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.ellipse(p.cx, p.cy, p.sa, p.sb, p.peri, -p.anomaly, -p.anomaly + Math.PI * 2 * step.orbit);
-      ctx.lineWidth = px(mix(1, 1.4, lit));
-      ctx.strokeStyle = rgba(gold, mix(mix(0.06, 0.3, view.lit), 0.7, lit));
+      ctx.lineWidth = px(mix(0.75, 1.25, lit));
+      ctx.strokeStyle = rgba(gold, mix(mix(0.035, 0.13, view.lit), 0.65, lit));
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(p.fx, p.fy, px(mix(2.2, 3, lit)), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(goldLight, mix(0.15, 0.95, view.lit) * step.orbit);
+      ctx.arc(p.fx, p.fy, px(mix(1.5, 2.4, lit)), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(goldLight, mix(mix(0.08, 0.28, view.lit), 0.85, lit) * step.orbit);
       ctx.fill();
       const trail = view.lit * step.settle;
       if (trail < 0.02) return;
-      const span = 72 / ((p.sa + p.sb) / 2);
-      ctx.lineWidth = px(2);
-      for (let k = 0; k < 12; k++) {
+      const span = 48 / ((p.sa + p.sb) / 2);
+      const segs = 16;
+      const maxAlpha = mix(0.36, 0.68, lit);
+      for (let k = 0; k < segs; k++) {
+        const frac = 1 - k / segs;
         ctx.beginPath();
-        ctx.ellipse(p.cx, p.cy, p.sa, p.sb, p.peri, -p.anomaly + (span * k) / 12, -p.anomaly + (span * (k + 1)) / 12 + 0.004);
-        ctx.strokeStyle = rgba(goldLight, 0.8 * (1 - k / 12) * trail);
+        ctx.ellipse(
+          p.cx,
+          p.cy,
+          p.sa,
+          p.sb,
+          p.peri,
+          -p.anomaly + (span * k) / segs,
+          -p.anomaly + (span * (k + 1)) / segs + 0.004,
+        );
+        ctx.lineWidth = px(0.3 + 1.0 * frac);
+        ctx.strokeStyle = rgba(goldLight, maxAlpha * frac * frac * trail);
         ctx.stroke();
       }
     });
-    // The link to the hub, drawn for the Brains in play.
+    // The link to the hub, drawn as a clean gradient telemetry beam for Brains in play.
     planets.forEach((p, i) => {
       const link = views[i]!.link * steps[i]!.grow;
       if (link < 0.02) return;
+      const beam = ctx.createLinearGradient(hub.x, hub.y, p.x, p.y);
+      beam.addColorStop(0, rgba(fibre, 0.35 * link));
+      beam.addColorStop(0.5, rgba(gold, 0.55 * link));
+      beam.addColorStop(1, rgba(goldLight, 0.82 * link));
       ctx.beginPath();
       ctx.moveTo(hub.x, hub.y);
       ctx.lineTo(p.x, p.y);
-      ctx.lineWidth = px(1.6);
-      ctx.strokeStyle = rgba(gold, 0.8 * link);
+      ctx.lineWidth = px(4);
+      ctx.strokeStyle = rgba(gold, 0.1 * link);
+      ctx.stroke();
+      ctx.lineWidth = px(1.25);
+      ctx.strokeStyle = beam;
       ctx.stroke();
     });
-    // Gold packets travelling from the hub out to a Brain.
+    // Sleek directional telemetry streaks travelling smoothly from the hub to a Brain.
     for (let i = pulses.length - 1; i >= 0; i--) {
       const pulse = pulses[i]!;
-      pulse.t += pulse.speed * dt * 60;
+      pulse.t += pulse.speed * dt;
       if (pulse.t >= 1) {
         pulses.splice(i, 1);
         continue;
       }
-      const x = pulse.from.x + (pulse.to.x - pulse.from.x) * pulse.t;
-      const y = pulse.from.y + (pulse.to.y - pulse.from.y) * pulse.t;
+      const u = easeInOutQuad(pulse.t);
+      const u0 = Math.max(0, u - 0.16);
+      const fadeEnd = Math.min(1, pulse.t * 8) * Math.min(1, (1 - pulse.t) * 6);
+      const x = pulse.from.x + (pulse.to.x - pulse.from.x) * u;
+      const y = pulse.from.y + (pulse.to.y - pulse.from.y) * u;
+      const x0 = pulse.from.x + (pulse.to.x - pulse.from.x) * u0;
+      const y0 = pulse.from.y + (pulse.to.y - pulse.from.y) * u0;
+      const streak = ctx.createLinearGradient(x0, y0, x, y);
+      streak.addColorStop(0, rgba(gold, 0));
+      streak.addColorStop(1, rgba(goldLight, 0.85 * fadeEnd));
+      ctx.strokeStyle = streak;
+      ctx.lineWidth = px(1.4);
       ctx.beginPath();
-      ctx.arc(x, y, px(2.2), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(gold, 1);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, px(4.5), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(gold, 0.18 * fadeEnd);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(x, y, px(6), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(gold, 0.18);
+      ctx.arc(x, y, px(1.6), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(goldLight, 0.95 * fadeEnd);
       ctx.fill();
     }
 
-    // The hub: the sun every Brain circles. As the atlas opens it lights up
-    // with a flash, and a ring of light leaves it.
+    // The hub: precision holographic core with counter-rotating calibration arcs.
     const hubAlpha = mix(1, 0.3, itemLevel);
-    const hubR = (unit(HUB_RADIUS) + px(2.5) * hubLevel) * opening.hub;
+    const hubR = (unit(HUB_RADIUS) + px(2) * hubLevel) * opening.hub;
     if (opening.flash > 0.01) {
       const reach = unit(HUB_RADIUS) * 16;
       const flash = ctx.createRadialGradient(hub.x, hub.y, 0, hub.x, hub.y, reach);
-      flash.addColorStop(0, rgba(fibre, 0.6 * opening.flash));
-      flash.addColorStop(0.3, rgba(spark, 0.18 * opening.flash));
+      flash.addColorStop(0, rgba(fibre, 0.55 * opening.flash));
+      flash.addColorStop(0.3, rgba(spark, 0.16 * opening.flash));
       flash.addColorStop(1, rgba(spark, 0));
       ctx.beginPath();
       ctx.arc(hub.x, hub.y, reach, 0, Math.PI * 2);
@@ -732,67 +881,96 @@ export function createAtlasRenderer(
       const radius = Math.max(hubR, opening.ringReach * RING_REACH);
       ctx.beginPath();
       ctx.arc(hub.x, hub.y, radius, 0, Math.PI * 2);
-      ctx.lineWidth = px(14);
-      ctx.strokeStyle = rgba(spark, 0.08 * opening.ringAlpha);
+      ctx.lineWidth = px(10);
+      ctx.strokeStyle = rgba(spark, 0.06 * opening.ringAlpha);
       ctx.stroke();
-      ctx.lineWidth = px(1.5);
-      ctx.strokeStyle = rgba(fibre, 0.55 * opening.ringAlpha);
+      ctx.lineWidth = px(1.2);
+      ctx.strokeStyle = rgba(fibre, 0.48 * opening.ringAlpha);
       ctx.stroke();
     }
-    const corona = ctx.createRadialGradient(hub.x, hub.y, hubR, hub.x, hub.y, hubR * 5);
-    corona.addColorStop(0, rgba(fibre, 0.45 * hubAlpha));
-    corona.addColorStop(1, rgba(fibre, 0));
+    const corona = ctx.createRadialGradient(hub.x, hub.y, hubR * 0.6, hub.x, hub.y, hubR * 4.6);
+    corona.addColorStop(0, rgba(fibre, 0.38 * hubAlpha));
+    corona.addColorStop(0.38, rgba(glow, 0.14 * hubAlpha));
+    corona.addColorStop(1, rgba(glow, 0));
     ctx.beginPath();
-    ctx.arc(hub.x, hub.y, hubR * 5, 0, Math.PI * 2);
+    ctx.arc(hub.x, hub.y, hubR * 4.6, 0, Math.PI * 2);
     ctx.fillStyle = corona;
     ctx.fill();
+    // Counter-rotating segmented telemetry rings around the Fibonax core.
+    ctx.lineWidth = px(0.85);
+    ctx.strokeStyle = rgba(fibre, mix(0.34, 0.72, hubLevel) * hubAlpha);
+    segmentedRing(hub.x, hub.y, hubR + px(5.5), 3, 1.25, time * 0.22);
+    ctx.lineWidth = px(0.7);
+    ctx.strokeStyle = rgba(spark, mix(0.18, 0.52, hubLevel) * hubAlpha);
+    segmentedRing(hub.x, hub.y, hubR + px(10), 3, 0.9, -time * 0.14 + 0.6);
+    // Contrast moat + luminous 3D-shaded holographic sphere core.
     ctx.beginPath();
-    ctx.arc(hub.x, hub.y, hubR + px(7) + Math.sin(time * 1.6) * px(1.5), 0, Math.PI * 2);
-    ctx.strokeStyle = rgba(fibre, 0.4 * hubAlpha);
-    ctx.lineWidth = px(1);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(hub.x, hub.y, hubR + px(1.6), 0, Math.PI * 2);
-    ctx.fillStyle = rgba(ground, 0.9 * hubAlpha);
+    ctx.arc(hub.x, hub.y, hubR + px(1.4), 0, Math.PI * 2);
+    ctx.fillStyle = rgba(ground, 0.92 * hubAlpha);
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(hub.x, hub.y, hubR, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(fibre, hubAlpha);
-    ctx.fill();
+    if (hubR > 0.1) {
+      const coreGrad = ctx.createRadialGradient(
+        hub.x - hubR * 0.28,
+        hub.y - hubR * 0.28,
+        hubR * 0.08,
+        hub.x,
+        hub.y,
+        hubR,
+      );
+      coreGrad.addColorStop(0, rgba(fibre, hubAlpha));
+      coreGrad.addColorStop(0.62, rgba(mesh, 0.95 * hubAlpha));
+      coreGrad.addColorStop(1, rgba(spark, 0.88 * hubAlpha));
+      ctx.beginPath();
+      ctx.arc(hub.x, hub.y, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = coreGrad;
+      ctx.fill();
+      ctx.lineWidth = px(0.75);
+      ctx.strokeStyle = rgba(fibre, 0.75 * hubAlpha);
+      ctx.stroke();
+    }
     // Its name fades out while a Brain passes over it and comes back after, so
     // the two never fight for the same spot. A small stage leaves it out.
-    const nameSize = small ? 10 : 12;
-    const hubLabelY = hub.y - hubR - px(16);
-    const hubLabelW = textWidth('FIBONAX', nameSize + 1) + px(8);
-    const hubPad = hubR + px(8);
+    const nameSize = small ? 9.5 : 10.5;
+    const hubLabelY = hub.y - hubR - px(20);
+    const hubLabelW = textWidth('FIBONAX', nameSize + 0.5) + px(12);
+    const hubPad = hubR + px(11);
     let room = 1;
     for (const p of planets) {
       room = Math.min(room, (Math.hypot(p.x - hub.x, p.y - hubLabelY) - unit(p.reach) - px(14)) / px(16));
     }
     room *= opening.spiral;
     if (!small && room > 0) {
-      label('FIBONAX', hub.x, hubLabelY, nameSize + 1, rgba(fibre, mix(0.95, 0.3, itemLevel) * room), 500, 0.74 * room);
+      label(
+        'FIBONAX',
+        hub.x,
+        hubLabelY,
+        nameSize + 0.5,
+        rgba(fibre, mix(0.9, 0.3, itemLevel) * room),
+        500,
+        0.78 * room,
+        rgba(fibre, mix(0.26, 0.65, hubLevel) * room),
+      );
     }
 
-    // Brains: planets, each with the rings its moons travel on. The Brain in
-    // play draws a line to each of its items, the way a note links to its own.
+    // Brains: sculpted luminous orbital nodes with hairline moon rings and
+    // a precision target reticle when focused.
     planets.forEach((p, i) => {
       const view = views[i]!;
       const step = steps[i]!;
       if (step.grow <= 0) return;
       const alpha = mix(0.2, 1, view.lit);
-      const r = (unit(p.r) + px(2.5) * view.focus) * step.grow;
-      ctx.lineWidth = px(0.7);
-      ctx.strokeStyle = rgba(spark, mix(mix(0.03, 0.12, view.lit), 0.32, view.focus) * step.moons);
+      const r = (unit(p.r) + px(2) * view.focus) * step.grow;
+      ctx.lineWidth = px(0.55);
+      ctx.strokeStyle = rgba(spark, mix(mix(0.025, 0.085, view.lit), 0.32, view.focus) * step.moons);
       for (const ring of p.rings) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, unit(ring), 0, Math.PI * 2);
         ctx.stroke();
       }
       if (p.belt) {
-        ctx.setLineDash([px(1.5), px(3)]);
-        ctx.lineWidth = px(1.6);
-        ctx.strokeStyle = rgba(spark, mix(0.06, 0.45, view.lit) * Math.min(1, step.moons));
+        ctx.setLineDash([px(1.2), px(3)]);
+        ctx.lineWidth = px(1.2);
+        ctx.strokeStyle = rgba(spark, mix(0.05, 0.28, view.lit) * Math.min(1, step.moons));
         ctx.beginPath();
         ctx.arc(p.x, p.y, unit(p.belt), 0, Math.PI * 2);
         ctx.stroke();
@@ -800,8 +978,8 @@ export function createAtlasRenderer(
       }
       const links = view.focus * step.moons;
       if (links > 0.02) {
-        ctx.lineWidth = px(0.9);
-        ctx.strokeStyle = rgba(spark, 0.45 * links);
+        ctx.lineWidth = px(0.75);
+        ctx.strokeStyle = rgba(spark, 0.42 * links);
         ctx.beginPath();
         for (const moon of p.moons) {
           ctx.moveTo(p.x, p.y);
@@ -810,7 +988,7 @@ export function createAtlasRenderer(
         ctx.stroke();
       }
       if (pivot?.kind === 'item' && pivot.planet === p) {
-        ctx.lineWidth = px(1.2);
+        ctx.lineWidth = px(1.1);
         ctx.strokeStyle = rgba(spark, 0.8);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -818,56 +996,89 @@ export function createAtlasRenderer(
         ctx.stroke();
       }
       if (view.lit > 0.02) {
-        const halo = ctx.createRadialGradient(p.x, p.y, r, p.x, p.y, r * 4);
-        halo.addColorStop(0, rgba(gold, 0.4 * view.lit));
+        const halo = ctx.createRadialGradient(p.x, p.y, r * 0.8, p.x, p.y, r * 3.1);
+        halo.addColorStop(0, rgba(gold, mix(0.25, 0.48, view.focus) * view.lit));
         halo.addColorStop(1, rgba(gold, 0));
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r * 4, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, r * 3.1, 0, Math.PI * 2);
         ctx.fillStyle = halo;
         ctx.fill();
       }
-      // Landing: a ripple spreads out from the Brain as it reaches its orbit.
+      // Subtle precision collar ring around each Brain orb.
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + px(2.6), 0, Math.PI * 2);
+      ctx.lineWidth = px(0.65);
+      ctx.strokeStyle = rgba(goldLight, mix(0.24, 0.72, view.focus) * alpha);
+      ctx.stroke();
+      // Rotating segmented target reticle when this Brain is hovered or selected.
+      if (view.focus > 0.02) {
+        ctx.lineWidth = px(0.9);
+        ctx.strokeStyle = rgba(goldLight, 0.68 * view.focus);
+        segmentedRing(p.x, p.y, r + px(6), 3, 1.05, time * 0.45 + i);
+      }
+      // Landing: a delicate ripple spreads out from the Brain as it reaches its orbit.
       if (step.ripple > 0) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r + px(3) + unit(26) * step.ripple, 0, Math.PI * 2);
-        ctx.lineWidth = px(1.2);
-        ctx.strokeStyle = rgba(goldLight, 0.7 * (1 - step.ripple));
+        ctx.arc(p.x, p.y, r + px(3) + unit(24) * step.ripple, 0, Math.PI * 2);
+        ctx.lineWidth = px(1);
+        ctx.strokeStyle = rgba(goldLight, 0.6 * (1 - step.ripple));
         ctx.stroke();
       }
+      // Contrast moat + 3D-shaded spherical golden orb.
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + px(1.6), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, r + px(1.3), 0, Math.PI * 2);
       ctx.fillStyle = rgba(ground, 0.9 * alpha);
       ctx.fill();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(gold, alpha);
-      ctx.fill();
+      if (r > 0.1) {
+        const orb = ctx.createRadialGradient(
+          p.x - r * 0.3,
+          p.y - r * 0.3,
+          r * 0.08,
+          p.x,
+          p.y,
+          r,
+        );
+        orb.addColorStop(0, rgba(goldLight, alpha));
+        orb.addColorStop(0.55, rgba(gold, alpha));
+        orb.addColorStop(1, rgba(gold, 0.76 * alpha));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = orb;
+        ctx.fill();
+        ctx.lineWidth = px(0.65);
+        ctx.strokeStyle = rgba(goldLight, 0.55 * alpha);
+        ctx.stroke();
+      }
     });
-    // Items: moons.
+    // Items: luminous satellite moons with delicate cyan bloom.
     planets.forEach((p, i) => {
       const view = views[i]!;
       const out = Math.min(1.15, steps[i]!.moons);
       if (out <= 0.01) return;
       for (const moon of p.moons) {
         const picked = pivot?.kind === 'item' && pivot.moon === moon;
-        const alpha = picked ? 1 : mix(0.18, 1, view.moonsLit);
-        const r = (unit(2.1) + (picked ? px(1.8) : 0)) * out;
+        const alpha = picked ? 1 : mix(0.16, 0.92, view.moonsLit);
+        const r = (unit(1.9) + (picked ? px(1.6) : 0)) * out;
+        if (alpha > 0.3) {
+          ctx.beginPath();
+          ctx.arc(moon.x, moon.y, r * 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(glow, (picked ? 0.28 : 0.14) * alpha);
+          ctx.fill();
+        }
         ctx.beginPath();
-        ctx.arc(moon.x, moon.y, r + px(1.2), 0, Math.PI * 2);
-        ctx.fillStyle = rgba(ground, 0.9 * alpha);
+        ctx.arc(moon.x, moon.y, r + px(1), 0, Math.PI * 2);
+        ctx.fillStyle = rgba(ground, 0.88 * alpha);
         ctx.fill();
         ctx.beginPath();
         ctx.arc(moon.x, moon.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(spark, alpha);
+        ctx.fillStyle = rgba(picked ? fibre : spark, alpha);
         ctx.fill();
       }
     });
-    // Brain labels last, so nothing draws over them. A label sits under its
-    // planet, and slides above or beside it when that spot is taken. With no
-    // side free it fades out until there is room: labels never cover each
-    // other. The Brain in play is placed first, so its name always shows.
+    // Brain labels last, as unified glass HUD pills that prefer radiating
+    // outward from the hub so the centre stays open and labels stop jumping.
     const taken: Box[] = [[hub.x - hubPad, hub.y - hubPad, hub.x + hubPad, hub.y + hubPad]];
-    if (!small) taken.push([hub.x - hubLabelW / 2, hubLabelY - px(10), hub.x + hubLabelW / 2, hubLabelY + px(10)]);
+    if (!small) taken.push([hub.x - hubLabelW / 2, hubLabelY - px(11), hub.x + hubLabelW / 2, hubLabelY + px(11)]);
     const nameOnly = small || planets.length > ROOMY;
     const order = planets.map((_, i) => i);
     if (pivot && pivot.kind !== 'hub') {
@@ -882,17 +1093,27 @@ export function createAtlasRenderer(
       const settle = steps[i]!.settle;
       if (settle < 0.02) continue;
       const inPlay = pivot !== null && pivot.kind !== 'hub' && pivot.planet === p;
-      const name = clip(p.name, 20).toUpperCase();
+      const name = clip(p.name, nameOnly ? 16 : 18).toUpperCase();
       const count = plural(p.itemCount);
-      const w = Math.max(textWidth(name, nameSize), nameOnly ? 0 : textWidth(count, 10, 400)) + px(8);
-      const h = px(nameOnly ? 16 : 31);
-      const gap = unit(p.reach) + px(3);
+      const w = Math.max(textWidth(name, nameSize), nameOnly ? 0 : textWidth(count, 9.5, 400)) + px(12);
+      const h = px(nameOnly ? 18 : 30);
+      const gap = unit(p.reach) + px(5);
       const slots: Pt[] = [
         [0, gap + h / 2],
         [0, -gap - h / 2],
         [gap + w / 2, 0],
         [-gap - w / 2, 0],
       ];
+      // Rank candidate sides radially outward from the hub so labels fan out around the perimeter.
+      const dx = p.x - hub.x;
+      const dy = p.y - hub.y;
+      const rankedSlots = [0, 1, 2, 3].sort((a, b) => {
+        const sa = slots[a]!;
+        const sb = slots[b]!;
+        const da = (sa[0] * dx + sa[1] * dy) / (Math.hypot(sa[0], sa[1]) || 1);
+        const db = (sb[0] * dx + sb[1] * dy) / (Math.hypot(sb[0], sb[1]) || 1);
+        return db - da;
+      });
       const free = (k: number): boolean => {
         const slot = slots[k]!;
         const cx = p.x + slot[0];
@@ -908,28 +1129,55 @@ export function createAtlasRenderer(
         }
         return true;
       };
+      const fresh = view.lx === null || view.ly === null;
+      if (fresh) view.slot = rankedSlots[0]!;
       let room = free(view.slot);
       if (!room) {
-        const k = slots.findIndex((_, index) => free(index));
-        if (k >= 0) {
-          view.slot = k;
+        const nextSlot = rankedSlots.find((k) => free(k));
+        if (nextSlot !== undefined) {
+          view.slot = nextSlot;
           room = true;
         }
       }
       const [tx, ty] = slots[view.slot]!;
-      const fresh = view.lx === null || view.ly === null;
-      const ease = fresh ? 1 : Math.min(1, real * 6);
-      view.lx = (view.lx ?? tx) + (tx - (view.lx ?? tx)) * ease;
-      view.ly = (view.ly ?? ty) + (ty - (view.ly ?? ty)) * ease;
+      const labelEase = fresh ? 1 : Math.min(1, real * 5);
+      view.lx = (view.lx ?? tx) + (tx - (view.lx ?? tx)) * labelEase;
+      view.ly = (view.ly ?? ty) + (ty - (view.ly ?? ty)) * labelEase;
       const wanted = room || inPlay ? 1 : 0;
-      view.show = fresh ? wanted : view.show + (wanted - view.show) * Math.min(1, real * 8);
+      view.show = fresh ? wanted : view.show + (wanted - view.show) * Math.min(1, real * 6);
       if (view.show < 0.02) continue;
       if (wanted) taken.push([p.x + tx - w / 2, p.y + ty - h / 2, p.x + tx + w / 2, p.y + ty + h / 2]);
       const lx = p.x + view.lx;
       const ly = p.y + view.ly;
       const shown = view.show * settle;
-      label(name, lx, nameOnly ? ly : ly - px(7.5), nameSize, rgba(goldLight, mix(0.3, 0.95, view.lit) * shown), 500, 0.74 * shown);
-      if (!nameOnly) label(count, lx, ly + px(8.5), 10, rgba(muted, mix(0.35, 0.9, view.lit) * shown), 400, 0.74 * shown);
+      // Whisper-thin HUD leader tick connecting a focused Brain to its label pill.
+      if (inPlay && shown > 0.2) {
+        const ang = Math.atan2(ly - p.y, lx - p.x);
+        const startR = unit(p.r) + px(8);
+        const endDist = Math.max(startR, Math.hypot(lx - p.x, ly - p.y) - Math.min(w, h) * 0.45);
+        if (endDist > startR + px(2)) {
+          ctx.beginPath();
+          ctx.moveTo(p.x + Math.cos(ang) * startR, p.y + Math.sin(ang) * startR);
+          ctx.lineTo(p.x + Math.cos(ang) * endDist, p.y + Math.sin(ang) * endDist);
+          ctx.lineWidth = px(0.75);
+          ctx.strokeStyle = rgba(goldLight, 0.45 * shown);
+          ctx.stroke();
+        }
+      }
+      const borderColour = inPlay
+        ? rgba(goldLight, 0.62 * shown)
+        : rgba(gold, mix(0.1, 0.24, view.lit) * shown);
+      hudPill(lx, ly, w, h, 0.8 * shown, borderColour);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = font(nameSize, 500);
+      ctx.fillStyle = rgba(goldLight, mix(0.28, inPlay ? 1 : 0.82, view.lit) * shown);
+      ctx.fillText(name, lx, nameOnly ? ly : ly - px(5.5));
+      if (!nameOnly) {
+        ctx.font = font(9.5, 400);
+        ctx.fillStyle = rgba(muted, mix(0.28, 0.85, view.lit) * shown);
+        ctx.fillText(count, lx, ly + px(7));
+      }
     }
     ctx.restore();
 
@@ -969,10 +1217,10 @@ export function createAtlasRenderer(
       if (!hover) orbitTime += dt;
       const pivot = hover ?? selected;
       const centre = pivot?.kind === 'brain' ? pivot.planet : null;
-      if (walkers.length < 18 && Math.random() < 0.35) spawnWalker(centre && Math.random() < 0.7 ? centre : null);
+      if (walkers.length < MAX_WALKERS && Math.random() < 0.08) spawnWalker(centre && Math.random() < 0.7 ? centre : null);
       sincePulse += dt;
       // No packets while the Brains are still flying out: they would chase a moving target.
-      if (sincePulse > 0.55 && layout.planets.length && introTime >= INTRO_SECONDS) {
+      if (sincePulse > PULSE_INTERVAL && layout.planets.length && introTime >= INTRO_SECONDS) {
         sincePulse = 0;
         spawnPulse(layout.planets[Math.floor(Math.random() * layout.planets.length)]!);
       }
@@ -1013,7 +1261,7 @@ export function createAtlasRenderer(
       if (!selected) return;
       if (selected.kind === 'hub') layout.planets.forEach((p) => spawnPulse(p));
       else spawnPulse(selected.planet);
-      if (selected.kind === 'brain' && running) for (let i = 0; i < 6; i++) spawnWalker(selected.planet);
+      if (selected.kind === 'brain' && running) for (let i = 0; i < 3; i++) spawnWalker(selected.planet);
     },
     setHover(target) {
       hoverTarget = target;
