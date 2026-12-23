@@ -12701,6 +12701,88 @@ function sbMyText(tok){
   var D=typeof SBMyDetails!=='undefined'?SBMyDetails:null;
   return D&&typeof D.value==='function'?String(D.value(D.wordOf(tok))||''):'';
 }
+/* Loan amortization. MIRRORED from extension/formula-engine.js (_isAmortizationHead,
+   sbAmortization, sbAmortizationText), pinned by scripts/check-snippets.js.
+   {amortization: principal=LOAN; rate=RATE; years=YEARS; frequency=FREQ} prints
+   the schedule of a loan repaid in equal payments, the last line closing the
+   balance at exactly 0.00. An input that cannot give one prints a sentence. */
+var SB_AMORT_MAX=1200;
+var SB_AMORT_FREQ={yearly:1,annual:1,annually:1,'once a year':1,'twice a year':2,'half-yearly':2,
+  'semi-annual':2,semiannual:2,'semi-annually':2,quarterly:4,'every 3 months':4,monthly:12};
+var SB_AMORT_HEAD=['Period','Payment','Interest','Principal','Balance'];
+function sbIsAmortizationHead(tokLow){return /^amortization\s*:/.test(tokLow);}
+function sbAmortSettings(tok){
+  var out={principal:'',rate:'',years:'',frequency:''},parts=tok.slice(tok.indexOf(':')+1).split(';');
+  for(var i=0;i<parts.length;i++){
+    var eq=parts[i].indexOf('=');
+    if(eq===-1)continue;
+    var k=parts[i].slice(0,eq).replace(/^\s+|\s+$/g,'').toLowerCase();
+    if(Object.prototype.hasOwnProperty.call(out,k))out[k]=parts[i].slice(eq+1).replace(/^\s+|\s+$/g,'');
+  }
+  return out;
+}
+function sbAmortRound(x){return Math.round(x*100)/100;}
+function sbAmortization(C,r,t,k){
+  if(!(C>0))return {ok:false,error:'the loan amount must be above 0.'};
+  if(!(t>0))return {ok:false,error:'the years must be above 0.'};
+  if(!(r>0))return {ok:false,error:'the rate must be above 0%. A loan with no interest has nothing to split.'};
+  if(!(k>0)||Math.round(k)!==k)return {ok:false,error:'the payments a year must be a whole number above 0.'};
+  var nRaw=t*k,n=Math.round(nRaw);
+  if(Math.abs(nRaw-n)>1e-9||n<1)return {ok:false,error:'the years times the payments a year must be a whole number of payments.'};
+  if(n>SB_AMORT_MAX)return {ok:false,error:'that is '+n+' payments. The most is '+SB_AMORT_MAX+'.'};
+  var i=r/100/k,R=sbAmortRound(C*i/(1-Math.pow(1+i,-n)));
+  if(!isFinite(R)||!(R>0))return {ok:false,error:'these numbers are too large or too small to work out.'};
+  var rows=[],balance=sbAmortRound(C);
+  for(var p=1;p<=n;p++){
+    var interest=sbAmortRound(balance*i),repaid,payment;
+    if(p===n){repaid=balance;payment=sbAmortRound(repaid+interest);balance=0;}
+    else{payment=R;repaid=sbAmortRound(R-interest);balance=sbAmortRound(balance-repaid);}
+    rows.push([p,payment,interest,repaid,balance]);
+  }
+  return {ok:true,payment:R,rows:rows};
+}
+function sbAmortFrequency(raw){
+  var s=String(raw==null?'':raw).replace(/^\s+|\s+$/g,'').toLowerCase();
+  if(s==='')return null;
+  if(Object.prototype.hasOwnProperty.call(SB_AMORT_FREQ,s))return SB_AMORT_FREQ[s];
+  return sbToNumber(s);
+}
+function sbAmortInput(vals,name){
+  var raw=name?vals[name]:undefined;
+  if(raw==null||String(raw).replace(/^\s+|\s+$/g,'')==='')return null;
+  var n=sbToNumber(raw);
+  return n===null?NaN:n;
+}
+function sbAmortizationText(tok,vals,html){
+  var st=sbAmortSettings(tok),named=[['principal','the loan amount'],['years','the years'],['rate','the interest rate']],nums={};
+  for(var j=0;j<named.length;j++){
+    var v=sbAmortInput(vals,st[named[j][0]]);
+    if(v===null)return 'Amortization: enter '+named[j][1]+'.';
+    if(v!==v)return 'Amortization: enter a number for '+named[j][1]+'.';
+    nums[named[j][0]]=v;
+  }
+  var k=sbAmortFrequency(st.frequency?vals[st.frequency]:'');
+  if(k===null)return 'Amortization: pick how often the payments are made.';
+  var res=sbAmortization(nums.principal,nums.rate,nums.years,k);
+  if(!res.ok)return 'Amortization: '+res.error;
+  var i,row;
+  if(html){
+    var h='<table><thead><tr>';
+    for(i=0;i<SB_AMORT_HEAD.length;i++)h+='<th>'+SB_AMORT_HEAD[i]+'</th>';
+    h+='</tr></thead><tbody>';
+    for(i=0;i<res.rows.length;i++){
+      row=res.rows[i];
+      h+='<tr><td>'+row[0]+'</td><td>'+row[1].toFixed(2)+'</td><td>'+row[2].toFixed(2)+'</td><td>'+row[3].toFixed(2)+'</td><td>'+row[4].toFixed(2)+'</td></tr>';
+    }
+    return h+'</tbody></table>';
+  }
+  var lines=[SB_AMORT_HEAD.join(' | ')];
+  for(i=0;i<res.rows.length;i++){
+    row=res.rows[i];
+    lines.push([String(row[0]),row[1].toFixed(2),row[2].toFixed(2),row[3].toFixed(2),row[4].toFixed(2)].join(' | '));
+  }
+  return lines.join('\n');
+}
 /* A token that prints nothing leaves no trace. Alone on its line, the line goes and
    so does the gap it would leave: between two empty lines, or between an empty
    line and either end of the whole text (`edges`), one of them goes along.
@@ -13623,7 +13705,7 @@ function sbTokenFieldKey(t){
      tLow.slice(0,5)==='time:'||
      sbIsButtonHead(tLow)||sbIsCaseHead(tLow)||sbIsGreetingHead(tLow)||
      sbIsPictureHead(tLow)||sbIsSeasonalHead(tLow)||sbIsMyHead(tLow)||
-     sbIsCursorHead(tLow)||sbIsImportHead(tLow))return '';
+     sbIsCursorHead(tLow)||sbIsImportHead(tLow)||sbIsAmortizationHead(tLow))return '';
   if(tLow.slice(0,7)==='gender:')return sbGenderTokenField(t.slice(7));
   if(sbIsFormToken(tLow))return sbFormTokenName(tLow,t.slice(9));
   return t;
@@ -13909,6 +13991,12 @@ function resolveBody(body,vals,opts){
 
       /* {cursor}: where the caret lands on a page. Nothing here, line kept. */
       if(sbIsCursorHead(tok.toLowerCase())){i=cl+1;continue;}
+
+      /* {amortization: …}: the schedule of a loan, or a sentence saying what is missing */
+      if(sbIsAmortizationHead(tok.toLowerCase())){
+        out+=sbAmortizationText(tok,vals,html);
+        i=cl+1;continue;
+      }
 
       /* {my: company}: a detail of the account, or nothing at all */
       if(sbIsMyHead(tok.toLowerCase())){

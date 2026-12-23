@@ -35,12 +35,14 @@
  * engine.
  */
 
+import { buildFormMenuToken } from '@/lib/formMenuToken';
 import {
   buildFormNumberToken,
   DEFAULT_CURRENCY,
   isValidFieldName,
   nextNumberName,
 } from '@/lib/formNumberToken';
+import { PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
 
 export type FormulaOperation =
   | 'add'
@@ -552,7 +554,15 @@ export function buildPriceAdjustToken(cfg: PriceAdjustConfig): string {
 // v3.52.0 knows. An older extension prints the working and no answer until it
 // updates.
 
-export type InterestKind = 'simple' | 'compound' | 'annuity';
+/**
+ * How often the payments of an amortization are made, as the menu offers them.
+ * The engine reads these words (`AMORT_FREQUENCIES` in extension/formula-engine.js),
+ * and the first one is where the menu opens (`AMORTIZATION_DEFAULT_FREQUENCY`).
+ */
+export const AMORTIZATION_FREQUENCIES: readonly string[] = ['Yearly', 'Twice a year', 'Quarterly', 'Monthly'];
+const AMORTIZATION_DEFAULT_FREQUENCY = 'Yearly';
+
+export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric' | 'amortization';
 
 export interface InterestSpec {
   id: InterestKind;
@@ -593,13 +603,32 @@ export const INTEREST_SPECS: Record<InterestKind, InterestSpec> = {
     defaults: ['', '', ''],
     sample: ['100', '5', '10'],
   },
+  geometric: {
+    id: 'geometric',
+    label: 'Geometric progression',
+    roles: ['Payment', 'Rate % a period', 'Periods', 'Growth % a period'],
+    baseNames: ['PAYMENT', 'RATE', 'PERIODS', 'GROWTH'],
+    defaults: ['', '', '', ''],
+    sample: ['100', '5', '10', '3'],
+  },
+  // The schedule of a loan repaid in equal payments. The fourth box is the
+  // menu of how often the payments are made, and starts on yearly.
+  amortization: {
+    id: 'amortization',
+    label: 'Amortization',
+    roles: ['Loan amount', 'Years', 'Rate % a year', 'Payments'],
+    baseNames: ['LOAN', 'YEARS', 'RATE', 'FREQUENCY'],
+    defaults: ['', '', '', AMORTIZATION_DEFAULT_FREQUENCY],
+    sample: ['10000', '2', '5', AMORTIZATION_DEFAULT_FREQUENCY],
+  },
 };
 
 export interface InterestConfig {
   kind: InterestKind;
   /**
    * Principal, rate, years and, for compound, times a year. For present value:
-   * payment, rate a period, periods.
+   * payment, rate a period, periods. For a geometric progression: payment,
+   * rate a period, periods, growth a period.
    */
   names: string[];
   decimals: FormulaDecimals;
@@ -630,7 +659,44 @@ export function isValidInterest(cfg: InterestConfig): boolean {
   const { names } = cfg;
   if (names.length !== INTEREST_SPECS[cfg.kind].roles.length) return false;
   if (!names.every(isValidFieldName)) return false;
+  // Its answer is a chain of `{if:}`, `{elseif:}` and `{else}`, and the engine
+  // ends an `{if:}` at the first `{endif}`, so it cannot sit inside another.
+  if (cfg.kind === 'geometric' && cfg.inCondition) return false;
   return !hasDuplicateNames(names);
+}
+
+/**
+ * The answer of a Geometric progression, as one chain, so the engine reads
+ * the first line that is true and nothing ever prints NaN or Infinity:
+ *
+ *   - a box left empty                       → asks for all four numbers
+ *   - 1 + rate = 1 + growth (to 1e-10)        → payment × periods / (1 + rate)
+ *   - periods, 1 + rate and 1 + growth all
+ *     above 0                                → the standard answer
+ *   - periods 0 or less                      → says so
+ *   - a rate of -100% or lower               → says so
+ *   - anything else (words in a box)         → asks for numbers
+ *
+ * The rates are typed as percentages, so 1 + rate = 1 + RATE / 100 and the
+ * limit case is |RATE - GROWTH| / 100 below 1e-10, written as
+ * |RATE - GROWTH| × 1e8 below 1. A box that is not a number makes the line
+ * unanswerable, so each answer line holds a `min()` over every box: one that
+ * cannot be read ends the line before it prints.
+ */
+function progressionAnswer(cfg: InterestConfig, [c, r, n, g]: string[]): string {
+  const answer = (expr: string) => `{=${withRounding(expr, cfg.decimals)}}`;
+  const m = PROGRESSION_MESSAGES;
+  const usable = `abs(${c}) + 1, ${n}, ${r} + 100, ${g} + 100`;
+  const standard = `${c} * (1 - pow(1 + ${r} / 100, -${n}) * pow(1 + ${g} / 100, ${n})) / ((${r} - ${g}) / 100)`;
+  const limit = `${c} * ${n} / (1 + ${r} / 100)`;
+  return (
+    [c, r, n, g].map((name, i) => `{${i === 0 ? 'if' : 'elseif'}: ${name} = ""}${m.missing}`).join('') +
+    `{elseif: min(${usable}, 1 - abs(${r} - ${g}) * 100000000) > 0}${answer(limit)}` +
+    `{elseif: min(${usable}) > 0}${answer(standard)}` +
+    `{elseif: ${n} <= 0}${m.periods}` +
+    `{elseif: min(${r}, ${g}) <= -100}${m.rate}` +
+    `{else}${m.notNumber}{endif}`
+  );
 }
 
 /** Writes the block: the boxes, the working, then ` = ` and the answers. */
@@ -647,6 +713,25 @@ export function buildInterestToken(cfg: InterestConfig): string {
   const answer = (expr: string) => `{=${withRounding(expr, cfg.decimals)}}`;
   const [p = '', r = '', t = '', n = ''] = cfg.names;
 
+  if (cfg.kind === 'amortization') {
+    // Boxes in the order the roles list them: loan, years, rate, payments.
+    // The rows print themselves, so there is no rounding to choose and no
+    // guard: an input that cannot give a schedule prints a sentence saying so.
+    const [loan = '', years = '', rate = '', frequency = ''] = cfg.names;
+    const how = buildFormMenuToken({
+      options: [...AMORTIZATION_FREQUENCIES],
+      selected: [spec.defaults[3] ?? ''],
+      name: frequency,
+      multiple: false,
+      cols: null,
+      print: true,
+    });
+    return (
+      `Loan ${box(0)} over ${box(1)} year(s) at ${box(2)}% a year. Payments: ${how}\n` +
+      `{amortization: principal=${loan}; rate=${rate}; years=${years}; frequency=${frequency}}`
+    );
+  }
+
   let working: string;
   let result: string;
   if (cfg.kind === 'simple') {
@@ -657,11 +742,16 @@ export function buildInterestToken(cfg: InterestConfig): string {
     const amount = `${p} * pow(1 + ${r} / 100 / ${n}, ${n} * ${t})`;
     working = `${box(0)} × (1 + ${box(1)}% / ${box(3)})^({${n}} × ${box(2)})`;
     result = `${answer(amount)} (+${answer(`${amount} - ${p}`)})`;
-  } else {
+  } else if (cfg.kind === 'annuity') {
     // Here the third box is the number of periods, and the rate is for one.
     const value = `${p} * (1 - pow(1 + ${r} / 100, -${t})) / (${r} / 100)`;
     working = `${box(0)} × (1 - (1 + ${box(1)}%)^-${box(2)}) / {${r}}%`;
     result = answer(value);
+  } else {
+    // Payment, rate a period, periods, growth a period: the payments grow by
+    // the same percentage each period. `n` is the growth box here, `t` the periods.
+    working = `${box(0)} × (1 - (1 + ${box(1)}%)^-${box(2)} × (1 + ${box(3)}%)^{${t}}) / ({${r}}% - {${n}}%)`;
+    return `${working} = ${progressionAnswer(cfg, [p, r, t, n])}`;
   }
   const guarded = cfg.inCondition ? result : `{if: min(${cfg.names.join(', ')}) > 0}${result}{endif}`;
   return `${working} = ${guarded}`;
@@ -819,6 +909,9 @@ const BOX = String.raw`\{formtext:[^}]*\}`;
 const REF = String.raw`\{[A-Za-z_][A-Za-z0-9_]*\}`;
 const ANS = String.raw`\{=[^}]*\}`;
 const GUARD = String.raw`(\{if:[^}]*\})?`;
+// A geometric progression ends in the whole chain, which holds no brace but
+// its own `{elseif:}`, `{else}` and answers.
+const CHAIN = String.raw`\{if:[^}]*\}(?:[^{}]|\{(?:elseif:[^}]*|else|=[^}]*)\})*\{endif\}`;
 const INTEREST_BLOCKS: readonly {
   kind: InterestKind;
   re: RegExp;
@@ -840,7 +933,23 @@ const INTEREST_BLOCKS: readonly {
     re: new RegExp(`${BOX} × \\(1 - \\(1 \\+ ${BOX}%\\)\\^-${BOX}\\) / ${REF}% = ${GUARD}(${ANS})(\\{endif\\})?`, 'g'),
     describe: ([c, r, n]) => `Present value: ${c} at ${r}% for ${n}`,
   },
+  {
+    kind: 'geometric',
+    // Group 1 stands where the others hold a guard, which this one never has.
+    re: new RegExp(
+      `${BOX} × \\(1 - \\(1 \\+ ${BOX}%\\)\\^-${BOX} × \\(1 \\+ ${BOX}%\\)\\^${REF}\\) / \\(${REF}% - ${REF}%\\) = ()(${CHAIN})`,
+      'g',
+    ),
+    describe: ([c, r, n, g]) => `Geometric progression: ${c} at ${r}% growing ${g}% for ${n}`,
+  },
 ];
+
+// An amortization block as `buildInterestToken` writes it: the sentence with
+// its boxes and its menu, then the schedule token on the next line.
+const AMORTIZATION_BLOCK = new RegExp(
+  `Loan ${BOX} over ${BOX} year\\(s\\) at ${BOX}% a year\\. Payments: \\{formmenu:[^}]*\\}\\n\\{amortization:[^}]*\\}`,
+  'g',
+);
 
 interface InterestBlock {
   /** The whole block, working included. */
@@ -851,12 +960,13 @@ interface InterestBlock {
 
 function interestBlocks(body: string): InterestBlock[] {
   const out: InterestBlock[] = [];
-  for (const { re, describe } of INTEREST_BLOCKS) {
+  for (const { kind, re, describe } of INTEREST_BLOCKS) {
     const all = new RegExp(re.source, 'g');
     let m: RegExpExecArray | null;
     while ((m = all.exec(body)) !== null) {
-      const guard = m[1];
-      const endif = m[3];
+      // The chain of a geometric progression closes itself, with no guard.
+      const guard = kind === 'geometric' ? undefined : m[1];
+      const endif = kind === 'geometric' ? undefined : m[3];
       // An `{if:}` opened here and not closed here is not one the window wrote.
       if (guard !== undefined && endif === undefined) continue;
       const start = m.index;
@@ -881,6 +991,31 @@ function interestBlocks(body: string): InterestBlock[] {
         },
       });
     }
+  }
+  // Not part of the loop above: it has no guard and no answers of its own, the
+  // schedule token is the whole answer.
+  const all = new RegExp(AMORTIZATION_BLOCK.source, 'g');
+  let a: RegExpExecArray | null;
+  while ((a = all.exec(body)) !== null) {
+    const start = a.index;
+    const end = start + a[0].length;
+    const names = [...a[0].matchAll(/name=([A-Za-z_][A-Za-z0-9_]*)/g)].map((b) => b[1] ?? '');
+    const answersAt = start + a[0].indexOf('{amortization:');
+    // The boxes go with the block, unless another formula reads one of them.
+    // Then only the schedule goes.
+    const ownsBoxes = names.every((b) => !usedElsewhere(body, b, start, end));
+    const [loan = '', years = '', rate = '', frequency = ''] = names;
+    out.push({
+      start,
+      end,
+      entry: {
+        at: answersAt,
+        removeStart: ownsBoxes ? start : answersAt,
+        removeEnd: end,
+        context: lineContext(body, start, end),
+        description: `Amortization: ${loan} over ${years} years at ${rate}%, paid ${frequency}`,
+      },
+    });
   }
   return out;
 }

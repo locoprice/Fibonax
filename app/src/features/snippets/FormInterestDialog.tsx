@@ -43,6 +43,18 @@ const COPY: Record<InterestKind, { description: string; numbers: string }> = {
     numbers:
       'Payment, rate % a period and number of periods. Each one is a box you fill in. The payments are equal, each made at the end of its period, and the rate is for one period: for monthly payments, the monthly rate.',
   },
+  geometric: {
+    description:
+      'Numbers filled in when the snippet expands. The working and what payments that grow by the same percentage each period are worth today print on one line.',
+    numbers:
+      'Payment, rate % a period, number of periods and growth % a period. Each one is a box you fill in. Type percentages as they are: 5 for 5%, 3 for 3%. The first payment is made at the end of the first period, and each one after it is larger by the growth. A growth of 0 gives equal payments, and a negative one shrinks them.',
+  },
+  amortization: {
+    description:
+      'Numbers filled in when the snippet expands. A table prints with one line for each payment: the payment, the interest, the part of the loan repaid and what is still owed.',
+    numbers:
+      'Loan amount, years, rate % a year and how often the payments are made. Payments start on yearly: pick twice a year, quarterly or monthly instead. The payments are equal, and the last one is adjusted by a few cents so that nothing is owed at the end.',
+  },
 };
 
 interface FormInterestDialogProps {
@@ -117,8 +129,8 @@ export function FormInterestDialog({
     };
   }, [open]);
 
-  const valid = isValidInterest({ kind, names, decimals });
   const inCondition = useMemo(() => insideCondition(body.slice(0, caret)), [body, caret]);
+  const valid = isValidInterest({ kind, names, decimals, inCondition });
   const token = useMemo(
     () => buildInterestToken({ kind, names, decimals, inCondition }),
     [kind, names, decimals, inCondition],
@@ -144,7 +156,9 @@ export function FormInterestDialog({
 
   const note = valid
     ? ''
-    : hasDuplicateNames(names)
+    : kind === 'geometric' && inCondition
+      ? 'This cannot go inside a show or hide rule. Put it outside.'
+      : hasDuplicateNames(names)
       ? 'Two boxes share a name. See More options.'
       : !names.every(isValidFieldName)
         ? 'A box name is not valid. See More options.'
@@ -167,19 +181,23 @@ export function FormInterestDialog({
         <span className={SECTION_LABEL}>Numbers</span>
         <p className="text-sm text-ink">{COPY[kind].numbers}</p>
         <p className={HINT}>
-          An empty, zero or negative box prints no answer instead of a wrong one.
+          {kind === 'geometric'
+            ? 'An empty box, no periods or a rate of -100% or lower prints a short message in the text instead of a wrong answer. You can reword the messages in the text.'
+            : kind === 'amortization'
+              ? 'An empty box, a zero or negative number, or a rate of 0 prints a short message saying what to fix.'
+              : 'An empty, zero or negative box prints no answer instead of a wrong one.'}
         </p>
       </div>
 
       {example && (
         <ExampleBox>
-          With {listAnd(example.filled)} filled in, the line prints{' '}
-          <ExampleResult>{example.printed}</ExampleResult>
+          With {listAnd(example.filled)} filled in, {kind === 'amortization' ? 'it' : 'the line'} prints{' '}
+          <ExampleResult multiline={kind === 'amortization'}>{example.printed}</ExampleResult>
         </ExampleBox>
       )}
 
       <MoreOptions>
-        <RoundingControl value={decimals} onChange={setDecimals} />
+        {kind !== 'amortization' && <RoundingControl value={decimals} onChange={setDecimals} />}
         <BoxNames
           labels={spec.roles}
           names={names}
