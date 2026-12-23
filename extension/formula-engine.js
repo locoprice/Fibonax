@@ -18,6 +18,7 @@
 //   {gender: FIELD; m=Querido; f=Querida[; u=Hola][; lang=IT]}  — gendered word
 //   {greeting[: lang=ES][; morning=…][; night=…]}  (greeting for the local time of day)
 //   {seasonal}  (the sentence of the occasion in season today, or nothing: shared/season.js)
+//   {amortization: principal=LOAN; rate=RATE; years=YEARS; frequency=FREQ}  (the schedule of a loan in equal payments)
 //   {my: name | company | job title}  (from the account of whoever uses it: shared/my-details.js)
 //   {cursor}  (prints nothing: where the caret lands once the text is in a field on a page)
 //   {import: ::shortcut}  (another snippet's text, put in by shared/fill-form.js inlineSnippets
@@ -813,6 +814,138 @@
     return D && typeof D.value === 'function' ? String(D.value(D.wordOf(tok)) || '') : '';
   }
 
+  // ── LOAN AMORTIZATION ───────────────────────────────────────────
+  // {amortization: principal=LOAN; rate=RATE; years=YEARS; frequency=FREQ}
+  // prints the schedule of a loan repaid in equal payments: one line a period
+  // with the payment, the interest, the part of the loan repaid and what is
+  // still owed. Each name is a field declared elsewhere in the body. The rate is
+  // a percent a year; the frequency is a number of payments a year, or one of
+  // the words below.
+  //
+  //   i = rate / 100 / k      n = years * k      R = C * i / (1 - (1 + i)^-n)
+  //
+  // Money is kept in cents: each line's interest is rounded, and the last line
+  // repays whatever is left, so the balance closes at exactly 0.00 whatever
+  // the rounding did on the way. An input that cannot give a schedule (empty,
+  // not a number, a loan or a term of 0 or less, a rate of 0 or less, a term
+  // that is not a whole number of payments) prints one plain sentence saying
+  // which, never NaN or Infinity.
+  //
+  // MIRRORED in app/public/mobile/index.html (sbIsAmortizationHead,
+  // sbAmortization, sbAmortizationText), pinned by scripts/check-snippets.js.
+  var AMORT_MAX_PAYMENTS = 1200;
+  var AMORT_FREQUENCIES = {
+    yearly: 1, annual: 1, annually: 1, 'once a year': 1,
+    'twice a year': 2, 'half-yearly': 2, 'semi-annual': 2, semiannual: 2, 'semi-annually': 2,
+    quarterly: 4, 'every 3 months': 4,
+    monthly: 12
+  };
+  var AMORT_HEADERS = ['Period', 'Payment', 'Interest', 'Principal', 'Balance'];
+
+  function _isAmortizationHead(tokLow) { return /^amortization\s*:/.test(tokLow); }
+
+  function _amortSettings(tok) {
+    var out = { principal: '', rate: '', years: '', frequency: '' };
+    var parts = tok.slice(tok.indexOf(':') + 1).split(';');
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      if (eq === -1) continue;
+      var k = _sTrim(parts[i].slice(0, eq)).toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(out, k)) out[k] = _sTrim(parts[i].slice(eq + 1));
+    }
+    return out;
+  }
+
+  function _amortRound(x) { return Math.round(x * 100) / 100; }
+
+  // The schedule for plain numbers: { ok: true, payment, rows } or { ok: false,
+  // error }. Each row holds the five figures of the header, already in cents.
+  function sbAmortization(principal, ratePercent, years, perYear) {
+    var C = principal, t = years, k = perYear, r = ratePercent;
+    if (!(C > 0)) return { ok: false, error: 'the loan amount must be above 0.' };
+    if (!(t > 0)) return { ok: false, error: 'the years must be above 0.' };
+    if (!(r > 0)) return { ok: false, error: 'the rate must be above 0%. A loan with no interest has nothing to split.' };
+    if (!(k > 0) || Math.round(k) !== k) return { ok: false, error: 'the payments a year must be a whole number above 0.' };
+    var nRaw = t * k, n = Math.round(nRaw);
+    if (Math.abs(nRaw - n) > 1e-9 || n < 1) {
+      return { ok: false, error: 'the years times the payments a year must be a whole number of payments.' };
+    }
+    if (n > AMORT_MAX_PAYMENTS) {
+      return { ok: false, error: 'that is ' + n + ' payments. The most is ' + AMORT_MAX_PAYMENTS + '.' };
+    }
+    var i = r / 100 / k;
+    var R = _amortRound(C * i / (1 - Math.pow(1 + i, -n)));
+    if (!isFinite(R) || !(R > 0)) return { ok: false, error: 'these numbers are too large or too small to work out.' };
+    var rows = [], balance = _amortRound(C);
+    for (var p = 1; p <= n; p++) {
+      var interest = _amortRound(balance * i), repaid, payment;
+      if (p === n) {
+        repaid = balance;
+        payment = _amortRound(repaid + interest);
+        balance = 0;
+      } else {
+        payment = R;
+        repaid = _amortRound(R - interest);
+        balance = _amortRound(balance - repaid);
+      }
+      rows.push([p, payment, interest, repaid, balance]);
+    }
+    return { ok: true, payment: R, rows: rows };
+  }
+
+  function _amortFrequency(raw) {
+    var s = _sTrim(raw === undefined || raw === null ? '' : raw).toLowerCase();
+    if (s === '') return null;
+    if (Object.prototype.hasOwnProperty.call(AMORT_FREQUENCIES, s)) return AMORT_FREQUENCIES[s];
+    var n = sbToNumber(s);
+    return n === null ? null : n;
+  }
+
+  // A value the schedule reads: null when the box is empty, NaN when it is not a number.
+  function _amortInput(vals, name) {
+    var raw = name ? vals[name] : undefined;
+    if (raw === undefined || raw === null || _sTrim(raw) === '') return null;
+    var n = sbToNumber(raw);
+    return n === null ? NaN : n;
+  }
+
+  // The schedule as text for the token `tok`, read against `vals`. An error
+  // is one line starting "Amortization:". `html` prints a real table.
+  function sbAmortizationText(tok, vals, html) {
+    var st = _amortSettings(tok), fixed = function(n) { return n.toFixed(2); };
+    var named = [['principal', 'the loan amount'], ['years', 'the years'], ['rate', 'the interest rate']];
+    var nums = {};
+    for (var j = 0; j < named.length; j++) {
+      var v = _amortInput(vals, st[named[j][0]]);
+      if (v === null) return 'Amortization: enter ' + named[j][1] + '.';
+      if (v !== v) return 'Amortization: enter a number for ' + named[j][1] + '.';
+      nums[named[j][0]] = v;
+    }
+    var k = _amortFrequency(st.frequency ? vals[st.frequency] : '');
+    if (k === null) return 'Amortization: pick how often the payments are made.';
+    var res = sbAmortization(nums.principal, nums.rate, nums.years, k);
+    if (!res.ok) return 'Amortization: ' + res.error;
+    var i, row, cells;
+    if (html) {
+      var h = '<table><thead><tr>';
+      for (i = 0; i < AMORT_HEADERS.length; i++) h += '<th>' + AMORT_HEADERS[i] + '</th>';
+      h += '</tr></thead><tbody>';
+      for (i = 0; i < res.rows.length; i++) {
+        row = res.rows[i];
+        h += '<tr><td>' + row[0] + '</td><td>' + fixed(row[1]) + '</td><td>' + fixed(row[2]) +
+          '</td><td>' + fixed(row[3]) + '</td><td>' + fixed(row[4]) + '</td></tr>';
+      }
+      return h + '</tbody></table>';
+    }
+    var lines = [AMORT_HEADERS.join(' | ')];
+    for (i = 0; i < res.rows.length; i++) {
+      row = res.rows[i];
+      cells = [String(row[0]), fixed(row[1]), fixed(row[2]), fixed(row[3]), fixed(row[4])];
+      lines.push(cells.join(' | '));
+    }
+    return lines.join('\n');
+  }
+
   // A token that prints nothing leaves no trace. Alone on its line, the line goes
   // (as _dropOwnLine), and so does the gap it would leave: a line that stood
   // between two empty lines takes one of them along, and so does one that
@@ -1573,6 +1706,10 @@
           }
           i = cl+1; continue;
         }
+        if (_isAmortizationHead(tokLow)) {
+          out += sbAmortizationText(tok, vals, html);
+          i = cl+1; continue;
+        }
         if (_isMyHead(tokLow)) {
           var mText = sbMyText(tok);
           if (mText !== '') { out += _sbOut(mText, html); i = cl+1; continue; }
@@ -2294,7 +2431,7 @@
         t.slice(0,5).toLowerCase() === 'time:' ||
         _isButtonHead(t.toLowerCase()) || _isCaseHead(t.toLowerCase()) ||
         _isGreetingHead(t.toLowerCase()) || _isPictureHead(t.toLowerCase()) ||
-        _isSeasonalHead(t.toLowerCase()) || _isMyHead(t.toLowerCase()) ||
+        _isSeasonalHead(t.toLowerCase()) || _isMyHead(t.toLowerCase()) || _isAmortizationHead(t.toLowerCase()) ||
         _isCursorHead(t.toLowerCase()) || _isImportHead(t.toLowerCase())) return '';
     var tokLow = t.toLowerCase();
     // A {gender:} token is not a field itself — it reads one, so surface that
@@ -3004,6 +3141,8 @@
     interpolateSnippet: interpolateSnippet,
     evalFormula:       evalFormula,
     sbToNumber:        sbToNumber,
+    sbAmortization:    sbAmortization,
+    sbAmortizationText: sbAmortizationText,
     sbFormatNumber:    sbFormatNumber,
     sbFormatDateValue: sbFormatDateValue,
     CURRENCIES:        CURRENCIES,

@@ -35,6 +35,7 @@
  * engine.
  */
 
+import { buildFormMenuToken } from '@/lib/formMenuToken';
 import {
   buildFormNumberToken,
   DEFAULT_CURRENCY,
@@ -553,7 +554,15 @@ export function buildPriceAdjustToken(cfg: PriceAdjustConfig): string {
 // v3.52.0 knows. An older extension prints the working and no answer until it
 // updates.
 
-export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric';
+/**
+ * How often the payments of an amortization are made, as the menu offers them.
+ * The engine reads these words (`AMORT_FREQUENCIES` in extension/formula-engine.js),
+ * and the first one is where the menu opens (`AMORTIZATION_DEFAULT_FREQUENCY`).
+ */
+export const AMORTIZATION_FREQUENCIES: readonly string[] = ['Yearly', 'Twice a year', 'Quarterly', 'Monthly'];
+const AMORTIZATION_DEFAULT_FREQUENCY = 'Yearly';
+
+export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric' | 'amortization';
 
 export interface InterestSpec {
   id: InterestKind;
@@ -601,6 +610,16 @@ export const INTEREST_SPECS: Record<InterestKind, InterestSpec> = {
     baseNames: ['PAYMENT', 'RATE', 'PERIODS', 'GROWTH'],
     defaults: ['', '', '', ''],
     sample: ['100', '5', '10', '3'],
+  },
+  // The schedule of a loan repaid in equal payments. The fourth box is the
+  // menu of how often the payments are made, and starts on yearly.
+  amortization: {
+    id: 'amortization',
+    label: 'Amortization',
+    roles: ['Loan amount', 'Years', 'Rate % a year', 'Payments'],
+    baseNames: ['LOAN', 'YEARS', 'RATE', 'FREQUENCY'],
+    defaults: ['', '', '', AMORTIZATION_DEFAULT_FREQUENCY],
+    sample: ['10000', '2', '5', AMORTIZATION_DEFAULT_FREQUENCY],
   },
 };
 
@@ -693,6 +712,25 @@ export function buildInterestToken(cfg: InterestConfig): string {
     });
   const answer = (expr: string) => `{=${withRounding(expr, cfg.decimals)}}`;
   const [p = '', r = '', t = '', n = ''] = cfg.names;
+
+  if (cfg.kind === 'amortization') {
+    // Boxes in the order the roles list them: loan, years, rate, payments.
+    // The rows print themselves, so there is no rounding to choose and no
+    // guard: an input that cannot give a schedule prints a sentence saying so.
+    const [loan = '', years = '', rate = '', frequency = ''] = cfg.names;
+    const how = buildFormMenuToken({
+      options: [...AMORTIZATION_FREQUENCIES],
+      selected: [spec.defaults[3] ?? ''],
+      name: frequency,
+      multiple: false,
+      cols: null,
+      print: true,
+    });
+    return (
+      `Loan ${box(0)} over ${box(1)} year(s) at ${box(2)}% a year. Payments: ${how}\n` +
+      `{amortization: principal=${loan}; rate=${rate}; years=${years}; frequency=${frequency}}`
+    );
+  }
 
   let working: string;
   let result: string;
@@ -906,6 +944,13 @@ const INTEREST_BLOCKS: readonly {
   },
 ];
 
+// An amortization block as `buildInterestToken` writes it: the sentence with
+// its boxes and its menu, then the schedule token on the next line.
+const AMORTIZATION_BLOCK = new RegExp(
+  `Loan ${BOX} over ${BOX} year\\(s\\) at ${BOX}% a year\\. Payments: \\{formmenu:[^}]*\\}\\n\\{amortization:[^}]*\\}`,
+  'g',
+);
+
 interface InterestBlock {
   /** The whole block, working included. */
   start: number;
@@ -946,6 +991,31 @@ function interestBlocks(body: string): InterestBlock[] {
         },
       });
     }
+  }
+  // Not part of the loop above: it has no guard and no answers of its own, the
+  // schedule token is the whole answer.
+  const all = new RegExp(AMORTIZATION_BLOCK.source, 'g');
+  let a: RegExpExecArray | null;
+  while ((a = all.exec(body)) !== null) {
+    const start = a.index;
+    const end = start + a[0].length;
+    const names = [...a[0].matchAll(/name=([A-Za-z_][A-Za-z0-9_]*)/g)].map((b) => b[1] ?? '');
+    const answersAt = start + a[0].indexOf('{amortization:');
+    // The boxes go with the block, unless another formula reads one of them.
+    // Then only the schedule goes.
+    const ownsBoxes = names.every((b) => !usedElsewhere(body, b, start, end));
+    const [loan = '', years = '', rate = '', frequency = ''] = names;
+    out.push({
+      start,
+      end,
+      entry: {
+        at: answersAt,
+        removeStart: ownsBoxes ? start : answersAt,
+        removeEnd: end,
+        context: lineContext(body, start, end),
+        description: `Amortization: ${loan} over ${years} years at ${rate}%, paid ${frequency}`,
+      },
+    });
   }
   return out;
 }

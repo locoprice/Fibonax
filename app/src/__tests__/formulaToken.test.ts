@@ -995,6 +995,172 @@ describe('formulaToken: geometric progression', () => {
   });
 });
 
+describe('formulaToken: loan amortization', () => {
+  const NAMES = ['LOAN', 'YEARS', 'RATE', 'FREQUENCY'];
+  const block = () => buildInterestToken({ kind: 'amortization', names: NAMES, decimals: 2 });
+  const vals = (loan: string, years: string, rate: string, frequency: string) => ({
+    LOAN: loan,
+    YEARS: years,
+    RATE: rate,
+    FREQUENCY: frequency,
+  });
+  const schedule = (v: Record<string, string>) => {
+    const lines = engine.resolveBody(block(), v).split('\n');
+    return { head: lines[0], table: lines.slice(1).map((l) => l.split(' | ')) };
+  };
+
+  it('writes the sentence with its boxes and menu, then the schedule token', () => {
+    const lines = block().split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('{formtext: name=LOAN; type=number');
+    expect(lines[0]).toContain('{formmenu: Yearly,Twice a year,Quarterly,Monthly; name=FREQUENCY; default=Yearly}');
+    expect(lines[1]).toBe('{amortization: principal=LOAN; rate=RATE; years=YEARS; frequency=FREQUENCY}');
+  });
+
+  it('asks for the numbers and the menu, and the schedule token is no field', () => {
+    expect(engine.extractFields(block())).toEqual(NAMES);
+    expect(isValidInterest({ kind: 'amortization', names: NAMES, decimals: 2 })).toBe(true);
+    expect(isValidInterest({ kind: 'amortization', names: ['A', 'B', 'C'], decimals: 2 })).toBe(false);
+    expect(isValidInterest({ kind: 'amortization', names: ['A', 'a', 'C', 'D'], decimals: 2 })).toBe(false);
+    expect(INTEREST_SPECS.amortization.roles).toHaveLength(NAMES.length);
+  });
+
+  it('starts on yearly payments and prints the introduction with the answers', () => {
+    const out = engine.resolveBody(block(), vals('10000', '3', '5', 'Yearly'));
+    expect(out.split('\n')[0]).toBe('Loan 10000 over 3 years at 5% a year. Payments: Yearly');
+    expect(engine.resolveBody(block(), vals('10000', '1', '5', 'Monthly')).split('\n')[0]).toBe(
+      'Loan 10000 over 1 year at 5% a year. Payments: Monthly',
+    );
+  });
+
+  it('pays 3672.09 a year on 10000 over 3 years at 5%, and closes at exactly 0.00', () => {
+    const { table } = schedule(vals('10000', '3', '5', 'Yearly'));
+    expect(table[0]).toEqual(['Period', 'Payment', 'Interest', 'Principal', 'Balance']);
+    expect(table.slice(1)).toEqual([
+      ['1', '3672.09', '500.00', '3172.09', '6827.91'],
+      ['2', '3672.09', '341.40', '3330.69', '3497.22'],
+      ['3', '3672.08', '174.86', '3497.22', '0.00'],
+    ]);
+  });
+
+  it.each([
+    ['Yearly', 3, 1],
+    ['Twice a year', 3, 2],
+    ['Quarterly', 3, 4],
+    ['Monthly', 3, 12],
+    ['12', 3, 12],
+  ])('scales the payments and the rate for %s', (frequency, years, perYear) => {
+    const { table } = schedule(vals('25000', String(years), '6', frequency));
+    const rows = table.slice(1);
+    const n = years * perYear;
+    expect(rows).toHaveLength(n);
+    const i = 0.06 / perYear;
+    const fixed = (25000 * i) / (1 - Math.pow(1 + i, -n));
+    expect(Number(rows[0]?.[1])).toBeCloseTo(fixed, 2);
+    expect(Number(rows[0]?.[2])).toBeCloseTo(25000 * i, 2);
+    expect(rows[n - 1]?.[4]).toBe('0.00');
+    // Every line: payment = interest + principal, and the balance follows.
+    let balance = 25000;
+    for (const [period, payment, interest, principal, left] of rows) {
+      expect(Number(period)).toBeGreaterThan(0);
+      expect(Number(payment)).toBeCloseTo(Number(interest) + Number(principal), 2);
+      balance = Math.round((balance - Number(principal)) * 100) / 100;
+      expect(Number(left)).toBeCloseTo(balance, 2);
+    }
+  });
+
+  it('lets the last payment absorb the rounding, whatever the loan', () => {
+    for (const [loan, years, rate, frequency] of [
+      ['123456.78', '7', '4.37', 'Twice a year'],
+      ['999.99', '30', '7.25', 'Monthly'],
+      ['1', '0.25', '9', 'Monthly'],
+    ] as const) {
+      const rows = schedule(vals(loan, years, rate, frequency)).table.slice(1);
+      expect(rows[rows.length - 1]?.[4]).toBe('0.00');
+      const repaid = rows.reduce((sum, r) => sum + Number(r[3]), 0);
+      expect(repaid).toBeCloseTo(Number(loan), 2);
+    }
+  });
+
+  it('prints one plain sentence, never NaN or Infinity, when the numbers cannot give a schedule', () => {
+    const ask: [Record<string, string>, string][] = [
+      [vals('', '1', '5', 'Yearly'), 'Amortization: enter the loan amount.'],
+      [vals('1000', '', '5', 'Yearly'), 'Amortization: enter the years.'],
+      [vals('1000', '1', '', 'Yearly'), 'Amortization: enter the interest rate.'],
+      [vals('abc', '1', '5', 'Yearly'), 'Amortization: enter a number for the loan amount.'],
+      [vals('0', '1', '5', 'Yearly'), 'Amortization: the loan amount must be above 0.'],
+      [vals('-5', '1', '5', 'Yearly'), 'Amortization: the loan amount must be above 0.'],
+      [vals('1000', '0', '5', 'Yearly'), 'Amortization: the years must be above 0.'],
+      [vals('1000', '-1', '5', 'Yearly'), 'Amortization: the years must be above 0.'],
+      [
+        vals('1000', '1', '0', 'Yearly'),
+        'Amortization: the rate must be above 0%. A loan with no interest has nothing to split.',
+      ],
+      [
+        vals('1000', '1', '-3', 'Yearly'),
+        'Amortization: the rate must be above 0%. A loan with no interest has nothing to split.',
+      ],
+      [
+        vals('1000', '2.5', '5', 'Yearly'),
+        'Amortization: the years times the payments a year must be a whole number of payments.',
+      ],
+      [vals('1000', '1', '5', ''), 'Amortization: pick how often the payments are made.'],
+      [vals('1000', '1', '5', 'Weekly-ish'), 'Amortization: pick how often the payments are made.'],
+      [vals('1000', '200', '5', 'Monthly'), 'Amortization: that is 2400 payments. The most is 1200.'],
+    ];
+    for (const [v, want] of ask) {
+      const out = engine.resolveBody(block(), v);
+      expect(out.split('\n').slice(1).join('\n')).toBe(want);
+      expect(out).not.toMatch(/NaN|Infinity|undefined/);
+    }
+  });
+
+  it('prints a real table in a formatted text', () => {
+    const out = engine.resolveBody(block(), vals('1000', '1', '5', 'Yearly'));
+    expect(out).toContain('1050.00');
+    const html = (engine.resolveBody as (b: string, v: Record<string, unknown>, o: { html: boolean }) => string)(
+      '{amortization: principal=LOAN; rate=RATE; years=YEARS; frequency=FREQUENCY}',
+      vals('1000', '1', '5', 'Yearly'),
+      { html: true },
+    );
+    expect(html).toBe(
+      '<table><thead><tr><th>Period</th><th>Payment</th><th>Interest</th><th>Principal</th><th>Balance</th></tr></thead>' +
+        '<tbody><tr><td>1</td><td>1050.00</td><td>50.00</td><td>1000.00</td><td>0.00</td></tr></tbody></table>',
+    );
+  });
+
+  describe('in the formula list', () => {
+    const remove = (body: string, index: number) => {
+      const f = formulasInBody(body)[index]!;
+      return body.slice(0, f.removeStart) + body.slice(f.removeEnd);
+    };
+
+    it('lists the block as one formula, with no Edit', () => {
+      const list = formulasInBody(`Loan table:\n${block()}`);
+      expect(list).toHaveLength(1);
+      expect(list[0]?.description).toBe('Amortization: LOAN over YEARS years at RATE%, paid FREQUENCY');
+      expect(list[0]?.expression).toBeUndefined();
+    });
+
+    it('removes the block whole, and putting the text back undoes it', () => {
+      const body = `Intro\n${block()}\nThanks`;
+      const f = formulasInBody(body)[0]!;
+      const removed = body.slice(f.removeStart, f.removeEnd);
+      const after = remove(body, 0);
+      expect(after).toBe('Intro\n\nThanks');
+      expect(after.slice(0, f.removeStart) + removed + after.slice(f.removeStart)).toBe(body);
+    });
+
+    it('keeps the boxes when another formula still reads one of them', () => {
+      const body = `${block()}\nIn all: {=LOAN * 2}`;
+      const f = formulasInBody(body).find((x) => x.description.startsWith('Amortization'))!;
+      const after = body.slice(0, f.removeStart) + body.slice(f.removeEnd);
+      expect(after).toContain('{formtext: name=LOAN');
+      expect(after).not.toContain('{amortization:');
+    });
+  });
+});
+
 describe('hand-typed spreadsheet-style formulas', () => {
   // The shape of a real quote snippet, written straight into the body.
   const quote =
