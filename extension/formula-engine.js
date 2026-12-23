@@ -840,7 +840,11 @@
     quarterly: 4, 'every 3 months': 4,
     monthly: 12
   };
-  var AMORT_HEADERS = ['Period', 'Payment', 'Interest', 'Principal', 'Balance'];
+  // What each figure is called. Text names every figure on its line, since a
+  // chat has no columns to line up; a formatted text gets a table, drawn with
+  // inline styles because an email keeps nothing else.
+  var AMORT_LABELS = ['Period', 'Payment', 'Interest', 'Principal repaid', 'Remaining balance'];
+  var AMORT_CELL = 'border:1px solid #cccccc;padding:4px 10px;text-align:right';
 
   function _isAmortizationHead(tokLow) { return /^amortization\s*:/.test(tokLow); }
 
@@ -925,25 +929,23 @@
     if (k === null) return 'Amortization: pick how often the payments are made.';
     var res = sbAmortization(nums.principal, nums.rate, nums.years, k);
     if (!res.ok) return 'Amortization: ' + res.error;
-    var i, row, cells;
+    var rows = res.rows.map(function(row) {
+      return row.map(function(n, c) { return c === 0 ? String(n) : fixed(n); });
+    });
     if (html) {
-      var h = '<table><thead><tr>';
-      for (i = 0; i < AMORT_HEADERS.length; i++) h += '<th>' + AMORT_HEADERS[i] + '</th>';
-      h += '</tr></thead><tbody>';
-      for (i = 0; i < res.rows.length; i++) {
-        row = res.rows[i];
-        h += '<tr><td>' + row[0] + '</td><td>' + fixed(row[1]) + '</td><td>' + fixed(row[2]) +
-          '</td><td>' + fixed(row[3]) + '</td><td>' + fixed(row[4]) + '</td></tr>';
-      }
-      return h + '</tbody></table>';
+      var line = function(cells, tag) {
+        return '<tr>' + cells.map(function(cell) {
+          return '<' + tag + ' style="' + AMORT_CELL + '">' + cell + '</' + tag + '>';
+        }).join('') + '</tr>';
+      };
+      return '<table style="border-collapse:collapse"><thead>' + line(AMORT_LABELS, 'th') + '</thead><tbody>' +
+        rows.map(function(cells) { return line(cells, 'td'); }).join('') + '</tbody></table>';
     }
-    var lines = [AMORT_HEADERS.join(' | ')];
-    for (i = 0; i < res.rows.length; i++) {
-      row = res.rows[i];
-      cells = [String(row[0]), fixed(row[1]), fixed(row[2]), fixed(row[3]), fixed(row[4])];
-      lines.push(cells.join(' | '));
-    }
-    return lines.join('\n');
+    return rows.map(function(cells) {
+      return AMORT_LABELS[0] + ' ' + cells[0] + ': ' + cells.slice(1).map(function(cell, c) {
+        return AMORT_LABELS[c + 1] + ' ' + cell;
+      }).join(' | ');
+    }).join('\n');
   }
 
   // A token that prints nothing leaves no trace. Alone on its line, the line goes
@@ -1707,7 +1709,9 @@
           i = cl+1; continue;
         }
         if (_isAmortizationHead(tokLow)) {
-          out += sbAmortizationText(tok, vals, html);
+          var aText = sbAmortizationText(tok, vals, html);
+          // A fill form asks for the table too, to carry beside the text.
+          out += _o.table && !html ? _o.table(aText, sbAmortizationText(tok, vals, true)) : aText;
           i = cl+1; continue;
         }
         if (_isMyHead(tokLow)) {
