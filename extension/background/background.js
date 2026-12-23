@@ -4,6 +4,8 @@ importScripts('../auth/auth.js');
 importScripts('../shared/memory-pack.js');
 // The Pomodoro timer's rules (sbFocusApply below).
 importScripts('../shared/focus-timer.js');
+// Counting uses against the free daily uses and FiboTokens (sbTokens below).
+importScripts('../shared/token-use.js');
 // What usually comes next after a snippet (sbRefreshNext below).
 importScripts('../shared/usage-analytics.js');
 // The prompt menu's list, as it is cached (refreshPromptCache below).
@@ -104,6 +106,7 @@ function supaPost(table, body) {
 chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
   if (msg && msg.type === 'log_event' && msg.payload) {
     supaPost('snippet_events', msg.payload).catch(function() {});
+    sbRecordUses(['snippet']);
     try { sendResponse({ ok: true }); } catch(e) {}
     return true;
   }
@@ -114,10 +117,75 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
     supaRpc('increment_prompt_usage', { p_prompt_id: msg.prompt_id, p_device: 'computer' }).catch(function(e) {
       if (!e || e.message !== 'not_authed') console.warn('[Fibonax] prompt use not recorded:', e);
     });
+    sbRecordUses(msg.brain ? ['prompt', 'brain'] : ['prompt']);
     try { sendResponse({ ok: true }); } catch(e) {}
     return true;
   }
+  // Uses with no log of their own: a Brain copied in the popup, and what the
+  // Context panel put into a chat.
+  if (msg && msg.type === 'token_uses' && Array.isArray(msg.kinds)) {
+    sbRecordUses(msg.kinds);
+    try { sendResponse({ ok: true }); } catch(e) {}
+    return true;
+  }
+  // A page or the popup is about to say the free uses are used up: ask the
+  // server first, in case FiboTokens or Pro were bought a moment ago.
+  if (msg && msg.type === 'token_refresh') {
+    sbTokens.refresh().then(function(state) {
+      try { sendResponse({ ok: true, state: state }); } catch(e) {}
+    }, function(e) {
+      console.warn('[Fibonax] could not read the FiboToken count:', e && e.message);
+      try { sendResponse({ ok: false }); } catch(e2) {}
+    });
+    return true;
+  }
 });
+
+// ── FIBOTOKENS: this browser's count ──────────────────────────────
+// The worker is the only writer. It keeps the count and the uses still to be
+// sent in chrome.storage.local, where every page and the popup read the count
+// before they hand anything out (shared/token-use.js holds the rules).
+var sbTokens = SBTokenUse.createDevice({
+  load: function() {
+    return new Promise(function(resolve) {
+      chrome.storage.local.get(SBTokenUse.STORAGE_KEY, function(d) { resolve(d && d[SBTokenUse.STORAGE_KEY]); });
+    });
+  },
+  save: function(state) {
+    return new Promise(function(resolve, reject) {
+      var next = {};
+      next[SBTokenUse.STORAGE_KEY] = state;
+      chrome.storage.local.set(next, function() {
+        if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve();
+      });
+    });
+  },
+  user: function() { return new Promise(function(resolve) { sbCurrentUserId(resolve); }); },
+  rpc: function(fn, params) {
+    return supaRpc(fn, params).catch(function(e) {
+      // A request the server will never take, whatever the connection does.
+      if (e && (e.message === 'rpc_400' || e.message === 'rpc_422')) e.permanent = true;
+      throw e;
+    });
+  },
+  online: function() { return navigator.onLine !== false; }
+});
+
+function sbSessionUser(session) { return (session && session.user_id) || null; }
+
+function sbRecordUses(kinds) {
+  sbTokens.record(kinds).catch(function(e) {
+    console.warn('[Fibonax] a use could not be counted yet:', e && e.message);
+  });
+}
+
+// Sends the uses made offline and reads the count again. Runs with every
+// library refresh, so a pack bought in the dashboard is known on the next tab.
+function sbTokenSync() {
+  sbTokens.sync().catch(function(e) {
+    if (!e || e.message !== 'not_authed') console.warn('[Fibonax] could not read the FiboToken count:', e && e.message);
+  });
+}
 
 // ── MEMORY-001: working-memory reads for the composer picker ──────
 //
@@ -384,10 +452,13 @@ function withPromptBrains(rows) {
   var list = rows || [];
   var prompts = list.filter(function(row) { return row.kind === 'prompt'; });
   if (!prompts.length) return Promise.resolve(list);
-  return promptTexts(prompts.map(function(row) { return row.body; }), true).then(function(done) {
+  var written = prompts.map(function(row) { return row.body; });
+  return promptTexts(written, true).then(function(done) {
     prompts.forEach(function(row, i) {
       row.body = done[i].text;
       row.tokens = SBMemoryPack.estimateTokens(done[i].text);
+      // Its Brain went in with it, which is a Brain use as well.
+      row.brain = SBMemoryPack.brainWentIn(written[i], done[i].text);
     });
     return list;
   });
@@ -1408,7 +1479,11 @@ function sbUpdateSignInBadge() {
 }
 sbUpdateSignInBadge();
 chrome.storage.onChanged.addListener(function(changes, area) {
-  if (area === 'local' && changes.sb_session) sbUpdateSignInBadge();
+  if (area === 'local' && changes.sb_session) {
+    sbUpdateSignInBadge();
+    // Another account has a count of its own. A renewed token does not.
+    if (sbSessionUser(changes.sb_session.oldValue) !== sbSessionUser(changes.sb_session.newValue)) sbTokenSync();
+  }
 });
 
 // ── MEMORY-002 I1: the keyboard shortcut ──────────────────────────
@@ -1629,6 +1704,7 @@ function forceRefreshMenus() {
   // alarm while someone is at the computer, on coming back to it, on a typed
   // trigger and on tab-switch / window-focus (throttled). See call sites.
   sbRefreshActionIcon();
+  sbTokenSync();
 }
 function maybeRefreshMenus(minMs) {
   var wait = typeof minMs === 'number' ? minMs : MENU_REFRESH_MIN_MS;

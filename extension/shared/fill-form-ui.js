@@ -180,28 +180,12 @@
 
   var openDialog = null;
 
-  /**
-   * Opens the warning. Only one is ever open: a second call replaces the first.
-   *
-   * @param {Object} opts
-   * @param {Array}  opts.items    what SBFillForm.unfinished() found
-   * @param {Array}  [opts.fields] the form's fields, to name the box a piece is in
-   * @param {string} opts.primary  'fix' (back to the form), 'edit' (open the
-   *   editor), or '' where neither can help: the phone, which edits nothing
-   * @param {string} opts.anyway   'insert-anyway', 'copy-anyway' or 'share-anyway'
-   * @param {boolean} [opts.mute]  offer "Don't warn me about this snippet again"
-   * @param {Function} opts.onPrimary
-   * @param {Function} opts.onAnyway  (muted, done): muted is true when the mute
-   *   box is ticked; the window then stays open until done() is called
-   * @param {Function} opts.onClose   Esc, the close button or the backdrop
-   * @returns {{ close: Function, busy: Function }} close removes it with no answer;
-   *   busy(true) holds the buttons while the caller saves the mute choice
-   */
-  function unfinishedDialog(opts) {
+  // The frame every window here shares: the title with its icon, a line of
+  // text, the caller's own parts, one or two buttons, and the same way out (Esc,
+  // the close button, the backdrop). Only one is ever open.
+  function openWindow(o) {
     if (openDialog) openDialog.close();
     var doc = root.document;
-    var items = opts.items || [];
-    var shown = items.slice(0, root.SBFillForm.UNFINISHED_SHOWN);
     var returnFocus = doc.activeElement;
 
     var bd = doc.createElement('div');
@@ -212,20 +196,21 @@
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'ff-unf-title');
     box.setAttribute('aria-describedby', 'ff-unf-intro');
+    if (o.tone) box.className = o.tone;
 
     var head = doc.createElement('div');
     head.className = 'ff-unf-head';
     var icon = doc.createElement('span');
     icon.className = 'ff-unf-icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
+    icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + o.icon + '</svg>';
     var title = doc.createElement('h2');
     title.id = 'ff-unf-title';
-    title.textContent = words('title');
+    title.textContent = o.title;
     var closeBtn = doc.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ff-unf-close';
-    closeBtn.setAttribute('aria-label', 'Cancel');
+    closeBtn.setAttribute('aria-label', o.closeLabel);
     closeBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
     head.appendChild(icon); head.appendChild(title); head.appendChild(closeBtn);
 
@@ -233,53 +218,23 @@
     body.className = 'ff-unf-body';
     var intro = doc.createElement('p');
     intro.id = 'ff-unf-intro';
-    intro.textContent = words('intro');
+    intro.textContent = o.text;
     body.appendChild(intro);
-    var list = doc.createElement('ul');
-    list.className = 'ff-unf-list';
-    shown.forEach(function(item) {
-      var li = doc.createElement('li');
-      var piece = doc.createElement('span');
-      piece.className = 'ff-unf-piece' + (item.kind === 'empty' ? ' ff-unf-box' : '');
-      piece.textContent = item.text;
-      var line = doc.createElement('span');
-      line.className = 'ff-unf-why';
-      line.textContent = why(item, opts.fields);
-      li.appendChild(piece); li.appendChild(line);
-      list.appendChild(li);
-    });
-    body.appendChild(list);
-    if (items.length > shown.length) {
-      var more = doc.createElement('p');
-      more.className = 'ff-unf-more';
-      more.textContent = words('more', { n: items.length - shown.length });
-      body.appendChild(more);
-    }
-    var muteBox = null;
-    if (opts.mute) {
-      var mute = doc.createElement('label');
-      mute.className = 'ff-unf-mute';
-      muteBox = doc.createElement('input');
-      muteBox.type = 'checkbox';
-      var muteText = doc.createElement('span');
-      muteText.textContent = words('mute');
-      mute.appendChild(muteBox); mute.appendChild(muteText);
-      body.appendChild(mute);
-    }
+    var middle = o.build ? o.build(doc, body) : null;
 
     var foot = doc.createElement('div');
     foot.className = 'ff-unf-foot';
-    var anyway = doc.createElement('button');
-    anyway.type = 'button';
-    anyway.className = 'ff-unf-secondary';
-    anyway.textContent = words(opts.anyway);
+    var secondary = doc.createElement('button');
+    secondary.type = 'button';
+    secondary.className = 'ff-unf-secondary';
+    secondary.textContent = o.secondary;
     var primary = null;
-    foot.appendChild(anyway);
-    if (opts.primary) {
+    foot.appendChild(secondary);
+    if (o.primary) {
       primary = doc.createElement('button');
       primary.type = 'button';
       primary.className = 'ff-unf-primary';
-      primary.textContent = words(opts.primary);
+      primary.textContent = o.primary;
       foot.appendChild(primary);
     }
 
@@ -301,7 +256,7 @@
       if (returnFocus && returnFocus.isConnected && typeof returnFocus.focus === 'function') {
         try { returnFocus.focus({ preventScroll: true }); } catch (e) { returnFocus.focus(); }
       }
-      if (typeof opts.onClose === 'function') opts.onClose();
+      if (typeof o.onClose === 'function') o.onClose();
     }
     function onKey(e) {
       if (settled) return;
@@ -314,7 +269,7 @@
       // a mail editor sends, a letter can be a shortcut.
       e.stopPropagation();
       if (e.key === 'Tab') {
-        var stops = [closeBtn, muteBox, anyway, primary].filter(function(n) { return n && !n.disabled; });
+        var stops = [closeBtn, middle, secondary, primary].filter(function(n) { return n && !n.disabled; });
         var at = stops.indexOf(doc.activeElement);
         var next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
         e.preventDefault();
@@ -324,15 +279,8 @@
 
     closeBtn.addEventListener('click', cancel);
     bd.addEventListener('click', cancel);
-    if (primary) primary.addEventListener('click', function() { if (remove()) opts.onPrimary(); });
-    anyway.addEventListener('click', function() {
-      var muted = !!(muteBox && muteBox.checked);
-      // Ticked, the window stays open, held, while the caller saves the choice,
-      // and closes when the caller says so. Otherwise it closes first.
-      if (muted) handle.busy(true);
-      else if (!remove()) return;
-      opts.onAnyway(muted, remove);
-    });
+    if (primary) primary.addEventListener('click', function() { if (remove()) o.onPrimary(); });
+    secondary.addEventListener('click', function() { o.onSecondary(remove); });
     doc.addEventListener('keydown', onKey, true);
     // The safe choice holds the focus, so a stray Enter fixes, or closes,
     // rather than sends.
@@ -341,12 +289,110 @@
     var handle = {
       close: remove,
       busy: function(on) {
-        [closeBtn, muteBox, anyway, primary].forEach(function(n) { if (n) n.disabled = !!on; });
+        [closeBtn, middle, secondary, primary].forEach(function(n) { if (n) n.disabled = !!on; });
         box.setAttribute('aria-busy', on ? 'true' : 'false');
       }
     };
     openDialog = handle;
     return handle;
+  }
+
+  /**
+   * Opens the warning. Only one is ever open: a second call replaces the first.
+   *
+   * @param {Object} opts
+   * @param {Array}  opts.items    what SBFillForm.unfinished() found
+   * @param {Array}  [opts.fields] the form's fields, to name the box a piece is in
+   * @param {string} opts.primary  'fix' (back to the form), 'edit' (open the
+   *   editor), or '' where neither can help: the phone, which edits nothing
+   * @param {string} opts.anyway   'insert-anyway', 'copy-anyway' or 'share-anyway'
+   * @param {boolean} [opts.mute]  offer "Don't warn me about this snippet again"
+   * @param {Function} opts.onPrimary
+   * @param {Function} opts.onAnyway  (muted, done): muted is true when the mute
+   *   box is ticked; the window then stays open until done() is called
+   * @param {Function} opts.onClose   Esc, the close button or the backdrop
+   * @returns {{ close: Function, busy: Function }} close removes it with no answer;
+   *   busy(true) holds the buttons while the caller saves the mute choice
+   */
+  function unfinishedDialog(opts) {
+    var items = opts.items || [];
+    var shown = items.slice(0, root.SBFillForm.UNFINISHED_SHOWN);
+    var muteBox = null;
+    var handle = openWindow({
+      icon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+      title: words('title'),
+      text: words('intro'),
+      closeLabel: 'Cancel',
+      primary: opts.primary ? words(opts.primary) : '',
+      secondary: words(opts.anyway),
+      onPrimary: opts.onPrimary,
+      onClose: opts.onClose,
+      onSecondary: function(remove) {
+        var muted = !!(muteBox && muteBox.checked);
+        // Ticked, the window stays open, held, while the caller saves the choice,
+        // and closes when the caller says so. Otherwise it closes first.
+        if (muted) handle.busy(true);
+        else if (!remove()) return;
+        opts.onAnyway(muted, remove);
+      },
+      build: function(doc, body) {
+        var list = doc.createElement('ul');
+        list.className = 'ff-unf-list';
+        shown.forEach(function(item) {
+          var li = doc.createElement('li');
+          var piece = doc.createElement('span');
+          piece.className = 'ff-unf-piece' + (item.kind === 'empty' ? ' ff-unf-box' : '');
+          piece.textContent = item.text;
+          var line = doc.createElement('span');
+          line.className = 'ff-unf-why';
+          line.textContent = why(item, opts.fields);
+          li.appendChild(piece); li.appendChild(line);
+          list.appendChild(li);
+        });
+        body.appendChild(list);
+        if (items.length > shown.length) {
+          var more = doc.createElement('p');
+          more.className = 'ff-unf-more';
+          more.textContent = words('more', { n: items.length - shown.length });
+          body.appendChild(more);
+        }
+        if (opts.mute) {
+          var mute = doc.createElement('label');
+          mute.className = 'ff-unf-mute';
+          muteBox = doc.createElement('input');
+          muteBox.type = 'checkbox';
+          var muteText = doc.createElement('span');
+          muteText.textContent = words('mute');
+          mute.appendChild(muteBox); mute.appendChild(muteText);
+          body.appendChild(mute);
+        }
+        return muteBox;
+      }
+    });
+    return handle;
+  }
+
+  /**
+   * Today's free uses are used up and there are no FiboTokens left. The words
+   * are SBTokenUse.notice()'s, the same on every surface.
+   *
+   * @param {Object} opts
+   * @param {{title: string, text: string, buy: string, pro: string}} opts.notice
+   * @param {Function} opts.onBuy
+   * @param {Function} opts.onPro
+   */
+  function usesDialog(opts) {
+    return openWindow({
+      tone: 'ff-uses',
+      icon: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+      title: opts.notice.title,
+      text: opts.notice.text,
+      closeLabel: 'Close',
+      primary: opts.notice.buy,
+      secondary: opts.notice.pro,
+      onPrimary: opts.onBuy,
+      onSecondary: function(remove) { if (remove()) opts.onPro(); }
+    });
   }
 
   /**
@@ -893,7 +939,7 @@
   }
 
   root.SBFillFormUI = { enhance: enhance, refresh: refresh, validate: validate,
-    unfinishedDialog: unfinishedDialog, flag: flag, showPreview: showPreview, pictureNote: pictureNote,
+    unfinishedDialog: unfinishedDialog, usesDialog: usesDialog, flag: flag, showPreview: showPreview, pictureNote: pictureNote,
     seasonNote: seasonNote,
     NEXT_HIDE_DAYS: NEXT_HIDE_DAYS, NEXT_SEPARATOR: NEXT_SEPARATOR,
     nextWords: nextWords, nextsFor: nextsFor, hiddenNextsFor: hiddenNextsFor, hideNext: hideNext, showNext: showNext,

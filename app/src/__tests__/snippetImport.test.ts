@@ -222,7 +222,8 @@ describe('snippet inside a snippet: on the page', () => {
   });
 
   it('every entry point goes through it before it decides', () => {
-    expect(content).toMatch(/function handleMatch\(el, snip, scLen\) \{[\s\S]{0,120}snip = _withImports\(snip\);/);
+    expect(content).toMatch(/function handleMatch\(el, snip, scLen\) \{[\s\S]{0,260}_startMatch\(el, snip, scLen\);/);
+    expect(content).toMatch(/function _startMatch\(el, snip, scLen\) \{[\s\S]{0,120}snip = _withImports\(snip\);/);
     expect(content).toContain("if (mode === 'snippet') item = _withImports(item);");
     expect(content).toContain('var snip = _withImports(msg.snippet);');
   });

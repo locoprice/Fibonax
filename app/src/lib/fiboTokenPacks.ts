@@ -80,11 +80,34 @@ export function tokenCount(value: number): string {
 export interface FiboTokenStatus {
   balance: number;
   pro: boolean;
+  /** "Free uses left today: …", or '' on Pro and before counting starts. */
+  leftToday: string;
+}
+
+const KINDS = [
+  { key: 'snippets', one: 'snippet', many: 'snippets' },
+  { key: 'prompts', one: 'prompt', many: 'prompts' },
+  { key: 'brains', one: 'Brain', many: 'Brains' },
+] as const;
+
+/** Must equal leftLine() in extension/shared/token-use.js, which the phone prints (tokenUse.test.ts). */
+export function freeUsesLeftLine(data: Record<string, unknown>): string {
+  if (data.counting !== true || data.pro === true) return '';
+  const parts = KINDS.map(({ key, one, many }) => {
+    const left = Number((data[key] as { left?: unknown } | undefined)?.left);
+    const n = Number.isFinite(left) ? Math.max(0, Math.trunc(left)) : 0;
+    return `${n} ${n === 1 ? one : many}`;
+  });
+  return `Free uses left today: ${parts.join(', ')}.`;
 }
 
 export function readFiboTokenStatus(raw: unknown): FiboTokenStatus | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Record<string, unknown>;
   if (typeof data.balance !== 'number' || !Number.isFinite(data.balance)) return null;
-  return { balance: Math.max(0, Math.trunc(data.balance)), pro: data.pro === true };
+  return {
+    balance: Math.max(0, Math.trunc(data.balance)),
+    pro: data.pro === true,
+    leftToday: freeUsesLeftLine(data),
+  };
 }

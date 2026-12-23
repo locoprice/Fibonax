@@ -30,14 +30,60 @@ function logEvent(snip, fieldsFilled) {
 // increment_prompt_usage), never as a snippet use: it used to land in
 // snippet_events and read as "Deleted snippet" on the Analytics page. The
 // built-in Base Prompts live only here, so they have no row to count.
-function logPromptUse(item) {
-  if (!item || !item.id) return;
-  for (var i = 0; i < BASE_PROMPTS.length; i++) {
-    if (BASE_PROMPTS[i].id === item.id) return;
-  }
+// `withBrain` says a Brain went in with it, which is a use of its own.
+function logPromptUse(item, withBrain) {
+  if (!item || !item.id || _isBasePrompt(item)) return;
   try {
-    chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: item.id });
+    chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: item.id, brain: !!withBrain });
   } catch(e) { /* extension context lost during reload, silent */ }
+}
+function _isBasePrompt(item) {
+  for (var i = 0; i < BASE_PROMPTS.length; i++) {
+    if (BASE_PROMPTS[i].id === item.id) return true;
+  }
+  return false;
+}
+
+// ── FREE USES AND FIBOTOKENS ──────────────────────────────────────
+// Asked before anything in the field is touched. The worker keeps the count
+// (background.js, sbTokens) and this page holds a copy, so the answer is
+// immediate. The use itself is counted by the worker when it is logged, so an
+// insert that is undone or cancelled costs nothing. shared/token-use.js holds
+// the rules and the words.
+var _SBTokenUse = window.SBTokenUse;
+var tokenState = null;
+
+function _refreshTokenState() {
+  return new Promise(function(resolve, reject) {
+    chrome.runtime.sendMessage({ type: 'token_refresh' }, function(res) {
+      if (chrome.runtime.lastError || !res || !res.ok) { reject(new Error('unavailable')); return; }
+      if (res.state) tokenState = _SBTokenUse.read(res.state);
+      resolve(res.state ? tokenState : null);
+    });
+  });
+}
+function _isOnline() { return navigator.onLine !== false; }
+function _showUsesNotice(notice) {
+  function openBilling() { window.open(_SBTokenUse.BILLING_URL, '_blank', 'noopener'); }
+  window.SBFillFormUI.usesDialog({ notice: notice, onBuy: openBilling, onPro: openBilling });
+}
+
+// One entry in `kinds` per use. go() runs at once in the usual case; stop()
+// when the free uses are used up, after the window that says so is open. When
+// the server had to be asked first, go() runs only if the person has not typed
+// in the field meanwhile: the insert would land in the wrong place.
+function _ifUsesAllowed(el, kinds, go, stop) {
+  if (!_SBTokenUse || !tokenState || !window.SBFillFormUI) { go(); return; }
+  var before = _textBeforeCaret(el);
+  _SBTokenUse.guard({
+    kinds: kinds,
+    state: function() { return tokenState; },
+    refresh: _refreshTokenState,
+    online: _isOnline,
+    go: go,
+    late: function() { if (_textBeforeCaret(el) === before) go(); else stop(); },
+    stop: function(notice) { stop(); _showUsesNotice(notice); }
+  });
 }
 
 // ── INACTIVE-001: local mirror of "when was this last used" ───────
@@ -197,7 +243,8 @@ function _cardNext(el, snip, text, inField, snapshot, finish, caretAt) {
     items: list,
     onHide: function(next) { _hideNext(snip, next); },
     onShow: function(next) { _showNext(snip, next); },
-    onAdd: function(picked) {
+    onAdd: function(ticked) {
+      var picked = _addable(ticked);
       // The first text went in formatted when one of these is: so do they all.
       var formatted = _takesFormatting(el) && picked.some(function(next) { return !!ui.nextText(next).formatted; });
       var add = ui.nextAddition(picked, formatted);
@@ -223,6 +270,18 @@ function _cardNext(el, snip, text, inField, snapshot, finish, caretAt) {
       if (typeof finish === 'function') finish();
     }
   };
+}
+
+// The ticked snippets, or none when they would go past the free uses and the
+// FiboTokens left. The first snippet was allowed before it went in and goes in
+// either way, so it is counted here with them.
+function _addable(ticked) {
+  if (!_SBTokenUse || !tokenState) return ticked;
+  var kinds = ['snippet'].concat(ticked.map(function() { return 'snippet'; }));
+  var answer = _SBTokenUse.check(tokenState, kinds, Date.now(), _isOnline());
+  if (answer.ok) return ticked;
+  _showUsesNotice(_SBTokenUse.notice(answer));
+  return [];
 }
 
 // ── PROMPT TEMPLATES ──────────────────────────────────────────────
@@ -567,6 +626,12 @@ try {
     try { hasSession = !!(data && data.sb_session && data.sb_session.user_id); } catch(e) {}
   });
 
+  if (_SBTokenUse) {
+    chrome.storage.local.get(_SBTokenUse.STORAGE_KEY, function(data) {
+      tokenState = _SBTokenUse.read(data && data[_SBTokenUse.STORAGE_KEY]);
+    });
+  }
+
   chrome.storage.local.get(['sb_next', 'sb_next_hidden'], function(data) {
     nextMap = _nextMapOf(data && data.sb_next);
     nextHidden = (data && data.sb_next_hidden) || {};
@@ -601,6 +666,7 @@ try {
         snippets = Array.isArray(changes.snippets.newValue) ? changes.snippets.newValue : [];
         _refreshOpenPicker('snippet');
       }
+      if (_SBTokenUse && changes[_SBTokenUse.STORAGE_KEY]) tokenState = _SBTokenUse.read(changes[_SBTokenUse.STORAGE_KEY].newValue);
       if (changes.sb_next) nextMap = _nextMapOf(changes.sb_next.newValue);
       if (changes.sb_next_hidden) nextHidden = changes.sb_next_hidden.newValue || {};
       if (changes.sb_session) hasSession = !!(changes.sb_session.newValue && changes.sb_session.newValue.user_id);
@@ -1422,6 +1488,11 @@ function _withImports(snip) {
 function handleMatch(el, snip, scLen) {
   if (processing) return;
   processing = true;
+  // No free use and no FiboToken left: what was typed stays as it is.
+  _ifUsesAllowed(el, ['snippet'], function() { _startMatch(el, snip, scLen); }, function() { processing = false; });
+}
+
+function _startMatch(el, snip, scLen) {
   snip = _withImports(snip);
   scLen = _fieldTriggerSpan(el, scLen);
   var fieldSnapshot = captureFieldState(el, scLen);
@@ -3061,7 +3132,8 @@ function _showFieldsPane() {
 
 // `checked` is absent on Insert, and the warning's answer once the person
 // chose to go ahead: '' or the line saying what came of "Don't warn me".
-function doInsert(targetEl, snip, checked) {
+// `allowed` is true once the uses this insert takes were found free or paid for.
+function doInsert(targetEl, snip, checked, allowed) {
   var vm = overlayForm(snip);
   if (vm.errors.length) {
     _showFieldsPane();
@@ -3100,6 +3172,13 @@ function doInsert(targetEl, snip, checked) {
       });
       return;
     }
+  }
+  if (!allowed) {
+    var uses = ['snippet'].concat((overlayEl && overlayEl._sbNext ? overlayEl._sbNext.picked() : []).map(function() { return 'snippet'; }));
+    // Used up: the form stays open with everything typed in it.
+    var form = overlayEl;
+    _ifUsesAllowed(targetEl, uses, function() { if (overlayEl === form) doInsert(targetEl, snip, note, true); }, function() {});
+    return;
   }
   var vals = getVals();
   // Read BEFORE closeOverlay tears the panel down, and passed to the same
@@ -4448,6 +4527,17 @@ function selectTriggerItem(idx) {
   var dLen  = triggerPickerDeleteLen || 0;
   closeTriggerPicker();
   if (!el) return;
+  _ifUsesAllowed(el, _pickKinds(item, mode), function() { _insertPicked(item, el, mode, dLen); }, function() {});
+}
+
+// What a pick from the menu uses. The built-in prompts are not counted.
+function _pickKinds(item, mode) {
+  if (mode !== 'prompt') return ['snippet'];
+  if (_isBasePrompt(item)) return [];
+  return _promptHasBrain(item) ? ['prompt', 'brain'] : ['prompt'];
+}
+
+function _insertPicked(item, el, mode, dLen) {
   dLen = _fieldTriggerSpan(el, dLen);
 
   // Multi-language detection: if the selected snippet has sibling translations,
@@ -4529,7 +4619,7 @@ function selectTriggerItem(idx) {
     } else {
       _promptText(item, function(text) {
         insertText(el, text);
-        logPromptUse(item);
+        logPromptUse(item, _promptHasBrain(item) && SBMemoryPack.brainWentIn(item.body, text));
       });
     }
   }
@@ -5064,7 +5154,10 @@ chrome.runtime.onMessage.addListener(function(msg) {
   }
 
   activeEl = el;
+  _ifUsesAllowed(el, ['snippet'], function() { _startContextInsert(el, snip); }, function() {});
+});
 
+function _startContextInsert(el, snip) {
   var vars = parsePlaceholders(snip.body);
   if (vars.length > 0) {
     processing = true;
@@ -5088,7 +5181,7 @@ chrome.runtime.onMessage.addListener(function(msg) {
   } else {
     _proceedContextInsert(el, snip);
   }
-});
+}
 
 function _proceedContextInsert(el, snip) {
   var fields = extractFields(snip.body);
@@ -5274,6 +5367,12 @@ function sbMemoryPreferredLangs(preferred) {
     // library, through the same rule expansion uses, rather than working it out
     // from search results that cannot see it.
     snippetInfo: sbMemorySnippetInfo,
+    // Free uses and FiboTokens: asked before the block goes in, counted after.
+    ifUsesAllowed: function(el, kinds, go) { _ifUsesAllowed(el, kinds, go, function() {}); },
+    recordUses: function(kinds) {
+      try { chrome.runtime.sendMessage({ type: 'token_uses', kinds: kinds }); }
+      catch(e) { /* extension context lost during reload, silent */ }
+    },
     preferredLangs: function() { return sbMemoryPreferredLangs(defaultLang); },
     insertText: sbMemorySetComposer,
     // Per-host, because the same package that reads well in one composer is a

@@ -34,6 +34,7 @@
 #ff-unf svg{display:block;flex:none;}
 #ff-unf .ff-unf-head{display:flex;align-items:center;gap:12px;padding:20px 16px 0 24px;}
 #ff-unf .ff-unf-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:10px;background:var(--sb-warn-bg,#FFFBEB);color:var(--sb-warn,#D97706);}
+#ff-unf.ff-uses .ff-unf-icon{background:var(--sb-azure-bg,#EEF2FF);color:var(--sb-azure,#1B4FD8);}
 #ff-unf #ff-unf-title{flex:1;font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.02em;}
 #ff-unf .ff-unf-body{padding:12px 24px 20px;}
 #ff-unf #ff-unf-intro{font-size:13px;color:var(--sb-ink-muted,#6E6E73);}

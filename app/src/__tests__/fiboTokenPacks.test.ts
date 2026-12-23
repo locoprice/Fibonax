@@ -76,8 +76,8 @@ describe('pack rules', () => {
   });
 
   it('reads the balance safely', () => {
-    expect(readFiboTokenStatus({ balance: 2500, pro: false })).toEqual({ balance: 2500, pro: false });
-    expect(readFiboTokenStatus({ balance: -3, pro: true })).toEqual({ balance: 0, pro: true });
+    expect(readFiboTokenStatus({ balance: 2500, pro: false })).toEqual({ balance: 2500, pro: false, leftToday: '' });
+    expect(readFiboTokenStatus({ balance: -3, pro: true })).toEqual({ balance: 0, pro: true, leftToday: '' });
     expect(readFiboTokenStatus({ error: 'signed_out' })).toBeNull();
     expect(readFiboTokenStatus(null)).toBeNull();
   });

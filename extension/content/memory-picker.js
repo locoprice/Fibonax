@@ -321,6 +321,8 @@
   // asked for; the rest is the wording each choice shows.
   // How long the typing has to stop before the panel searches.
   var SEARCH_PAUSE_MS = 300;
+  // How long the line after an insert, and its Undo, stay up.
+  var TOAST_MS = 6000;
   var DEFAULT_MODE = 'both';
   var MODE_ORDER = ['prompt', 'brains', 'both'];
   var MODES = {
@@ -1351,30 +1353,73 @@
           return;
         }
 
-        var current = readComposer(composer);
-        // Replacing rather than stacking: inserting twice should refresh the
-        // context, not leave two blocks arguing with each other.
-        var draft = PACK.stripInjectedBlock(current);
-        // One block either way. With prompts and Brain items together, the
-        // prompts lead: see orderForInsert.
-        var block = PACK.formatInjectedBlock({ items: orderForInsert(pack.items) });
-
-        deps.insertText(composer, block + draft, current);
-        lastUndo = { el: composer, text: current };
-        learnFrom(pack.items);
-
-        var note = pack.items.length + ' item' + (pack.items.length === 1 ? '' : 's') +
-                   ', ' + pack.usedTokens + ' tokens';
-        var compressed = 0;
-        for (var m = 0; m < pack.items.length; m++) if (pack.items[m].compressed) compressed++;
-        if (compressed) note += ' · ' + compressed + ' shortened to fit';
-        if (pack.deduped.length) note += ' · ' + pack.deduped.length + ' duplicate removed';
-        if (unavailable) note += ' · ' + unavailable + ' could not be loaded';
-        if (pack.dropped.length - unavailable > 0) {
-          note += ' · ' + (pack.dropped.length - unavailable) + ' did not fit';
-        }
-        toast(note, undo);
+        var kinds = usesOf(pack.items, byKey, picked);
+        deps.ifUsesAllowed(composer, kinds, function () { insertPack(pack, kinds, unavailable); });
       });
+    }
+
+    // What an insert uses: each prompt is a prompt use, and the Brain text that
+    // goes with it, ticked or carried by a prompt, is one Brain use together.
+    function usesOf(items, byKey, picked) {
+      var kinds = [];
+      var brain = false;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].kind !== 'prompt') { brain = true; continue; }
+        kinds.push('prompt');
+        for (var j = 0; j < picked.length; j++) {
+          if (picked[j].kind !== 'prompt' || picked[j].id !== items[i].id) continue;
+          var row = byKey['prompt:' + (picked[j].variantId || picked[j].id)];
+          if (row && row.brain) brain = true;
+        }
+      }
+      return brain ? kinds.concat('brain') : kinds;
+    }
+
+    function insertPack(pack, kinds, unavailable) {
+      var current = readComposer(composer);
+      // Replacing rather than stacking: inserting twice should refresh the
+      // context, not leave two blocks arguing with each other.
+      var draft = PACK.stripInjectedBlock(current);
+      // One block either way. With prompts and Brain items together, the
+      // prompts lead: see orderForInsert.
+      var block = PACK.formatInjectedBlock({ items: orderForInsert(pack.items) });
+
+      deps.insertText(composer, block + draft, current);
+      lastUndo = { el: composer, text: current };
+      holdUses(kinds);
+      learnFrom(pack.items);
+
+      var note = pack.items.length + ' item' + (pack.items.length === 1 ? '' : 's') +
+                 ', ' + pack.usedTokens + ' tokens';
+      var compressed = 0;
+      for (var m = 0; m < pack.items.length; m++) if (pack.items[m].compressed) compressed++;
+      if (compressed) note += ' · ' + compressed + ' shortened to fit';
+      if (pack.deduped.length) note += ' · ' + pack.deduped.length + ' duplicate removed';
+      if (unavailable) note += ' · ' + unavailable + ' could not be loaded';
+      if (pack.dropped.length - unavailable > 0) {
+        note += ' · ' + (pack.dropped.length - unavailable) + ' did not fit';
+      }
+      toast(note, undo);
+    }
+
+    // The uses are counted when Undo is no longer offered, so an insert that is
+    // undone costs nothing. A second insert counts the first one at once.
+    var heldUses = null;
+    function countUses() {
+      if (!heldUses) return;
+      win.clearTimeout(heldUses.timer);
+      deps.recordUses(heldUses.kinds);
+      heldUses = null;
+    }
+    function holdUses(kinds) {
+      countUses();
+      heldUses = { kinds: kinds, timer: win.setTimeout(countUses, TOAST_MS) };
+    }
+    // Leaving the page ends the wait for Undo as well.
+    win.addEventListener('pagehide', countUses);
+    function dropUses() {
+      if (heldUses) win.clearTimeout(heldUses.timer);
+      heldUses = null;
     }
 
     function removeBlock() {
@@ -1382,6 +1427,7 @@
       var current = readComposer(composer);
       var stripped = PACK.stripInjectedBlock(current);
       if (stripped === current) { toast('No context to remove.', null); return; }
+      countUses();
       deps.insertText(composer, stripped, current);
       lastUndo = { el: composer, text: current };
       toast('Context removed.', undo);
@@ -1389,6 +1435,7 @@
 
     function undo() {
       if (!lastUndo) return;
+      dropUses();
       deps.insertText(lastUndo.el, lastUndo.text, null);
       lastUndo = null;
     }
@@ -1436,7 +1483,7 @@
         var b = t.querySelector('.undo');
         if (b) b.addEventListener('click', function () { onUndo(); closeMenu(); });
       }
-      win.setTimeout(function () { if (menu === t) closeMenu(); }, 6000);
+      win.setTimeout(function () { if (menu === t) closeMenu(); }, TOAST_MS);
     }
 
     pill.addEventListener('click', function (e) {
