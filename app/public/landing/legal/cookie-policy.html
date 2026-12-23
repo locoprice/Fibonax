@@ -24,7 +24,7 @@
     --border: #E5E5EA;
     --text-primary: #1C1C1E;
     --text-secondary: #6E6E73;
-    --text-muted: #8E8E93;
+    --text-muted: #6B6B70;
     --accent: #1B4FD8;
     --accent-soft: #EEF2FF;
     --success: #15803D;
@@ -41,12 +41,13 @@
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
-  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
+  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; color: var(--text-primary); }
   .logo img { height: 24px; width: auto; display: block; pointer-events: none; user-select: none; }
   .header-nav { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
   .header-nav a { padding: 8px 14px; font-weight: 500; color: var(--text-secondary); border-radius: 12px; transition: color .15s, background .15s; }
   .header-nav a:hover { color: var(--text-primary); background: var(--bg-alt); text-decoration: none; }
+  .header-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
 
   .layout { max-width: 1100px; margin: 0 auto; padding: 3rem 2rem 6rem; display: grid; grid-template-columns: 220px 1fr; gap: 4rem; align-items: start; }
 
@@ -104,9 +105,20 @@
   .contact-block { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
   .contact-block p { margin-bottom: 0.5rem; }
 
-  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #6E6E73; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
-  footer a { color: #8E8E93; }
+  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #AEAEB2; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
+  footer a { color: #C7C7CC; }
   footer a:hover { color: #fff; text-decoration: none; }
+
+  .toc-mobile { display: none; margin-bottom: 1.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .toc-mobile summary { padding: 12px 16px; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+  .toc-mobile summary::-webkit-details-marker { display: none; }
+  .toc-mobile summary::after { content: "+"; font-size: 1.125rem; color: var(--text-muted); line-height: 1; }
+  .toc-mobile[open] summary::after { content: "\2212"; }
+  .toc-mobile ol { list-style: none; counter-reset: mtoc; padding: 10px 16px 14px; margin: 0; border-top: 1px solid var(--border); }
+  .toc-mobile li { counter-increment: mtoc; margin-bottom: 0; }
+  .toc-mobile li::before { content: counter(mtoc) ". "; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; }
+  .toc-mobile a { display: inline-block; padding: 6px 0; font-size: 0.875rem; color: var(--text-secondary); }
+  .toc-mobile a:hover { color: var(--accent); text-decoration: none; }
 
   .crumbs { margin-bottom: 1.5rem; font-size: 0.875rem; line-height: 1.4; }
   .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; padding: 0; margin: 0; color: var(--text-secondary); }
@@ -118,9 +130,12 @@
   .crumbs a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .crumbs [aria-current="page"] { color: var(--text-primary); font-weight: 500; }
   @media (max-width: 768px) {
-    .layout { grid-template-columns: 1fr; gap: 2rem; }
+    .site-header { padding: 0.75rem 1rem; }
+    .layout { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 1rem 4rem; }
     .toc { position: static; display: none; }
-    .header-nav { display: none; }
+    .toc-mobile { display: block; }
+    .header-nav { width: 100%; gap: 4px; flex-wrap: wrap; }
+    .header-nav a { padding: 6px 10px; font-size: 0.8125rem; min-height: 36px; display: inline-flex; align-items: center; }
     .compare-grid { grid-template-columns: 1fr; }
   }
   /* On a phone each cookie is a short stacked block, so the page never scrolls sideways. */
@@ -137,11 +152,12 @@
 <body>
 
 <header class="site-header">
-  <a href="/" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
-  <nav class="header-nav">
+  <a href="../" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
+  <nav class="header-nav" aria-label="Legal navigation">
+    <a href="../">&larr; fibonax.com</a>
     <a href="privacy-policy.html">Privacy</a>
     <a href="terms-and-conditions.html">Terms</a>
-    <a href="cookie-policy.html">Cookies</a>
+    <a href="cookie-policy.html" aria-current="page">Cookies</a>
   </nav>
 </header>
 
@@ -170,11 +186,27 @@
     <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Cookie Policy</li></ol></nav>
     <div class="doc-meta">
       <span class="badge badge-epd">ePrivacy Directive</span>
-      <span class="doc-date">Last Updated: November 11, 2026</span>
+      <span class="doc-date">Last Updated: December 23, 2026</span>
     </div>
 
     <h1>Cookie Policy</h1>
     <p class="subtitle">This policy explains how Alessandro Verdicchio, operating Fibonax, uses cookies and similar storage technologies — and why the Chrome Extension uses none of them.</p>
+
+    <details class="toc-mobile">
+      <summary>On this page</summary>
+      <ol>
+        <li><a href="#what-are-cookies">What Are Cookies</a></li>
+        <li><a href="#extension-context">Extension — No Cookies</a></li>
+        <li><a href="#extension-storage">Extension Storage</a></li>
+        <li><a href="#web-app-cookies">Web App Cookies</a></li>
+        <li><a href="#cookie-list">Cookie List</a></li>
+        <li><a href="#consent">Consent</a></li>
+        <li><a href="#third-party-cookies">Third-Party Cookies</a></li>
+        <li><a href="#managing">Managing Preferences</a></li>
+        <li><a href="#changes">Policy Changes</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </details>
 
     <!-- 1 -->
     <div class="section" id="what-are-cookies">
@@ -225,19 +257,16 @@
     <!-- 4 -->
     <div class="section" id="web-app-cookies">
       <h2>04 &nbsp;Web Application — Cookie Usage</h2>
-      <p>The Fibonax web application at <strong>fibonax.com</strong> (marketing site and account dashboard) does use standard HTTP cookies. These are categorized below:</p>
+      <p>The public marketing pages at <strong>fibonax.com</strong> do not set analytics or marketing cookies. When you sign in to the Fibonax web application at <strong>app.fibonax.com</strong>, standard essential cookies and browser storage are used to keep your session active and remember your interface choices:</p>
 
       <h3>Essential cookies</h3>
-      <p>Strictly necessary for the website to function. They enable authentication sessions and security features. These are set when you log in and cannot be disabled without breaking core functionality.</p>
+      <p>Strictly necessary for authentication and account security on <strong>app.fibonax.com</strong>. They are set only when you sign in and cannot be disabled without signing you out.</p>
 
-      <h3>Functional cookies</h3>
-      <p>Remember your interface preferences (e.g. whether you have dismissed notices). Optional, but improve your experience across visits.</p>
+      <h3>Functional cookies &amp; preferences</h3>
+      <p>Remember your interface preferences in the dashboard (such as sidebar state or an optional dashboard translation language if you pick a language other than English).</p>
 
-      <h3>Analytical cookies</h3>
-      <p>Collect anonymous, aggregated usage statistics to help Alessandro Verdicchio understand how fibonax.com is used and improve its content and performance. These are set <strong>only after you explicitly grant consent</strong> via the cookie banner.</p>
-
-      <h3>Marketing cookies</h3>
-      <p>Fibonax does not currently use marketing or advertising cookies. If this changes, this policy will be updated and your prior consent will be requested.</p>
+      <h3>Analytical and marketing cookies</h3>
+      <p>Fibonax does not set analytics, advertising, or marketing cookies on <strong>fibonax.com</strong> or <strong>app.fibonax.com</strong>. If this ever changes, this policy will be updated and your prior consent will be requested before any non-essential cookie is set.</p>
     </div>
 
     <!-- 5 -->
@@ -251,7 +280,7 @@
           <tr>
             <td>sb-auth-token</td>
             <td><span class="category-badge cat-essential">Essential</span></td>
-            <td>Supabase authentication session. Keeps you logged into your Fibonax account on fibonax.com.</td>
+            <td>Supabase authentication session. Keeps you logged into your Fibonax account on app.fibonax.com.</td>
             <td>Session / 7 days</td>
           </tr>
           <tr>
@@ -267,22 +296,16 @@
             <td>Session</td>
           </tr>
           <tr>
-            <td>cookie-consent</td>
-            <td><span class="category-badge cat-functional">Functional</span></td>
-            <td>Stores your cookie consent choice so the consent banner is not shown on every page visit.</td>
-            <td>12 months</td>
-          </tr>
-          <tr>
             <td>ui-prefs</td>
             <td><span class="category-badge cat-functional">Functional</span></td>
-            <td>Saves your interface preferences on the fibonax.com dashboard (e.g. sidebar state, theme).</td>
+            <td>Saves your interface preferences on the app.fibonax.com dashboard (e.g. sidebar state).</td>
             <td>12 months</td>
           </tr>
           <tr>
-            <td>_sb_analytics</td>
-            <td><span class="category-badge cat-analytics">Analytics</span></td>
-            <td>Anonymous session identifier for aggregate usage analytics. No personal data attached. Only set after explicit consent.</td>
-            <td>30 days</td>
+            <td>googtrans</td>
+            <td><span class="category-badge cat-functional">Functional</span></td>
+            <td>Set by Google Translate only if you manually choose a non-English language in the dashboard. Cleared if you switch back to English.</td>
+            <td>Session</td>
           </tr>
         </tbody>
       </table>
@@ -291,9 +314,9 @@
     <!-- 6 -->
     <div class="section" id="consent">
       <h2>06 &nbsp;Cookie Consent</h2>
-      <p>On your first visit to fibonax.com, a cookie consent banner is displayed. Essential cookies are activated by default as they are strictly necessary. Functional and analytical cookies are only activated after you explicitly accept them.</p>
-      <p><strong>Important:</strong> No analytical or functional cookies are executed on this Cookie Policy page, the Privacy Policy page, or the Terms and Conditions page before cookie consent is explicitly granted. This complies with the ePrivacy Directive and Google's Chrome Web Store requirements.</p>
-      <p>You can change your preferences at any time via the Cookie Preferences link in the footer of fibonax.com.</p>
+      <p>Because the public pages on <strong>fibonax.com</strong> (including the homepage, pricing, company facts, and legal pages) do not set analytics, advertising, or tracking cookies, no cookie consent banner is displayed.</p>
+      <p>Optional third-party embeds that can set their own cookies — such as the Google Trends chart on the homepage or the contact form — are not loaded when you open the page. They load only if you explicitly click to open them.</p>
+      <p>Essential authentication cookies are set only when you sign in to <strong>app.fibonax.com</strong>, as strictly necessary to provide the service you requested under the EU ePrivacy Directive.</p>
     </div>
 
     <!-- 7 -->
