@@ -27,7 +27,7 @@
 :root{
   --bg:#FAFAFA;--bg-alt:#F2F2F7;--card:#fff;
   --primary:#1B4FD8;--primary-dk:#1440B0;--primary-lt:#EEF2FF;
-  --text:#1C1C1E;--text2:#6E6E73;--text3:#8E8E93;--border:#E5E5EA;
+  --text:#1C1C1E;--text2:#6E6E73;--text3:#6B6B70;--border:#E5E5EA;
   --success:#34C759;--r:16px;--r-btn:12px;
   --r-pill:9999px;--r-sm:6px;
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;
@@ -36,10 +36,10 @@
   --shadow-md:0 4px 20px rgba(27,79,216,.12),0 1px 3px rgba(0,0,0,.06);
   --max:1120px;
   --sb-font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
-  --sb-mono:'SF Mono','Cascadia Code','JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace;
-  --sb-iris-light:#8B7CF6;
-  --sb-iris-soft:#B8AEFA
+  --sb-mono:'SF Mono','Cascadia Code','JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace
 }
+.skip-link{position:absolute;left:var(--space-4);top:-80px;padding:var(--space-3) var(--space-4);background:var(--card);color:var(--primary);z-index:70;border-radius:var(--r-btn);font-weight:600;border:1px solid var(--border);box-shadow:var(--shadow-sm)}
+.skip-link:focus{top:var(--space-3)}
 html{scroll-behavior:smooth}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
@@ -120,7 +120,7 @@ img,svg{display:block;max-width:100%}
    Rules that size and open the drawer live in the 1000px media query below;
    these two just keep both controls out of the way until then. */
 .nav-burger{display:none;align-items:center;justify-content:center;
-  width:38px;height:38px;border-radius:var(--r-btn);flex-shrink:0;
+  width:44px;height:44px;border-radius:var(--r-btn);flex-shrink:0;
   background:transparent;border:1px solid var(--border);color:var(--text);
   cursor:pointer;transition:background .15s,border-color .15s}
 .nav-burger:hover{background:var(--bg-alt);border-color:#D1D1D6}
@@ -162,8 +162,8 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
 .foot-support{max-width:var(--max);margin:0 auto 30px;padding-bottom:30px;
   border-bottom:1px solid rgba(255,255,255,.08);
   display:flex;flex-direction:column;align-items:center;gap:22px}
-.foot-support-label{font-size:11.5px;font-weight:600;letter-spacing:.13em;
-  text-transform:uppercase;color:#6E6E73}
+.foot-support-label{font-size:12px;font-weight:600;letter-spacing:.13em;
+  text-transform:uppercase;color:#AEAEB2}
 .foot-logos{display:flex;flex-wrap:wrap;align-items:center;
   justify-content:center;gap:26px 52px}
 .foot-logos img{display:block;width:auto;opacity:.62}
@@ -191,7 +191,7 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
   border-bottom:1px solid rgba(255,255,255,.08);
   display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
   gap:8px 22px;font-size:13.5px}
-.foot-lang a{color:#8E8E93;transition:color .15s}
+.foot-lang a{color:#AEAEB2;transition:color .15s}
 .foot-lang a:hover{color:#fff}
 .foot-lang-current{color:#fff;font-weight:600}
 /* A static Fibonacci numeral texture: decoration, never an extra action. */
@@ -229,7 +229,7 @@ body.cm-locked{overflow:hidden}
 .cm-backdrop.cm-open .cm-dialog{transform:none}
 .cm-close{
   position:absolute;top:12px;right:12px;z-index:1;
-  width:32px;height:32px;border-radius:var(--r-btn);
+  width:44px;height:44px;border-radius:var(--r-btn);
   background:var(--card);border:1px solid var(--border);
   color:var(--text2);cursor:pointer;
   display:grid;place-items:center;
@@ -314,7 +314,7 @@ body.cm-locked{overflow:hidden}
   .nav-drawer-head{display:flex;align-items:center;justify-content:space-between;
     padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--border)}
   .nav-drawer-close{display:grid;place-items:center;
-    width:38px;height:38px;border-radius:var(--r-btn);
+    width:44px;height:44px;border-radius:var(--r-btn);
     background:transparent;border:1px solid var(--border);color:var(--text2);
     cursor:pointer;transition:background .15s,color .15s}
   .nav-drawer-close:hover{background:var(--bg-alt);color:var(--text)}
@@ -438,7 +438,7 @@ footer{padding:28px 20px}
 .founding-benefits h3{font-size:16px;font-weight:700;margin:0 0 var(--space-1);letter-spacing:0;line-height:1.4}
 .founding-benefits p{font-size:14px;line-height:1.6}
 /* Plan cards: three ways to pay. */
-.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6);margin-top:var(--space-8)}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6);margin-top:var(--space-8);align-items:start}
 .plan-list li:empty{display:none}
 .plan{position:relative;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-8);background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-sm)}
 .plan-featured{border-color:var(--primary);box-shadow:var(--shadow-md)}
@@ -468,7 +468,7 @@ footer{padding:28px 20px}
 /* Fibonacci rectangle on wide screens: Pay as you go is the large square, Free the next square,
    Monthly the golden remainder, and one faint spiral runs through all three. */
 @media(min-width:1200px){
-.plan-grid{grid-template-columns:1.618fr 1fr;grid-template-rows:1.618fr 1fr;aspect-ratio:1.618/1}
+.plan-grid{grid-template-columns:1.618fr 1fr;grid-template-rows:1.618fr 1fr;aspect-ratio:1.618/1;align-items:stretch}
 .plan-grid>.plan:first-child{grid-column:2;grid-row:1;justify-content:center}
 .plan-grid>.plan:first-child>.plan-list,.plan-grid>.plan:last-child>.plan-list{display:none}
 .plan-grid>.plan:last-child{grid-column:2;grid-row:2;display:grid;grid-template-columns:1fr 1fr;column-gap:var(--space-6);row-gap:var(--space-2);align-content:center;padding:var(--space-4) var(--space-8)}
@@ -523,10 +523,12 @@ footer{padding:28px 20px}
 .pr-close{margin-top:var(--space-16);text-align:center}
 .pr-close .founding{margin-top:var(--space-8);grid-template-columns:1fr;text-align:center}
 .pr-close .founding h2{text-align:center}
+.pr-close .countdown-label{margin-top:var(--space-6)}
 .pr-close .countdown{max-width:520px;margin:0 auto}
 .pr-close .founding p{max-width:560px;margin:0 auto}
-.pr-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-3);margin-top:var(--space-6)}
+.pr-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:var(--space-3);margin-top:var(--space-6)}
 .pr-actions .btn{white-space:normal;text-align:center}
+.pr-close .founding .btn-primary{margin-top:0}
 .pr-close .btn-ghost{color:#fff;border-color:var(--navy-line)}
 .pr-close .btn-ghost:hover{background:var(--navy-soft);border-color:var(--navy-copy)}
 /* Condizioni e contatti: one dialog, two tabs. */
@@ -542,7 +544,7 @@ footer{padding:28px 20px}
 .pm-panel h2{font-size:22px;font-weight:700;color:var(--text);margin-bottom:var(--space-3)}
 .pm-panel p{font-size:15px;line-height:1.7;color:var(--text2);margin-bottom:var(--space-4)}
 .pm-panel ul{padding-left:var(--space-6);display:grid;gap:var(--space-2);font-size:15px;line-height:1.6;color:var(--text2);margin-bottom:var(--space-6)}
-.pm-panel a{color:var(--primary);font-weight:600}
+.pm-panel a:not(.btn){color:var(--primary);font-weight:600}
 .pm-panel .pm-links{display:flex;flex-wrap:wrap;gap:var(--space-3)}
 .pm-panel .btn{white-space:normal;text-align:center}
 body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
@@ -553,7 +555,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
 .skip-link:focus{top:var(--space-3)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:960px){.plan-grid,.steps{grid-template-columns:1fr;max-width:560px;margin-left:auto;margin-right:auto}.founding{grid-template-columns:1fr}.founding-benefits{grid-template-columns:1fr}}
-@media(max-width:800px){.rate-board{padding:var(--space-6) var(--space-4)}.pricing-content{grid-template-columns:1fr;gap:var(--space-6);margin-top:var(--space-8)}.pricing-artwork{width:min(100%,320px);margin:0 auto;aspect-ratio:4/3}.principles{grid-template-columns:1fr;gap:var(--space-4)}.principles li{padding:var(--space-4)}.pr-section{margin-top:var(--space-12)}.founding{padding:var(--space-6)}.plan{padding:var(--space-6)}.plan-badge{left:var(--space-6)}.step{padding:var(--space-6)}
+@media(max-width:800px){.rate-board{padding:var(--space-6) var(--space-4)}.pricing-content{grid-template-columns:1fr;gap:var(--space-6);margin-top:var(--space-8)}.pricing-artwork{width:min(100%,200px);margin:0 auto;aspect-ratio:1}.principles{grid-template-columns:1fr;gap:var(--space-4)}.principles li{padding:var(--space-4)}.pr-section{margin-top:var(--space-12)}.founding{padding:var(--space-6)}.plan{padding:var(--space-6)}.plan-badge{left:var(--space-6)}.step{padding:var(--space-6)}
   .compare thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
   .compare,.compare tbody,.compare tr,.compare th,.compare td{display:block;width:auto}
   .compare tr{padding:var(--space-4);border-top:1px solid var(--border)}
@@ -582,6 +584,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
           <div class="nav-product-sep" aria-hidden="true"></div>
           <a href="../#sb-expansion" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5Z"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Come funziona</span><span class="nav-product-desc">Guarda una scorciatoia espandersi</span></span></a>
           <a href="../#features" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Tutte le funzioni</span><span class="nav-product-desc">Tutto ciò che fa Fibonax</span></span></a>
+          <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="nav-product-item" target="_blank" rel="noopener"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Estensione Chrome</span><span class="nav-product-desc">Installa dal Chrome Web Store</span></span></a>
         </div>
       </div>
       <a href="../#faq" class="nav-link">FAQ</a>
@@ -589,23 +592,8 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
       <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
       <a href="https://form.jotform.com/32942454514858" class="nav-link" id="nav-contact-open" data-contact>Contatti</a>
       <a href="https://github.com/locoprice/Fibonax" class="btn btn-github btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Star su GitHub</a>
-      <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Aggiungi a Chrome</a>
-      <div class="nav-account">
-        <button type="button" class="btn btn-ghost btn-sm nav-account-trigger" id="nav-account-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="nav-account-menu">
-          Account
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-account-chevron"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="nav-account-menu" id="nav-account-menu" role="menu" aria-labelledby="nav-account-trigger">
-          <a href="https://app.fibonax.com/login" role="menuitem" class="nav-account-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-            <span>Accedi</span>
-          </a>
-          <a href="https://app.fibonax.com/signup" role="menuitem" class="nav-account-item nav-account-item-primary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-            <span>Registrati</span>
-          </a>
-        </div>
-      </div>
+      <a href="https://app.fibonax.com/login" class="nav-link"><span>Accedi</span></a>
+      <a href="https://app.fibonax.com/signup" class="btn btn-primary btn-sm"><span>Registrati gratis</span></a>
       <button type="button" class="nav-burger" id="nav-burger" aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-drawer" aria-label="Menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
@@ -643,12 +631,14 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
           <a href="../#layer-brains" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Brains</span><span class="nav-product-desc">Contesto che ogni AI può usare</span></span></a>
           <a href="../#sb-expansion" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5Z"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Come funziona</span><span class="nav-product-desc">Guarda una scorciatoia espandersi</span></span></a>
           <a href="../#features" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Tutte le funzioni</span><span class="nav-product-desc">Tutto ciò che fa Fibonax</span></span></a>
+          <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="nav-product-item" target="_blank" rel="noopener"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Estensione Chrome</span><span class="nav-product-desc">Installa dal Chrome Web Store</span></span></a>
         </div>
       </div>
     </div>
     <a href="../#faq" class="nav-link">FAQ</a>
     <a href="./" class="nav-link" aria-current="page">Prezzo</a>
     <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
+    <a href="https://form.jotform.com/32942454514858" class="nav-link" data-contact>Contatti</a>
     <div class="nav-drawer-sep" aria-hidden="true"></div>
     <a href="https://app.fibonax.com/login">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
@@ -661,8 +651,8 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
     <a href="../../es/pricing/" hreflang="es">Español</a>
   </nav>
   <div class="nav-drawer-ctas">
-    <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Aggiungi a Chrome</a>
-    <a href="https://app.fibonax.com/signup" class="btn btn-ghost"><span>Registrati</span></a>
+    <a href="https://app.fibonax.com/signup" class="btn btn-primary"><span>Registrati gratis</span></a>
+    <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-ghost" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Aggiungi a Chrome</a>
   </div>
 </div>
 <main id="pricing" class="hero pricing-page" tabindex="-1">
@@ -698,7 +688,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
         <div class="countdown-unit"><span class="countdown-number" data-unit="minutes">--</span><span class="countdown-unit-label">Minuti</span></div>
         <div class="countdown-unit"><span class="countdown-number" data-unit="seconds">--</span><span class="countdown-unit-label">Secondi</span></div>
       </div>
-      <p class="countdown-date"><time datetime="2027-02-28T23:59:59+01:00">28 febbraio 2027 · 23:59:59</time><br><span>Ora di Madrid · Europe/Madrid (CET)</span></p>
+      <p class="countdown-date"><time datetime="2027-02-28T23:59:59+01:00">28 febbraio 2027 · 23:59:59</time><br><span>Ora italiana · Europe/Rome (CET)</span></p>
       <noscript>Attiva JavaScript per vedere il conto alla rovescia. La scadenza qui sopra resta valida.</noscript>
     </div>
     <div class="founding-benefits">
@@ -721,7 +711,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
         <p class="plan-kind">Gratis</p>
         <h3 class="plan-name" id="plan-free">Ogni giorno, gratis</h3>
         <p class="plan-price"><span class="plan-amount">€0</span><span class="plan-per">senza carta</span></p>
-        <p class="plan-tagline">Una quota giornaliera che riparte ogni mattina. I Founding Member la tengono a vita.</p>
+        <p class="plan-tagline">Una quota giornaliera che si rinnova ogni mattina, con cartelle condivise per il team incluse. I Founding Member la mantengono a vita.</p>
         <a class="btn btn-ghost plan-cta" href="https://app.fibonax.com/signup">Inizia gratis</a>
         <ul class="plan-list">
           <li><span><strong data-pricing="freeSnippetsPerDay">15</strong> espansioni di snippet al giorno</span></li>
@@ -756,10 +746,11 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
         <p class="plan-kind">Abbonamento mensile</p>
         <h3 class="plan-name" id="plan-monthly">PRO</h3>
         <p class="plan-price"><span class="plan-amount" data-pricing="monthlyEuros">€9,90</span><span class="plan-per">/mese</span></p>
-        <p class="plan-tagline">Nessun FiboToken da contare. Asset illimitati.</p>
+        <p class="plan-tagline">Snippet, prompt e Brain illimitati, più tutti gli strumenti AI (FiboChat, Bozza, Traduci e Leggi una foto).</p>
         <a class="btn btn-primary plan-cta" href="https://app.fibonax.com/signup?next=%2Fsettings%3Ftab%3Dbilling">Passa a Pro</a>
         <ul class="plan-list">
           <li><span>Usi illimitati di snippet, prompt e Brain</span></li>
+          <li><span>Tutti gli strumenti AI: FiboChat, Bozza con AI, Traduci e Leggi una foto</span></li>
           <li><span>Nessun FiboToken necessario</span></li>
           <li><span>Estensione Chrome, dashboard web e telefono</span></li>
           <li><span>Lo stesso prezzo per tutti</span></li>
@@ -834,6 +825,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
       <details><summary>Posso disdire o avere un rimborso?</summary><p>Un pacchetto è un acquisto una tantum, quindi non c’è nulla da disdire. Il piano mensile mostra le regole di rinnovo, disdetta e rimborso prima dell’abbonamento.</p></details>
       <details><summary>Cosa vuol dire Founding Member?</summary><p>Chi si iscrive entro il 28 febbraio 2027. I Founding Member tengono la quota giornaliera gratuita a vita, hanno il <span data-pricing="foundingDiscountPercent">20%</span> di sconto su ogni pacchetto di FiboToken oltre al bonus del pacchetto, e le tariffe riservate ai fondatori, secondo le condizioni.</p></details>
       <details><summary>L’IVA è inclusa?</summary><p>Sì. Ogni prezzo in questa pagina è IVA inclusa. Quello che vedi è quello che paghi.</p></details>
+      <details><summary>Come funziona Fibonax per un team?</summary><p>Le cartelle condivise sono incluse in Free, Pay as you go e PRO. Ogni membro del team ha la propria quota giornaliera gratuita e Stripe emette automaticamente fattura con IVA per ogni acquisto.</p></details>
     </div>
   </section>
 
@@ -862,7 +854,7 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
   </div>
 </main>
 
-<div class="pm-backdrop" id="pm-backdrop">
+<div class="pm-backdrop" id="pm-backdrop" aria-hidden="true">
   <div class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="pm-title">
     <button type="button" class="pm-close" id="pm-close" aria-label="Chiudi">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -1088,7 +1080,16 @@ body.pricing-layout{min-height:100vh;display:flex;flex-direction:column}
     });
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'&&isOpen()){closeDrawer();burger.focus();}
+    if(!isOpen())return;
+    if(e.key==='Escape'){closeDrawer();burger.focus();return;}
+    if(e.key!=='Tab')return;
+    var stops=Array.from(drawer.querySelectorAll('button,a[href]')).filter(function(el){
+      return el.offsetParent!==null&&getComputedStyle(el).visibility!=='hidden';
+    });
+    if(!stops.length)return;
+    var first=stops[0],last=stops[stops.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   });
   window.addEventListener('resize',function(){
     if(isOpen()&&window.innerWidth>1000)closeDrawer();
@@ -1329,33 +1330,48 @@ var PRICING = {
 // contact window, so this one closes first.
 (function () {
   var backdrop = document.getElementById('pm-backdrop');
+  var dialog = backdrop.querySelector('.pm-dialog');
   var opener = document.getElementById('pm-open');
   var closer = document.getElementById('pm-close');
   var tabs = Array.from(backdrop.querySelectorAll('[role="tab"]'));
   var panels = tabs.map(function (tab) { return document.getElementById(tab.getAttribute('aria-controls')); });
-  function select(index) {
+  function select(index, focusTab) {
     tabs.forEach(function (tab, i) {
       var on = i === index;
       tab.setAttribute('aria-selected', String(on));
       tab.tabIndex = on ? 0 : -1;
       panels[i].hidden = !on;
     });
-    tabs[index].focus();
+    if (focusTab !== false) tabs[index].focus();
   }
   function open() {
+    select(0, false);
     backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     tabs[0].focus();
   }
   function close() {
     backdrop.classList.remove('is-open');
+    backdrop.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
     opener.focus();
   }
   opener.addEventListener('click', open);
   closer.addEventListener('click', close);
   backdrop.addEventListener('click', function (e) { if (e.target === backdrop) close(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && backdrop.classList.contains('is-open')) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (!backdrop.classList.contains('is-open')) return;
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    var stops = Array.from(dialog.querySelectorAll('button,a[href],[tabindex="0"]')).filter(function (el) {
+      return !el.hidden && el.offsetParent !== null && el.getAttribute('tabindex') !== '-1';
+    });
+    if (!stops.length) return;
+    var first = stops[0], last = stops[stops.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   tabs.forEach(function (tab, i) {
     tab.addEventListener('click', function () { select(i); });
     tab.addEventListener('keydown', function (e) {
