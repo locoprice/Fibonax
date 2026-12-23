@@ -2,8 +2,8 @@
   "lang": "it",
   "entries": [
     {
-      "find": "<section id=\"sb-expansion\" aria-labelledby=\"sb-title\" data-demo=\"true\" data-paused=\"false\">\n    <div class=\"sb-grain\" aria-hidden=\"true\"></div>\n    <div class=\"sb-heading\">\n      <h2 id=\"sb-title\">Small shortcuts.<br><span>Extraordinary momentum.</span></h2>\n\n    </div>\n\n    <div class=\"sb-engine\" aria-label=\"Expansion engine demonstration\">\n      <svg class=\"sb-connections\" viewBox=\"0 0 1160 390\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n        <defs>\n          <linearGradient id=\"sb-path-gradient\"><stop stop-color=\"#6284ef\" stop-opacity=\".05\"/><stop offset=\".48\" stop-color=\"#537df5\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"#8a6ded\" stop-opacity=\".12\"/></linearGradient>\n          <linearGradient id=\"sb-packet-gradient\"><stop stop-color=\"#507cf0\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#507cf0\"/></linearGradient>\n        </defs>\n        <path class=\"sb-track\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n        <path class=\"sb-packet sb-packet-a\" pathLength=\"100\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-b\" pathLength=\"100\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-c\" pathLength=\"100\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-out\" pathLength=\"100\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n      </svg>\n\n      <div class=\"sb-input-side\">\n\n        <span class=\"sb-sr-only\" id=\"sb-shortcut-readable\">Shortcut ::brief</span>\n        <div class=\"sb-shortcuts\" aria-hidden=\"true\">\n          <div class=\"sb-ghost-key sb-ghost-top\"><span class=\"sb-shortcut-sign\">::</span>intro<span class=\"sb-key-kind\">SNIPPET</span></div>\n          <div class=\"sb-active-key\"><span class=\"sb-shortcut-sign\">::</span><span id=\"sb-trigger\">brief</span><span class=\"sb-caret\"></span><span class=\"sb-enter-symbol\">↵</span></div>\n          <div class=\"sb-ghost-key sb-ghost-bottom\"><span class=\"sb-shortcut-sign\">::</span>followup<span class=\"sb-key-kind\">SNIPPET</span></div>\n        </div>\n        <p class=\"sb-side-note\">Start with what you already know.</p>\n      </div>\n\n      <div class=\"sb-core\">\n        <svg class=\"sb-orbit\" viewBox=\"0 0 460 410\" aria-hidden=\"true\">\n          <defs>\n            <radialGradient id=\"sb-core-glow\"><stop stop-color=\"#edf1ff\" stop-opacity=\".9\"/><stop offset=\".58\" stop-color=\"#eaf0ff\" stop-opacity=\".3\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n            <linearGradient id=\"sb-orbit-color\" x1=\"0\" x2=\"1\" y1=\"0\" y2=\"1\"><stop stop-color=\"#bfd0ff\"/><stop offset=\".5\" stop-color=\"#4368e0\"/><stop offset=\"1\" stop-color=\"#b7a6f4\"/></linearGradient>\n          </defs>\n          <ellipse cx=\"230\" cy=\"205\" rx=\"219\" ry=\"194\" fill=\"url(#sb-core-glow)\"/>\n          <ellipse class=\"sb-orbit-outer\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\"/>\n          <ellipse class=\"sb-orbit-inner\" cx=\"230\" cy=\"207\" rx=\"192\" ry=\"161\"/>\n          <g id=\"sb-ticks\"></g>\n          <ellipse class=\"sb-orbit-sweep\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\" pathLength=\"100\"/>\n          <circle class=\"sb-orbit-dot\" cx=\"230\" cy=\"26\" r=\"3.5\"/>\n        </svg>\n        <div class=\"sb-metric-content\">\n          <div class=\"sb-data-badge\" id=\"sb-data-badge\"><span aria-hidden=\"true\"></span> DEMO DATA</div>\n          <div class=\"sb-number-line\" aria-live=\"off\">\n            <span class=\"sb-sr-only\" id=\"sb-rate-readable\">128 snippet and prompt expansions per second, simulated.</span>\n            <span class=\"sb-odometer\" id=\"sb-odometer\" aria-hidden=\"true\">128</span>\n            <span class=\"sb-rate-unit\" aria-hidden=\"true\">/sec</span>\n          </div>\n          <p class=\"sb-metric-label\">snippets &amp; prompts expanded</p>\n          <div class=\"sb-breakdown\" aria-live=\"off\">\n            <div><span class=\"sb-category-dot sb-snippet-dot\" aria-hidden=\"true\"></span><strong id=\"sb-snippet-rate\">86</strong><span>snippets/s</span></div>\n            <span class=\"sb-stat-divider\" aria-hidden=\"true\"></span>\n            <div><span class=\"sb-category-dot sb-prompt-dot\" aria-hidden=\"true\"></span><strong id=\"sb-prompt-rate\">42</strong><span>prompts/s</span></div>\n          </div>\n          <div class=\"sb-wave\" id=\"sb-wave\" aria-hidden=\"true\"></div>\n        </div>\n      </div>\n\n      <div class=\"sb-output-side\">\n\n        <div class=\"sb-output-card\" id=\"sb-output-card\">\n          <div class=\"sb-card-header\"><span class=\"sb-doc-icon\" aria-hidden=\"true\">≡</span><span id=\"sb-output-kind\">PROMPT</span><span class=\"sb-output-ready\"><span aria-hidden=\"true\">✓</span> Expanded</span></div>\n          <h3 id=\"sb-output-title\">A sharper project brief.</h3>\n          <p id=\"sb-output-copy\">Act as my strategy partner. Turn these notes into a clear brief: objective, audience, deliverables, and next steps.</p>\n          <div class=\"sb-card-footer\"><span class=\"sb-output-tag\" id=\"sb-output-tag\">Ready for your next AI</span><span class=\"sb-card-spark\" aria-hidden=\"true\">✳</span></div>\n        </div>\n        <p class=\"sb-side-note\">The right context. Without the repetition.</p>\n      </div>\n    </div>\n\n    <div class=\"sb-actions\">\n      <button class=\"sb-try\" id=\"sb-try\" type=\"button\"><span class=\"sb-button-spark\" aria-hidden=\"true\">✳</span><span>Try an expansion</span><span class=\"sb-button-arrow\" aria-hidden=\"true\">↗</span></button>\n      <a class=\"sb-cta\" href=\"https://app.fibonax.com/signup\">Try Fibonax free <span aria-hidden=\"true\">→</span></a>\n    </div>\n    <div class=\"sb-footer\">\n      <p id=\"sb-data-note\">Simulated activity. Real possibilities.</p>\n      <button class=\"sb-pause\" id=\"sb-pause\" type=\"button\" aria-pressed=\"false\"><span class=\"sb-pause-icon\" aria-hidden=\"true\">Ⅱ</span><span>Pause motion</span></button>\n    </div>\n    <p class=\"sb-sr-only\" id=\"sb-expansion-announcement\" role=\"status\" aria-live=\"polite\"></p>\n  </section>",
-      "replace": "<section id=\"sb-expansion\" aria-labelledby=\"sb-title\" data-demo=\"true\" data-paused=\"false\">\n    <div class=\"sb-grain\" aria-hidden=\"true\"></div>\n    <div class=\"sb-heading\">\n      <h2 id=\"sb-title\">Piccole scorciatoie.<br><span>Una spinta straordinaria.</span></h2>\n\n    </div>\n\n    <div class=\"sb-engine\" aria-label=\"Dimostrazione delle espansioni\">\n      <svg class=\"sb-connections\" viewBox=\"0 0 1160 390\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n        <defs>\n          <linearGradient id=\"sb-path-gradient\"><stop stop-color=\"#6284ef\" stop-opacity=\".05\"/><stop offset=\".48\" stop-color=\"#537df5\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"#8a6ded\" stop-opacity=\".12\"/></linearGradient>\n          <linearGradient id=\"sb-packet-gradient\"><stop stop-color=\"#507cf0\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#507cf0\"/></linearGradient>\n        </defs>\n        <path class=\"sb-track\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n        <path class=\"sb-packet sb-packet-a\" pathLength=\"100\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-b\" pathLength=\"100\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-c\" pathLength=\"100\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-out\" pathLength=\"100\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n      </svg>\n\n      <div class=\"sb-input-side\">\n\n        <span class=\"sb-sr-only\" id=\"sb-shortcut-readable\">Scorciatoia ::brief</span>\n        <div class=\"sb-shortcuts\" aria-hidden=\"true\">\n          <div class=\"sb-ghost-key sb-ghost-top\"><span class=\"sb-shortcut-sign\">::</span>intro<span class=\"sb-key-kind\">SNIPPET</span></div>\n          <div class=\"sb-active-key\"><span class=\"sb-shortcut-sign\">::</span><span id=\"sb-trigger\">brief</span><span class=\"sb-caret\"></span><span class=\"sb-enter-symbol\">↵</span></div>\n          <div class=\"sb-ghost-key sb-ghost-bottom\"><span class=\"sb-shortcut-sign\">::</span>followup<span class=\"sb-key-kind\">SNIPPET</span></div>\n        </div>\n        <p class=\"sb-side-note\">Parti da ciò che sai già.</p>\n      </div>\n\n      <div class=\"sb-core\">\n        <svg class=\"sb-orbit\" viewBox=\"0 0 460 410\" aria-hidden=\"true\">\n          <defs>\n            <radialGradient id=\"sb-core-glow\"><stop stop-color=\"#edf1ff\" stop-opacity=\".9\"/><stop offset=\".58\" stop-color=\"#eaf0ff\" stop-opacity=\".3\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n            <linearGradient id=\"sb-orbit-color\" x1=\"0\" x2=\"1\" y1=\"0\" y2=\"1\"><stop stop-color=\"#bfd0ff\"/><stop offset=\".5\" stop-color=\"#4368e0\"/><stop offset=\"1\" stop-color=\"#b7a6f4\"/></linearGradient>\n          </defs>\n          <ellipse cx=\"230\" cy=\"205\" rx=\"219\" ry=\"194\" fill=\"url(#sb-core-glow)\"/>\n          <ellipse class=\"sb-orbit-outer\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\"/>\n          <ellipse class=\"sb-orbit-inner\" cx=\"230\" cy=\"207\" rx=\"192\" ry=\"161\"/>\n          <g id=\"sb-ticks\"></g>\n          <ellipse class=\"sb-orbit-sweep\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\" pathLength=\"100\"/>\n          <circle class=\"sb-orbit-dot\" cx=\"230\" cy=\"26\" r=\"3.5\"/>\n        </svg>\n        <div class=\"sb-metric-content\">\n          <div class=\"sb-data-badge\" id=\"sb-data-badge\"><span aria-hidden=\"true\"></span> DATI DEMO</div>\n          <div class=\"sb-number-line\" aria-live=\"off\">\n            <span class=\"sb-sr-only\" id=\"sb-rate-readable\">128 espansioni di snippet e prompt al secondo, dati simulati.</span>\n            <span class=\"sb-odometer\" id=\"sb-odometer\" aria-hidden=\"true\">128</span>\n            <span class=\"sb-rate-unit\" aria-hidden=\"true\">/sec</span>\n          </div>\n          <p class=\"sb-metric-label\">snippet e prompt espansi</p>\n          <div class=\"sb-breakdown\" aria-live=\"off\">\n            <div><span class=\"sb-category-dot sb-snippet-dot\" aria-hidden=\"true\"></span><strong id=\"sb-snippet-rate\">86</strong><span>snippet/s</span></div>\n            <span class=\"sb-stat-divider\" aria-hidden=\"true\"></span>\n            <div><span class=\"sb-category-dot sb-prompt-dot\" aria-hidden=\"true\"></span><strong id=\"sb-prompt-rate\">42</strong><span>prompt/s</span></div>\n          </div>\n          <div class=\"sb-wave\" id=\"sb-wave\" aria-hidden=\"true\"></div>\n        </div>\n      </div>\n\n      <div class=\"sb-output-side\">\n\n        <div class=\"sb-output-card\" id=\"sb-output-card\">\n          <div class=\"sb-card-header\"><span class=\"sb-doc-icon\" aria-hidden=\"true\">≡</span><span id=\"sb-output-kind\">PROMPT</span><span class=\"sb-output-ready\"><span aria-hidden=\"true\">✓</span> Espanso</span></div>\n          <h3 id=\"sb-output-title\">Un brief di progetto più chiaro.</h3>\n          <p id=\"sb-output-copy\">Agisci come mio consulente strategico. Trasforma questi appunti in un brief chiaro: obiettivo, pubblico, risultati attesi e prossimi passi.</p>\n          <div class=\"sb-card-footer\"><span class=\"sb-output-tag\" id=\"sb-output-tag\">Pronto per la tua prossima AI</span><span class=\"sb-card-spark\" aria-hidden=\"true\">✳</span></div>\n        </div>\n        <p class=\"sb-side-note\">Il contesto giusto. Senza ripetizioni.</p>\n      </div>\n    </div>\n\n    <div class=\"sb-actions\">\n      <button class=\"sb-try\" id=\"sb-try\" type=\"button\"><span class=\"sb-button-spark\" aria-hidden=\"true\">✳</span><span>Prova un’espansione</span><span class=\"sb-button-arrow\" aria-hidden=\"true\">↗</span></button>\n      <a class=\"sb-cta\" href=\"https://app.fibonax.com/signup\">Prova Fibonax gratis <span aria-hidden=\"true\">→</span></a>\n    </div>\n    <div class=\"sb-footer\">\n      <p id=\"sb-data-note\">Attività simulata. Possibilità reali.</p>\n      <button class=\"sb-pause\" id=\"sb-pause\" type=\"button\" aria-pressed=\"false\"><span class=\"sb-pause-icon\" aria-hidden=\"true\">Ⅱ</span><span>Pausa animazione</span></button>\n    </div>\n    <p class=\"sb-sr-only\" id=\"sb-expansion-announcement\" role=\"status\" aria-live=\"polite\"></p>\n  </section>",
+      "find": "<section id=\"sb-expansion\" aria-labelledby=\"sb-title\" data-demo=\"true\" data-paused=\"false\">\n    <div class=\"sb-grain\" aria-hidden=\"true\"></div>\n    <div class=\"sb-heading\">\n      <h2 id=\"sb-title\">Small shortcuts.<br><span>Extraordinary momentum.</span></h2>\n\n    </div>\n\n    <div class=\"sb-engine\" aria-label=\"Expansion engine demonstration\">\n      <svg class=\"sb-connections\" viewBox=\"0 0 1160 390\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n        <defs>\n          <linearGradient id=\"sb-path-gradient\"><stop stop-color=\"#6284ef\" stop-opacity=\".05\"/><stop offset=\".48\" stop-color=\"#537df5\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"#8a6ded\" stop-opacity=\".12\"/></linearGradient>\n          <linearGradient id=\"sb-packet-gradient\"><stop stop-color=\"#507cf0\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#507cf0\"/></linearGradient>\n        </defs>\n        <path class=\"sb-track\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n        <path class=\"sb-packet sb-packet-a\" pathLength=\"100\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-b\" pathLength=\"100\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-c\" pathLength=\"100\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-out\" pathLength=\"100\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n      </svg>\n\n      <div class=\"sb-input-side\">\n\n        <span class=\"sb-sr-only\" id=\"sb-shortcut-readable\">Shortcut ::brief</span>\n        <div class=\"sb-shortcuts\" aria-hidden=\"true\">\n          <div class=\"sb-ghost-key sb-ghost-top\"><span class=\"sb-shortcut-sign\">::</span>intro<span class=\"sb-key-kind\">SNIPPET</span></div>\n          <div class=\"sb-active-key\"><span class=\"sb-shortcut-sign\">::</span><span id=\"sb-trigger\">brief</span><span class=\"sb-caret\"></span><span class=\"sb-enter-symbol\">↵</span></div>\n          <div class=\"sb-ghost-key sb-ghost-bottom\"><span class=\"sb-shortcut-sign\">::</span>followup<span class=\"sb-key-kind\">SNIPPET</span></div>\n        </div>\n        <p class=\"sb-side-note\">Start with what you already know.</p>\n      </div>\n\n      <div class=\"sb-core\">\n        <svg class=\"sb-orbit\" viewBox=\"0 0 460 410\" aria-hidden=\"true\">\n          <defs>\n            <radialGradient id=\"sb-core-glow\"><stop stop-color=\"#edf1ff\" stop-opacity=\".9\"/><stop offset=\".58\" stop-color=\"#eaf0ff\" stop-opacity=\".3\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n            <linearGradient id=\"sb-orbit-color\" x1=\"0\" x2=\"1\" y1=\"0\" y2=\"1\"><stop stop-color=\"#bfd0ff\"/><stop offset=\".5\" stop-color=\"#4368e0\"/><stop offset=\"1\" stop-color=\"#b7a6f4\"/></linearGradient>\n          </defs>\n          <ellipse cx=\"230\" cy=\"205\" rx=\"219\" ry=\"194\" fill=\"url(#sb-core-glow)\"/>\n          <ellipse class=\"sb-orbit-outer\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\"/>\n          <ellipse class=\"sb-orbit-inner\" cx=\"230\" cy=\"207\" rx=\"192\" ry=\"161\"/>\n          <g id=\"sb-ticks\"></g>\n          <ellipse class=\"sb-orbit-sweep\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\" pathLength=\"100\"/>\n          <circle class=\"sb-orbit-dot\" cx=\"230\" cy=\"26\" r=\"3.5\"/>\n        </svg>\n        <div class=\"sb-metric-content\">\n          <div class=\"sb-data-badge\" id=\"sb-data-badge\"><span aria-hidden=\"true\"></span> DEMO DATA</div>\n          <div class=\"sb-number-line\" aria-live=\"off\">\n            <span class=\"sb-sr-only\" id=\"sb-rate-readable\">128 snippet and prompt expansions per second, simulated.</span>\n            <span class=\"sb-odometer\" id=\"sb-odometer\" aria-hidden=\"true\">128</span>\n            <span class=\"sb-rate-unit\" aria-hidden=\"true\">/sec</span>\n          </div>\n          <p class=\"sb-metric-label\">snippets &amp; prompts expanded</p>\n          <div class=\"sb-breakdown\" aria-live=\"off\">\n            <div><span class=\"sb-category-dot sb-snippet-dot\" aria-hidden=\"true\"></span><strong id=\"sb-snippet-rate\">86</strong><span>snippets/s</span></div>\n            <span class=\"sb-stat-divider\" aria-hidden=\"true\"></span>\n            <div><span class=\"sb-category-dot sb-prompt-dot\" aria-hidden=\"true\"></span><strong id=\"sb-prompt-rate\">42</strong><span>prompts/s</span></div>\n          </div>\n          <div class=\"sb-wave\" id=\"sb-wave\" aria-hidden=\"true\"></div>\n        </div>\n      </div>\n\n      <div class=\"sb-output-side\">\n\n        <div class=\"sb-output-card\" id=\"sb-output-card\">\n          <div class=\"sb-card-header\"><span class=\"sb-doc-icon\" aria-hidden=\"true\">≡</span><span id=\"sb-output-kind\">PROMPT</span><span class=\"sb-output-ready\"><span aria-hidden=\"true\">✓</span> Expanded</span></div>\n          <h3 id=\"sb-output-title\">A sharper project brief.</h3>\n          <p id=\"sb-output-copy\">Act as my strategy partner. Turn these notes into a clear brief: objective, audience, deliverables, and next steps.</p>\n          <div class=\"sb-card-footer\"><span class=\"sb-output-tag\" id=\"sb-output-tag\">Ready for your next AI</span><span class=\"sb-card-spark\" aria-hidden=\"true\">✳</span></div>\n        </div>\n        <p class=\"sb-side-note\">The right context. Without the repetition.</p>\n      </div>\n    </div>\n\n    <div class=\"sb-actions\">\n      <button class=\"sb-try\" id=\"sb-try\" type=\"button\"><span class=\"sb-button-spark\" aria-hidden=\"true\">✳</span><span>Try an expansion</span><span class=\"sb-button-arrow\" aria-hidden=\"true\">↗</span></button>\n      <a class=\"sb-cta\" href=\"https://app.fibonax.com/signup\">Sign up free <span aria-hidden=\"true\">→</span></a>\n    </div>\n    <div class=\"sb-footer\">\n      <p id=\"sb-data-note\">Simulated activity. Real possibilities.</p>\n      <button class=\"sb-pause\" id=\"sb-pause\" type=\"button\" aria-pressed=\"false\"><span class=\"sb-pause-icon\" aria-hidden=\"true\">Ⅱ</span><span>Pause motion</span></button>\n    </div>\n    <p class=\"sb-sr-only\" id=\"sb-expansion-announcement\" role=\"status\" aria-live=\"polite\"></p>\n  </section>",
+      "replace": "<section id=\"sb-expansion\" aria-labelledby=\"sb-title\" data-demo=\"true\" data-paused=\"false\">\n    <div class=\"sb-grain\" aria-hidden=\"true\"></div>\n    <div class=\"sb-heading\">\n      <h2 id=\"sb-title\">Piccole scorciatoie.<br><span>Una spinta straordinaria.</span></h2>\n\n    </div>\n\n    <div class=\"sb-engine\" aria-label=\"Dimostrazione delle espansioni\">\n      <svg class=\"sb-connections\" viewBox=\"0 0 1160 390\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n        <defs>\n          <linearGradient id=\"sb-path-gradient\"><stop stop-color=\"#6284ef\" stop-opacity=\".05\"/><stop offset=\".48\" stop-color=\"#537df5\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"#8a6ded\" stop-opacity=\".12\"/></linearGradient>\n          <linearGradient id=\"sb-packet-gradient\"><stop stop-color=\"#507cf0\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#507cf0\"/></linearGradient>\n        </defs>\n        <path class=\"sb-track\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-track\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n        <path class=\"sb-packet sb-packet-a\" pathLength=\"100\" d=\"M 160 143 C 330 143 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-b\" pathLength=\"100\" d=\"M 160 201 C 330 201 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-c\" pathLength=\"100\" d=\"M 160 259 C 330 259 335 199 488 199\"/>\n        <path class=\"sb-packet sb-packet-out\" pathLength=\"100\" d=\"M 673 199 C 787 199 796 199 947 199\"/>\n      </svg>\n\n      <div class=\"sb-input-side\">\n\n        <span class=\"sb-sr-only\" id=\"sb-shortcut-readable\">Scorciatoia ::brief</span>\n        <div class=\"sb-shortcuts\" aria-hidden=\"true\">\n          <div class=\"sb-ghost-key sb-ghost-top\"><span class=\"sb-shortcut-sign\">::</span>intro<span class=\"sb-key-kind\">SNIPPET</span></div>\n          <div class=\"sb-active-key\"><span class=\"sb-shortcut-sign\">::</span><span id=\"sb-trigger\">brief</span><span class=\"sb-caret\"></span><span class=\"sb-enter-symbol\">↵</span></div>\n          <div class=\"sb-ghost-key sb-ghost-bottom\"><span class=\"sb-shortcut-sign\">::</span>followup<span class=\"sb-key-kind\">SNIPPET</span></div>\n        </div>\n        <p class=\"sb-side-note\">Parti da ciò che sai già.</p>\n      </div>\n\n      <div class=\"sb-core\">\n        <svg class=\"sb-orbit\" viewBox=\"0 0 460 410\" aria-hidden=\"true\">\n          <defs>\n            <radialGradient id=\"sb-core-glow\"><stop stop-color=\"#edf1ff\" stop-opacity=\".9\"/><stop offset=\".58\" stop-color=\"#eaf0ff\" stop-opacity=\".3\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n            <linearGradient id=\"sb-orbit-color\" x1=\"0\" x2=\"1\" y1=\"0\" y2=\"1\"><stop stop-color=\"#bfd0ff\"/><stop offset=\".5\" stop-color=\"#4368e0\"/><stop offset=\"1\" stop-color=\"#b7a6f4\"/></linearGradient>\n          </defs>\n          <ellipse cx=\"230\" cy=\"205\" rx=\"219\" ry=\"194\" fill=\"url(#sb-core-glow)\"/>\n          <ellipse class=\"sb-orbit-outer\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\"/>\n          <ellipse class=\"sb-orbit-inner\" cx=\"230\" cy=\"207\" rx=\"192\" ry=\"161\"/>\n          <g id=\"sb-ticks\"></g>\n          <ellipse class=\"sb-orbit-sweep\" cx=\"230\" cy=\"207\" rx=\"215\" ry=\"181\" pathLength=\"100\"/>\n          <circle class=\"sb-orbit-dot\" cx=\"230\" cy=\"26\" r=\"3.5\"/>\n        </svg>\n        <div class=\"sb-metric-content\">\n          <div class=\"sb-data-badge\" id=\"sb-data-badge\"><span aria-hidden=\"true\"></span> DATI DEMO</div>\n          <div class=\"sb-number-line\" aria-live=\"off\">\n            <span class=\"sb-sr-only\" id=\"sb-rate-readable\">128 espansioni di snippet e prompt al secondo, dati simulati.</span>\n            <span class=\"sb-odometer\" id=\"sb-odometer\" aria-hidden=\"true\">128</span>\n            <span class=\"sb-rate-unit\" aria-hidden=\"true\">/sec</span>\n          </div>\n          <p class=\"sb-metric-label\">snippet e prompt espansi</p>\n          <div class=\"sb-breakdown\" aria-live=\"off\">\n            <div><span class=\"sb-category-dot sb-snippet-dot\" aria-hidden=\"true\"></span><strong id=\"sb-snippet-rate\">86</strong><span>snippet/s</span></div>\n            <span class=\"sb-stat-divider\" aria-hidden=\"true\"></span>\n            <div><span class=\"sb-category-dot sb-prompt-dot\" aria-hidden=\"true\"></span><strong id=\"sb-prompt-rate\">42</strong><span>prompt/s</span></div>\n          </div>\n          <div class=\"sb-wave\" id=\"sb-wave\" aria-hidden=\"true\"></div>\n        </div>\n      </div>\n\n      <div class=\"sb-output-side\">\n\n        <div class=\"sb-output-card\" id=\"sb-output-card\">\n          <div class=\"sb-card-header\"><span class=\"sb-doc-icon\" aria-hidden=\"true\">≡</span><span id=\"sb-output-kind\">PROMPT</span><span class=\"sb-output-ready\"><span aria-hidden=\"true\">✓</span> Espanso</span></div>\n          <h3 id=\"sb-output-title\">Un brief di progetto più chiaro.</h3>\n          <p id=\"sb-output-copy\">Agisci come mio consulente strategico. Trasforma questi appunti in un brief chiaro: obiettivo, pubblico, risultati attesi e prossimi passi.</p>\n          <div class=\"sb-card-footer\"><span class=\"sb-output-tag\" id=\"sb-output-tag\">Pronto per la tua prossima AI</span><span class=\"sb-card-spark\" aria-hidden=\"true\">✳</span></div>\n        </div>\n        <p class=\"sb-side-note\">Il contesto giusto. Senza ripetizioni.</p>\n      </div>\n    </div>\n\n    <div class=\"sb-actions\">\n      <button class=\"sb-try\" id=\"sb-try\" type=\"button\"><span class=\"sb-button-spark\" aria-hidden=\"true\">✳</span><span>Prova un’espansione</span><span class=\"sb-button-arrow\" aria-hidden=\"true\">↗</span></button>\n      <a class=\"sb-cta\" href=\"https://app.fibonax.com/signup\">Registrati gratis <span aria-hidden=\"true\">→</span></a>\n    </div>\n    <div class=\"sb-footer\">\n      <p id=\"sb-data-note\">Attività simulata. Possibilità reali.</p>\n      <button class=\"sb-pause\" id=\"sb-pause\" type=\"button\" aria-pressed=\"false\"><span class=\"sb-pause-icon\" aria-hidden=\"true\">Ⅱ</span><span>Pausa animazione</span></button>\n    </div>\n    <p class=\"sb-sr-only\" id=\"sb-expansion-announcement\" role=\"status\" aria-live=\"polite\"></p>\n  </section>",
       "count": 1
     },
     {
@@ -87,9 +87,9 @@
       "count": 2
     },
     {
-      "find": "<span>Sign up</span>",
-      "replace": "<span>Registrati</span>",
-      "count": 2
+      "find": "<span>Sign up free</span>",
+      "replace": "<span>Registrati gratis</span>",
+      "count": 3
     },
     {
       "find": "<div class=\"hero-eyebrow\">Chrome Extension · {{EXT_VERSION}}</div>",
@@ -227,8 +227,8 @@
       "count": 1
     },
     {
-      "find": "          <b>Totals, discounts, fees, net prices</b>: calculated the instant a template expands.\n          Conditionals, date tokens, and greetings that agree with the guest's name.\n          CSP-safe parser, no <code>eval</code>.",
-      "replace": "          <b>Totali, sconti, commissioni, prezzi netti</b>: calcolati nell'istante in cui il template si espande.\n          Condizionali, token di data e formule di saluto che concordano con il nome dell'ospite.\n          Parser CSP-safe, nessun <code>eval</code>.",
+      "find": "          <b>Totals, discounts, fees, net prices</b>: calculated the instant a template expands.\n          Conditionals, date tokens, and greetings that agree with the recipient's name.\n          CSP-safe parser, no <code>eval</code>.",
+      "replace": "          <b>Totali, sconti, commissioni, prezzi netti</b>: calcolati nell'istante in cui il template si espande.\n          Condizionali, token di data e formule di saluto che concordano con il nome del destinatario.\n          Parser CSP-safe, nessun <code>eval</code>.",
       "count": 1
     },
     {
@@ -267,13 +267,13 @@
       "count": 1
     },
     {
-      "find": "<span class=\"fs-lbl\">Nights × rate</span>",
-      "replace": "<span class=\"fs-lbl\">Notti × tariffa</span>",
+      "find": "<span class=\"fs-lbl\">Hours × rate</span>",
+      "replace": "<span class=\"fs-lbl\">Ore × tariffa</span>",
       "count": 1
     },
     {
-      "find": "<span class=\"fs-lbl\">City tax</span>",
-      "replace": "<span class=\"fs-lbl\">Tassa di soggiorno</span>",
+      "find": "<span class=\"fs-lbl\">VAT +22%</span>",
+      "replace": "<span class=\"fs-lbl\">IVA +22%</span>",
       "count": 1
     },
     {
@@ -282,8 +282,8 @@
       "count": 1
     },
     {
-      "find": "<span class=\"fs-share-name\">Booking quotes</span>",
-      "replace": "<span class=\"fs-share-name\">Preventivi</span>",
+      "find": "<span class=\"fs-share-name\">Client proposals</span>",
+      "replace": "<span class=\"fs-share-name\">Proposte clienti</span>",
       "count": 1
     },
     {
@@ -292,8 +292,8 @@
       "count": 1
     },
     {
-      "find": "<span class=\"fs-share-name\">Email templates</span>",
-      "replace": "<span class=\"fs-share-name\">Template email</span>",
+      "find": "<span class=\"fs-share-name\">Support replies</span>",
+      "replace": "<span class=\"fs-share-name\">Risposte supporto</span>",
       "count": 1
     },
     {
@@ -417,8 +417,8 @@
       "count": 1
     },
     {
-      "find": "<p>Real hospitality operators delivering faster guest communications and sharper pricing, without switching tools.</p>",
-      "replace": "<p>Operatori dell'ospitalità veri, che comunicano con gli ospiti più in fretta e con prezzi più precisi, senza cambiare strumento.</p>",
+      "find": "<p>How fast-moving teams use Fibonax in daily operations — starting with hospitality and travel.</p>",
+      "replace": "<p>Come i team operativi usano Fibonax ogni giorno, a partire dall'ospitalità e dai viaggi.</p>",
       "count": 1
     },
     {
@@ -587,8 +587,8 @@
       "count": 1
     },
     {
-      "find": "body:'Embed live calculations directly in your templates: <code>{{= NIGHTS * RATE }}</code> resolves the moment the snippet expands, using named fields like <code>{{NIGHTS}}</code> that you fill in at expansion time. A <b>CSP-safe custom parser</b>, zero <code>eval</code>, zero risk.'",
-      "replace": "body:'Incorpora calcoli dal vivo direttamente nei template: <code>{{= NIGHTS * RATE }}</code> si risolve nel momento in cui lo snippet si espande, usando campi con nome come <code>{{NIGHTS}}</code> che compili al momento dell\\'espansione. Un <b>parser custom CSP-safe</b>, zero <code>eval</code>, zero rischi.'",
+      "find": "body:'Embed live calculations directly in your templates: <code>{{= HOURS * RATE }}</code> resolves the moment the snippet expands, using named fields like <code>{{HOURS}}</code> that you fill in at expansion time. A <b>CSP-safe custom parser</b>, zero <code>eval</code>, zero risk.'",
+      "replace": "body:'Incorpora calcoli dal vivo direttamente nei template: <code>{{= HOURS * RATE }}</code> si risolve nel momento in cui lo snippet si espande, usando campi con nome come <code>{{HOURS}}</code> che compili al momento dell\\'espansione. Un <b>parser custom CSP-safe</b>, zero <code>eval</code>, zero rischi.'",
       "count": 1
     },
     {
@@ -672,8 +672,8 @@
       "count": 1
     },
     {
-      "find": "            Dear guest,<br>\n            Thank you for your interest. The total for 3 nights is\n            <b><span class=\"fs-num\">€450</span></b> <span style=\"color:var(--fs-ink-subtle)\">(€150/night × 3)</span>,\n            including a <b><span class=\"fs-num\">10%</span></b> early-bird discount.",
-      "replace": "            Gentile ospite,<br>\n            Grazie per il tuo interesse. Il totale per 3 notti è\n            <b><span class=\"fs-num\">€450</span></b> <span style=\"color:var(--fs-ink-subtle)\">(€150/notte × 3)</span>,\n            incluso lo sconto prenota prima del <b><span class=\"fs-num\">10%</span></b>.",
+      "find": "            Hi Jordan,<br>\n            Thanks for reaching out. Your total for 3 days of onboarding is\n            <b><span class=\"fs-num\">€1,350</span></b> <span style=\"color:var(--fs-ink-subtle)\">(€450/day × 3)</span>,\n            including a <b><span class=\"fs-num\">10%</span></b> partner discount.",
+      "replace": "            Ciao Jordan,<br>\n            Grazie per averci scritto. Il totale per 3 giorni di onboarding è\n            <b><span class=\"fs-num\">€1.350</span></b> <span style=\"color:var(--fs-ink-subtle)\">(€450/giorno × 3)</span>,\n            incluso lo sconto partner del <b><span class=\"fs-num\">10%</span></b>.",
       "count": 1
     },
     {
@@ -682,8 +682,8 @@
       "count": 1
     },
     {
-      "find": "<span class=\"fs-lbl\">Early-bird −10%</span>",
-      "replace": "<span class=\"fs-lbl\">Prenota prima −10%</span>",
+      "find": "<span class=\"fs-lbl\">Partner discount −10%</span>",
+      "replace": "<span class=\"fs-lbl\">Sconto partner −10%</span>",
       "count": 1
     },
     {
@@ -717,8 +717,8 @@
       "count": 1
     },
     {
-      "find": ">Execution assets<",
-      "replace": ">Asset di esecuzione<",
+      "find": ">Ready-to-send text<",
+      "replace": ">Testi pronti da inviare<",
       "count": 1
     },
     {
@@ -727,8 +727,8 @@
       "count": 1
     },
     {
-      "find": ">Reasoning assets<",
-      "replace": ">Asset di ragionamento<",
+      "find": ">Reusable AI instructions<",
+      "replace": ">Istruzioni AI riutilizzabili<",
       "count": 1
     },
     {
@@ -737,8 +737,8 @@
       "count": 1
     },
     {
-      "find": ">Context assets<",
-      "replace": ">Asset di contesto<",
+      "find": ">Shared team knowledge<",
+      "replace": ">Conoscenze condivise del team<",
       "count": 1
     },
     {
@@ -747,8 +747,8 @@
       "count": 1
     },
     {
-      "find": ">Together, they create a single context system designed around the way you actually work.<",
-      "replace": ">Insieme, creano un unico sistema di contesto pensato per il tuo modo di lavorare.<",
+      "find": ">Together, they create a single context system designed around the way your team actually works.<",
+      "replace": ">Insieme, creano un unico sistema di contesto pensato per come lavora davvero il tuo team.<",
       "count": 1
     },
     {
@@ -847,8 +847,8 @@
       "count": 1
     },
     {
-      "find": ">Built for people who work with AI every day.<",
-      "replace": ">Pensato per chi lavora con l’AI ogni giorno.<",
+      "find": ">Built for teams and professionals who work with AI every day.<",
+      "replace": ">Pensato per team e professionisti che lavorano con l’AI ogni giorno.<",
       "count": 1
     },
     {
@@ -867,8 +867,8 @@
       "count": 1
     },
     {
-      "find": ">Your AI can change. Your context no!<",
-      "replace": ">La tua AI può cambiare. Il tuo contesto no!<",
+      "find": ">Switch AI tools without rebuilding your workflows.<",
+      "replace": ">Cambia strumento AI senza ricostruire i tuoi flussi di lavoro.<",
       "count": 1
     },
     {
@@ -1012,8 +1012,8 @@
       "count": 1
     },
     {
-      "find": "Join by the end of 2026",
-      "replace": "Iscriviti entro fine 2026",
+      "find": "Join by February 28, 2027",
+      "replace": "Iscriviti entro il 28 febbraio 2027",
       "count": 1
     },
     {
@@ -1022,18 +1022,18 @@
       "count": 1
     },
     {
-      "find": "Fibonax, free for life.",
-      "replace": "Fibonax, gratis a vita.",
+      "find": "Free every day. Yours for life.",
+      "replace": "Gratis ogni giorno. Tuo per sempre.",
       "count": 1
     },
     {
-      "find": "Users who signed up or downloaded Fibonax by December 31, 2026 keep the app free for life. New users receive a free usage allowance, with pay-per-use pricing beyond it.",
-      "replace": "Chi si è iscritto o ha scaricato Fibonax entro il 31 dicembre 2026 mantiene l’app gratuita a vita. Per i nuovi utenti è prevista una soglia di utilizzo gratuita, poi una tariffazione a consumo.",
+      "find": "Anyone who registered by February 28, 2027 keeps their founding benefits for life. New accounts start with the free daily allowance and pay only for what they use beyond it.",
+      "replace": "Chi si è iscritto entro il 28 febbraio 2027 tiene i vantaggi da fondatore a vita. I nuovi account partono dalla quota giornaliera gratuita e pagano solo ciò che usano oltre.",
       "count": 1
     },
     {
-      "find": "Advanced prompt engineering, with lifetime free access. All existing users and anyone who signs up or downloads Fibonax by December 31, 2026 will keep the app free for life.",
-      "replace": "Prompt engineering avanzato, con accesso gratuito a vita. Tutti gli utenti già iscritti e chi si iscrive o scarica Fibonax entro il 31 dicembre 2026 avranno l’app gratuita per sempre.",
+      "find": "Sign up by February 28, 2027 and become a Founding Member: your free daily allowance of snippets, prompts and Brains stays yours for life, and every FiboToken pack costs you less. Already have an account? You are a Founding Member too.",
+      "replace": "Iscriviti entro il 28 febbraio 2027 e diventa Founding Member: la tua quota giornaliera gratuita di snippet, prompt e Brain resta tua a vita, e ogni pacchetto di FiboToken ti costa meno. Hai già un account? Sei Founding Member anche tu.",
       "count": 1
     },
     {
@@ -1042,18 +1042,18 @@
       "count": 1
     },
     {
-      "find": "Create your free lifetime account →",
-      "replace": "Crea il tuo account gratis a vita →",
+      "find": "Become a Founding Member →",
+      "replace": "Diventa Founding Member →",
       "count": 1
     },
     {
-      "find": "The lifetime free offer has ended",
-      "replace": "L’offerta di accesso gratuito a vita è terminata",
+      "find": "Enrollment closed on February 28, 2027",
+      "replace": "Iscrizioni chiuse il 28 febbraio 2027",
       "count": 1
     },
     {
-      "find": "Claim lifetime free access within",
-      "replace": "Ottieni l’accesso gratuito a vita entro",
+      "find": "Become a Founding Member within",
+      "replace": "Diventa Founding Member entro",
       "count": 1
     },
     {
@@ -1077,8 +1077,8 @@
       "count": 1
     },
     {
-      "find": "December 31, 2026 · 23:59:59",
-      "replace": "31 dicembre 2026 · 23:59:59",
+      "find": "February 28, 2027 · 23:59:59",
+      "replace": "28 febbraio 2027 · 23:59:59",
       "count": 1
     },
     {
@@ -1097,13 +1097,13 @@
       "count": 1
     },
     {
-      "find": "Lifetime free access remains unchanged for users who joined or downloaded Fibonax by the end of 2026. Pay-per-use pricing beyond the free allowance applies only to new users joining from January 1, 2027.",
-      "replace": "L’accesso gratuito a vita resta invariato per chi si è iscritto o ha scaricato Fibonax entro fine 2026. La tariffazione a consumo oltre la soglia gratuita riguarda solo i nuovi utenti dal 1° gennaio 2027.",
+      "find": "Founding Members keep the free daily allowance for life. Every account gets a free allowance each day; beyond it, buy FiboTokens once or choose the unlimited monthly plan.",
+      "replace": "I Founding Member tengono la quota giornaliera gratuita a vita. Ogni account ha una quota gratuita ogni giorno; oltre quella, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
       "count": 1
     },
     {
-      "find": "<strong>Your lifetime free access stays free.</strong> Only new users joining from January 1, 2027 will have a free usage allowance followed by pay-per-use pricing beyond the defined limit.",
-      "replace": "<strong>Il tuo accesso gratuito a vita resta gratuito.</strong> Solo per i nuovi utenti che aderiranno dal 1° gennaio 2027 sarà prevista una soglia di utilizzo gratuita, con tariffazione a consumo oltre il limite definito.",
+      "find": "<strong>Your free daily allowance stays free, for life.</strong> Daily free allowances and FiboToken packs start on January 1, 2027, and Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.",
+      "replace": "<strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027, mentre l'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
       "count": 1
     },
     {
@@ -1122,18 +1122,13 @@
       "count": 1
     },
     {
-      "find": "One home for your<br><strong>Snippets, Prompts and Brains.</strong>",
-      "replace": "Un unico spazio per i tuoi<br><strong>Snippets, Prompts e Brains.</strong>",
+      "find": "One shared home for your team’s<br><strong>Snippets, Prompts and Brains.</strong>",
+      "replace": "Un unico spazio condiviso per<br><strong>Snippets, Prompts e Brains del tuo team.</strong>",
       "count": 1
     },
     {
-      "find": "Save your knowledge, instructions and workflows once. Organize them in Fibonax. Bring the right context to every AI, without starting over.",
-      "replace": "Salva conoscenze, istruzioni e flussi di lavoro una volta sola. Organizzali in Fibonax. Porta il contesto giusto in ogni AI, senza ricominciare.",
-      "count": 1
-    },
-    {
-      "find": "Try Fibonax Free <span aria-hidden=\"true\">↗</span>",
-      "replace": "Prova Fibonax gratis <span aria-hidden=\"true\">↗</span>",
+      "find": "Save your company’s replies, AI instructions and working knowledge once. Share folders with your team, and bring the right context to every AI without starting over.",
+      "replace": "Salva una volta sola risposte aziendali, istruzioni AI e conoscenze di lavoro. Condividi cartelle con il team e porta il contesto giusto in ogni AI, senza ricominciare.",
       "count": 1
     },
     {
@@ -1142,8 +1137,8 @@
       "count": 1
     },
     {
-      "find": "No lock-in. Just your context, ready to use.",
-      "replace": "Nessun vincolo. Solo il tuo contesto, pronto all’uso.",
+      "find": "Free daily allowance · No credit card · Works on Chrome, Web and Phone.",
+      "replace": "Quota gratuita ogni giorno · Nessuna carta richiesta · Su Chrome, Web e telefono.",
       "count": 1
     },
     {
@@ -1152,18 +1147,18 @@
       "count": 1
     },
     {
-      "find": ">Your content<",
-      "replace": ">I tuoi contenuti<",
+      "find": ">Team replies<",
+      "replace": ">Risposte del team<",
       "count": 1
     },
     {
-      "find": ">Your instructions<",
-      "replace": ">Le tue istruzioni<",
+      "find": ">Best playbooks<",
+      "replace": ">Istruzioni migliori<",
       "count": 1
     },
     {
-      "find": ">Your knowledge<",
-      "replace": ">Le tue conoscenze<",
+      "find": "<span>Company facts</span>",
+      "replace": "<span>Conoscenze aziendali</span>",
       "count": 1
     },
     {
@@ -1172,28 +1167,13 @@
       "count": 1
     },
     {
-      "find": "<strong>Same context. <span id=\"hc-destination\">",
-      "replace": "<strong>Stesso contesto. <span id=\"hc-destination\">",
+      "find": "Choose an AI. Your team’s context stays with you.",
+      "replace": "Scegli un’AI. Il contesto del tuo team resta con te.",
       "count": 1
     },
     {
-      "find": "Your voice. Your project. Your best instructions.<br>Ready for the next conversation.",
-      "replace": "La tua voce. Il tuo progetto. Le tue migliori istruzioni.<br>Pronti per la prossima conversazione.",
-      "count": 1
-    },
-    {
-      "find": ">Save once. Reuse anywhere.<",
-      "replace": ">Salva una volta. Riutilizza ovunque.<",
-      "count": 1
-    },
-    {
-      "find": "Choose an AI. Your context stays with you.",
-      "replace": "Scegli un’AI. Il tuo contesto resta con te.",
-      "count": 1
-    },
-    {
-      "find": "</span> Less repetition. <strong>More execution.</strong>",
-      "replace": "</span> Meno ripetizioni. <strong>Più azione.</strong>",
+      "find": "</span> Less repetition. <strong>Faster team execution.</strong>",
+      "replace": "</span> Meno ripetizioni. <strong>Team più veloce.</strong>",
       "count": 1
     },
     {
@@ -1277,8 +1257,8 @@
       "count": 1
     },
     {
-      "find": "      <details class=\"faq-item\" itemscope itemprop=\"mainEntity\" itemtype=\"https://schema.org/Question\">\n        <summary class=\"faq-q\"><span itemprop=\"name\">How much does it cost?</span><span class=\"faq-icon\" aria-hidden=\"true\"></span></summary>\n        <div class=\"faq-a\" itemscope itemprop=\"acceptedAnswer\" itemtype=\"https://schema.org/Answer\"><p itemprop=\"text\">Anyone who signs up by December 31, 2026 keeps Fibonax free for life. From January 1, 2027, new accounts get a free daily allowance. Beyond it, buy FiboTokens once, or choose the unlimited monthly plan. No subscription is required. See the <a href=\"pricing/\">pricing page</a>.</p></div>\n      </details>",
-      "replace": "      <details class=\"faq-item\" itemscope itemprop=\"mainEntity\" itemtype=\"https://schema.org/Question\">\n        <summary class=\"faq-q\"><span itemprop=\"name\">Quanto costa?</span><span class=\"faq-icon\" aria-hidden=\"true\"></span></summary>\n        <div class=\"faq-a\" itemscope itemprop=\"acceptedAnswer\" itemtype=\"https://schema.org/Answer\"><p itemprop=\"text\">Chi si registra entro il 31 dicembre 2026 mantiene Fibonax gratis per sempre. Dal 1° gennaio 2027 i nuovi account hanno una quota gratuita giornaliera. Oltre quella, puoi acquistare FiboToken una sola volta o scegliere il piano mensile illimitato. Nessun abbonamento obbligatorio. Vedi la <a href=\"pricing/\">pagina dei prezzi</a>.</p></div>\n      </details>",
+      "find": "      <details class=\"faq-item\" itemscope itemprop=\"mainEntity\" itemtype=\"https://schema.org/Question\">\n        <summary class=\"faq-q\"><span itemprop=\"name\">How much does it cost?</span><span class=\"faq-icon\" aria-hidden=\"true\"></span></summary>\n        <div class=\"faq-a\" itemscope itemprop=\"acceptedAnswer\" itemtype=\"https://schema.org/Answer\"><p itemprop=\"text\">Every account gets a free daily allowance of snippets, prompts and Brains. Anyone who signs up by February 28, 2027 is a Founding Member and keeps that allowance for life, with a discount on every FiboToken pack. Beyond the allowance, buy FiboTokens once, or choose the unlimited monthly plan. No subscription is required. See the <a href=\"pricing/\">pricing page</a>.</p></div>\n      </details>",
+      "replace": "      <details class=\"faq-item\" itemscope itemprop=\"mainEntity\" itemtype=\"https://schema.org/Question\">\n        <summary class=\"faq-q\"><span itemprop=\"name\">Quanto costa?</span><span class=\"faq-icon\" aria-hidden=\"true\"></span></summary>\n        <div class=\"faq-a\" itemscope itemprop=\"acceptedAnswer\" itemtype=\"https://schema.org/Answer\"><p itemprop=\"text\">Ogni account ha una quota giornaliera gratuita di snippet, prompt e Brain. Chi si iscrive entro il 28 febbraio 2027 è Founding Member e tiene quella quota a vita, con uno sconto su ogni pacchetto di FiboToken. Oltre la quota, puoi acquistare FiboToken una sola volta o scegliere il piano mensile illimitato. Nessun abbonamento obbligatorio. Vedi la <a href=\"pricing/\">pagina dei prezzi</a>.</p></div>\n      </details>",
       "count": 1
     },
     {
@@ -1339,6 +1319,101 @@
     {
       "find": ">Show the exchange rate details<",
       "replace": ">Mostra i dettagli del tasso di cambio<",
+      "count": 1
+    },
+    {
+      "find": "<a class=\"skip-link\" href=\"#main-content\">Skip to content</a>",
+      "replace": "<a class=\"skip-link\" href=\"#main-content\">Vai al contenuto</a>",
+      "count": 1
+    },
+    {
+      "find": "<span class=\"nav-product-title\">Chrome Extension</span>",
+      "replace": "<span class=\"nav-product-title\">Estensione Chrome</span>",
+      "count": 2
+    },
+    {
+      "find": "<span class=\"nav-product-desc\">Install from the Chrome Web Store</span>",
+      "replace": "<span class=\"nav-product-desc\">Installa dal Chrome Web Store</span>",
+      "count": 2
+    },
+    {
+      "find": "<a href=\"https://form.jotform.com/32942454514858\" class=\"nav-link\" data-contact>Contact us</a>",
+      "replace": "<a href=\"https://form.jotform.com/32942454514858\" class=\"nav-link\" data-contact>Contatti</a>",
+      "count": 1
+    },
+    {
+      "find": "data-hc-title=\"Client proposal\"",
+      "replace": "data-hc-title=\"Proposta cliente\"",
+      "count": 1
+    },
+    {
+      "find": ">Client proposal<",
+      "replace": ">Proposta cliente<",
+      "count": 1
+    },
+    {
+      "find": "Support reply",
+      "replace": "Risposta di supporto",
+      "count": 1
+    },
+    {
+      "find": "Weekly team update",
+      "replace": "Aggiornamento settimanale",
+      "count": 1
+    },
+    {
+      "find": "Prompt: Draft a 1-page proposal with scope, timeline and payment terms.",
+      "replace": "Prompt: Scrivi una proposta di una pagina con obiettivi, tempi e condizioni.",
+      "count": 2
+    },
+    {
+      "find": "Prompt: Write a calm, clear reply addressing a billing question with next steps.",
+      "replace": "Prompt: Scrivi una risposta chiara e serena a una domanda sulla fatturazione con i prossimi passi.",
+      "count": 1
+    },
+    {
+      "find": "Prompt: Summarize milestones, blockers and next week’s owners in 5 bullets.",
+      "replace": "Prompt: Riassumi in 5 punti traguardi, blocchi e responsabili della prossima settimana.",
+      "count": 1
+    },
+    {
+      "find": "+ Brain attached: Company pricing &amp; tone guidelines",
+      "replace": "+ Brain collegato: Listino e tono di voce aziendale",
+      "count": 2
+    },
+    {
+      "find": "+ Brain attached: Refund policy &amp; SLA standards",
+      "replace": "+ Brain collegato: Politica rimborsi e tempi di risposta",
+      "count": 1
+    },
+    {
+      "find": "+ Brain attached: Q4 roadmap &amp; active accounts",
+      "replace": "+ Brain collegato: Piano trimestrale e clienti attivi",
+      "count": 1
+    },
+    {
+      "find": "Same context. Zero re-explaining.",
+      "replace": "Stesso contesto. Senza rispiegare nulla.",
+      "count": 2
+    },
+    {
+      "find": "Consistent voice across every teammate.",
+      "replace": "Una voce coerente in tutto il team.",
+      "count": 1
+    },
+    {
+      "find": "Ready in one shortcut on any AI.",
+      "replace": "Pronto con una scorciatoia in ogni AI.",
+      "count": 1
+    },
+    {
+      "find": "Works seamlessly across the platforms your team already types in every day",
+      "replace": "Funziona senza attriti sulle piattaforme in cui il tuo team scrive ogni giorno",
+      "count": 1
+    },
+    {
+      "find": "+ Any web app or CRM",
+      "replace": "+ Qualsiasi app web o CRM",
       "count": 1
     },
     {
@@ -1564,8 +1639,8 @@
       "count": 1
     },
     {
-      "find": "<p class=\"plan-tagline\">No FiboTokens to count. Unlimited assets.</p>",
-      "replace": "<p class=\"plan-tagline\">Nessun FiboToken da contare. Asset illimitati.</p>",
+      "find": "<p class=\"plan-tagline\">Unlimited snippets, prompts and Brains, plus every AI tool (FiboChat, Draft, Translate and Read a picture).</p>",
+      "replace": "<p class=\"plan-tagline\">Snippet, prompt e Brain illimitati, più tutti gli strumenti AI (FiboChat, Bozza, Traduci e Leggi una foto).</p>",
       "count": 1
     },
     {
@@ -1899,8 +1974,8 @@
       "count": 1
     },
     {
-      "find": "Madrid time · Europe/Madrid (CET)",
-      "replace": "Ora di Madrid · Europe/Madrid (CET)",
+      "find": "Italian time · Europe/Rome (CET)",
+      "replace": "Ora italiana · Europe/Rome (CET)",
       "count": 1
     },
     {
@@ -1974,8 +2049,8 @@
       "count": 1
     },
     {
-      "find": "A daily allowance that resets every morning. Founding Members keep it for life.",
-      "replace": "Una quota giornaliera che riparte ogni mattina. I Founding Member la tengono a vita.",
+      "find": "A daily allowance that resets every morning, with shared team folders included. Founding Members keep it for life.",
+      "replace": "Una quota giornaliera che si rinnova ogni mattina, con cartelle condivise per il team incluse. I Founding Member la mantengono a vita.",
       "count": 1
     },
     {
@@ -2306,6 +2381,16 @@
     {
       "find": "</svg>Rate details<",
       "replace": "</svg>Dettagli del tasso<",
+      "count": 1
+    },
+    {
+      "find": "<li><span>All AI tools: FiboChat, Draft with AI, Translate and Read a picture</span></li>",
+      "replace": "<li><span>Tutti gli strumenti AI: FiboChat, Bozza con AI, Traduci e Leggi una foto</span></li>",
+      "count": 1
+    },
+    {
+      "find": "<details><summary>How does Fibonax work for a team?</summary><p>Shared folders are included on Free, Pay as you go and PRO. Each teammate gets their own daily free allowance, and Stripe issues VAT invoices automatically for every purchase.</p></details>",
+      "replace": "<details><summary>Come funziona Fibonax per un team?</summary><p>Le cartelle condivise sono incluse in Free, Pay as you go e PRO. Ogni membro del team ha la propria quota giornaliera gratuita e Stripe emette automaticamente fattura con IVA per ogni acquisto.</p></details>",
       "count": 1
     }
   ]

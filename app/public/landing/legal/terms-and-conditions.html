@@ -24,7 +24,7 @@
     --border: #E5E5EA;
     --text-primary: #1C1C1E;
     --text-secondary: #6E6E73;
-    --text-muted: #8E8E93;
+    --text-muted: #6B6B70;
     --accent: #1B4FD8;
     --accent-soft: #EEF2FF;
     --warning: #B45309;
@@ -39,12 +39,13 @@
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
-  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
+  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; color: var(--text-primary); }
   .logo img { height: 24px; width: auto; display: block; pointer-events: none; user-select: none; }
   .header-nav { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
   .header-nav a { padding: 8px 14px; font-weight: 500; color: var(--text-secondary); border-radius: 12px; transition: color .15s, background .15s; }
   .header-nav a:hover { color: var(--text-primary); background: var(--bg-alt); text-decoration: none; }
+  .header-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
 
   .layout { max-width: 1100px; margin: 0 auto; padding: 3rem 2rem 6rem; display: grid; grid-template-columns: 220px 1fr; gap: 4rem; align-items: start; }
 
@@ -59,7 +60,7 @@
 
   .doc-meta { display: flex; align-items: center; gap: 1rem; margin-bottom: 2.5rem; flex-wrap: wrap; }
   .badge { font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 500; padding: 0.25rem 0.625rem; border-radius: 4px; letter-spacing: 0.05em; text-transform: uppercase; }
-  .badge-version { background: rgba(255,255,255,0.07); color: var(--text-secondary); }
+  .badge-version { background: var(--bg-alt); border: 1px solid var(--border); color: var(--text-primary); }
   .badge-free { background: rgba(52,199,89,0.1); color: #15803D; }
   .doc-date { font-size: 0.8125rem; color: var(--text-muted); }
 
@@ -91,9 +92,20 @@
   .contact-block { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
   .contact-block p { margin-bottom: 0.5rem; }
 
-  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #6E6E73; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
-  footer a { color: #8E8E93; }
+  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #AEAEB2; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
+  footer a { color: #C7C7CC; }
   footer a:hover { color: #fff; text-decoration: none; }
+
+  .toc-mobile { display: none; margin-bottom: 1.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .toc-mobile summary { padding: 12px 16px; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+  .toc-mobile summary::-webkit-details-marker { display: none; }
+  .toc-mobile summary::after { content: "+"; font-size: 1.125rem; color: var(--text-muted); line-height: 1; }
+  .toc-mobile[open] summary::after { content: "\2212"; }
+  .toc-mobile ol { list-style: none; counter-reset: mtoc; padding: 10px 16px 14px; margin: 0; border-top: 1px solid var(--border); }
+  .toc-mobile li { counter-increment: mtoc; margin-bottom: 0; }
+  .toc-mobile li::before { content: counter(mtoc) ". "; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; }
+  .toc-mobile a { display: inline-block; padding: 6px 0; font-size: 0.875rem; color: var(--text-secondary); }
+  .toc-mobile a:hover { color: var(--accent); text-decoration: none; }
 
   .crumbs { margin-bottom: 1.5rem; font-size: 0.875rem; line-height: 1.4; }
   .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; padding: 0; margin: 0; color: var(--text-secondary); }
@@ -105,19 +117,23 @@
   .crumbs a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .crumbs [aria-current="page"] { color: var(--text-primary); font-weight: 500; }
   @media (max-width: 768px) {
-    .layout { grid-template-columns: 1fr; gap: 2rem; }
+    .site-header { padding: 0.75rem 1rem; }
+    .layout { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 1rem 4rem; }
     .toc { position: static; display: none; }
-    .header-nav { display: none; }
+    .toc-mobile { display: block; }
+    .header-nav { width: 100%; gap: 4px; flex-wrap: wrap; }
+    .header-nav a { padding: 6px 10px; font-size: 0.8125rem; min-height: 36px; display: inline-flex; align-items: center; }
   }
 </style>
 </head>
 <body>
 
 <header class="site-header">
-  <a href="/" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
-  <nav class="header-nav">
+  <a href="../" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
+  <nav class="header-nav" aria-label="Legal navigation">
+    <a href="../">&larr; fibonax.com</a>
     <a href="privacy-policy.html">Privacy</a>
-    <a href="terms-and-conditions.html">Terms</a>
+    <a href="terms-and-conditions.html" aria-current="page">Terms</a>
     <a href="cookie-policy.html">Cookies</a>
   </nav>
 </header>
@@ -129,6 +145,7 @@
       <li><a href="#acceptance">Acceptance</a></li>
       <li><a href="#license">License Grant</a></li>
       <li><a href="#service">The Service</a></li>
+      <li><a href="#plans">Plans &amp; Payments</a></li>
       <li><a href="#acceptable-use">Acceptable Use</a></li>
       <li><a href="#prohibited">Prohibited Conduct</a></li>
       <li><a href="#ip">Intellectual Property</a></li>
@@ -150,13 +167,34 @@
   <main>
     <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Terms &amp; Conditions</li></ol></nav>
     <div class="doc-meta">
-      <span class="badge badge-version">v1.0 — Pre-launch</span>
-      <span class="badge badge-free">Free tier</span>
-      <span class="doc-date">Last Updated: December 9, 2026. Effective immediately</span>
+      <span class="badge badge-version">v1.1</span>
+      <span class="badge badge-free">Free &amp; paid plans</span>
+      <span class="doc-date">Last Updated: December 21, 2026. Effective at once for new accounts, and for existing accounts 14 days after we email them</span>
     </div>
 
     <h1>Terms &amp; Conditions</h1>
     <p class="subtitle">Please read these Terms carefully before installing or using Fibonax. By installing the extension or creating an account, you agree to be bound by these Terms.</p>
+
+    <details class="toc-mobile">
+      <summary>On this page</summary>
+      <ol>
+        <li><a href="#acceptance">Acceptance</a></li>
+        <li><a href="#license">License Grant</a></li>
+        <li><a href="#service">The Service</a></li>
+        <li><a href="#plans">Plans &amp; Payments</a></li>
+        <li><a href="#acceptable-use">Acceptable Use</a></li>
+        <li><a href="#prohibited">Prohibited Conduct</a></li>
+        <li><a href="#ip">Intellectual Property</a></li>
+        <li><a href="#third-party">Third-Party Services</a></li>
+        <li><a href="#disclaimer">Disclaimer</a></li>
+        <li><a href="#liability">Limitation of Liability</a></li>
+        <li><a href="#indemnification">Indemnification</a></li>
+        <li><a href="#termination">Termination</a></li>
+        <li><a href="#governing-law">Governing Law</a></li>
+        <li><a href="#changes">Changes</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </details>
 
     <!-- 1 -->
     <div class="section" id="acceptance">
@@ -182,19 +220,64 @@
     <div class="section" id="service">
       <h2>03 &nbsp;The Service</h2>
       <div class="free-banner">
-        <p><strong>Fibonax is currently free to use.</strong> There are no paid plans or subscription fees at this time. When paid tiers are introduced, these Terms will be updated and users will be notified in advance.</p>
+        <p><strong>Fibonax has a free plan and paid options.</strong> Every account gets a free daily allowance. Beyond it, you can buy FiboTokens or subscribe to Pro. Section 04 explains how plans, payments and Founding Member benefits work.</p>
       </div>
-      <p>Fibonax is a Chrome Extension and companion web application that allows individuals and teams to create, manage, and expand reusable text snippets inside any web-based input field. Core features include:</p>
+      <p>Fibonax is a Chrome Extension, a web dashboard and a phone page that let individuals and teams create, manage and use reusable text inside web-based input fields. Core features include:</p>
       <ul>
-        <li>Local snippet library management with shortcut triggers.</li>
-        <li>Account management via fibonax.com.</li>
+        <li>Snippets: reusable text with shortcut triggers and fill-in fields.</li>
+        <li>Prompts: saved instructions for AI chats.</li>
+        <li>Brains: knowledge you keep and add to an AI chat when you choose.</li>
+        <li>Shared folders for teams.</li>
+        <li>Account management at app.fibonax.com.</li>
       </ul>
-      <p>The Service is currently in pre-launch / early access phase. Features may change, and availability is not guaranteed during this period.</p>
+      <p>We keep improving the Service, so features may change over time.</p>
     </div>
 
     <!-- 4 -->
+    <div class="section" id="plans">
+      <h2>04 &nbsp;Plans &amp; Payments</h2>
+      <p>Allowances, pack sizes and prices are shown on the <a href="../pricing/">pricing page</a> before you register or buy. Every price is in euros and includes VAT.</p>
+
+      <h3>A. The free plan</h3>
+      <p>Every account gets a free daily allowance of snippet, prompt and Brain uses. The current allowance is on the pricing page. It renews every day, and unused uses do not carry over to the next day. Uses are counted from January 1, 2027.</p>
+
+      <h3>B. FiboTokens (pay as you go)</h3>
+      <ul>
+        <li>FiboTokens are prepaid credit for the uses beyond your free daily allowance: one use, one FiboToken.</li>
+        <li>You buy them in one-time packs. Nothing renews and there is nothing to cancel. Packs go on sale on January 1, 2027.</li>
+        <li>FiboTokens you buy never expire. They stay in your account until you use them or delete your account.</li>
+        <li>The FiboToken rate is variable. A new rate applies only to packs bought after it is shown on the pricing page. FiboTokens you already own keep their value: one FiboToken, one use.</li>
+        <li>FiboTokens are not money. They cannot be exchanged for cash, moved to another account or resold, except for refunds under section 04 E or where the law requires.</li>
+        <li>On Pro, uses are never counted, so FiboTokens you own wait for you.</li>
+      </ul>
+
+      <h3>C. Pro (monthly plan)</h3>
+      <ul>
+        <li>Pro gives unlimited snippet, prompt and Brain uses and the AI features described in section 08. The price is on the pricing page (currently €9.90 a month). The AI features have a fair-use limit on calls per hour and per day, to keep them available for everyone.</li>
+        <li>Pro renews automatically every month and is charged to the card you gave, until you cancel.</li>
+        <li>You can cancel at any time in Settings, under Plan &amp; billing, with Manage billing. You keep Pro until the end of the month you paid for, and you are not charged again. Except as section 04 E or the law provides, a month already started is not refunded.</li>
+        <li>If a renewal payment fails, your bank may try again, and Pro stays on for a few days while it does. If no payment goes through, your account returns to the free plan.</li>
+        <li>If we change the Pro price, we will email you at least 14 days before it applies. The new price applies from your next renewal after that, and you can cancel before then.</li>
+      </ul>
+
+      <h3>D. Founding Members</h3>
+      <ul>
+        <li>A Founding Member is any account created by February 28, 2027 at 23:59:59 Italian time. Accounts created before these Terms were published are Founding Members automatically.</li>
+        <li>Founding Members keep the free daily allowance described in section 04 A for life, and pay 20% less for every FiboToken pack, on top of any pack bonus. This discount, applied to the pack price in force when you buy, is the price protection reserved for founders.</li>
+        <li>"For life" means for as long as you keep your account and Fibonax provides the Service. The benefits belong to your account and cannot be transferred. They end if your account is terminated under section 12 for a breach of these Terms.</li>
+      </ul>
+
+      <h3>E. Payments, invoices and your right of withdrawal</h3>
+      <ul>
+        <li>Payments are processed by Stripe, on a secure page that Stripe runs. Fibonax never sees or stores your full card number. Your invoices are available under Manage billing.</li>
+        <li><strong>Right of withdrawal (EU consumers).</strong> If you buy as a consumer in the European Union, you can withdraw from a purchase within 14 days, without giving a reason, as EU consumer law provides. Write to <a href="mailto:fibonaxai@gmail.com">fibonaxai@gmail.com</a> and we will refund you within 14 days of receiving your request, using the same payment method.</li>
+        <li>Nothing in this section limits your statutory consumer rights.</li>
+      </ul>
+    </div>
+
+    <!-- 5 -->
     <div class="section" id="acceptable-use">
-      <h2>04 &nbsp;Acceptable Use Policy</h2>
+      <h2>05 &nbsp;Acceptable Use Policy</h2>
       <p>Fibonax is designed to enhance the text-entry productivity of both individual users (B2C) and professional teams (B2B). You agree to use the Service only for lawful purposes consistent with these Terms.</p>
       <p>Permitted uses include:</p>
       <ul>
@@ -204,9 +287,9 @@
       </ul>
     </div>
 
-    <!-- 5 -->
+    <!-- 6 -->
     <div class="section" id="prohibited">
-      <h2>05 &nbsp;Prohibited Conduct</h2>
+      <h2>06 &nbsp;Prohibited Conduct</h2>
       <div class="warning-box">
         <p><strong>Warning:</strong> Violation of this section may result in immediate account termination and may expose you to civil or criminal liability under applicable Italian and EU law.</p>
       </div>
@@ -222,48 +305,51 @@
       </ul>
     </div>
 
-    <!-- 6 -->
+    <!-- 7 -->
     <div class="section" id="ip">
-      <h2>06 &nbsp;Intellectual Property</h2>
+      <h2>07 &nbsp;Intellectual Property</h2>
       <p>Alessandro Verdicchio retains all right, title, and interest in and to the Fibonax software, extension code, design, trademarks, and associated content. These Terms do not transfer any ownership rights to you.</p>
       <p><strong>Your content:</strong> You retain full ownership of all snippets and text content you create using the Service. By using the Service, you grant Alessandro Verdicchio a limited, non-exclusive, royalty-free license to process your content solely to provide the Service to you. This license ends when you delete your content or close your account.</p>
       <p><strong>Feedback:</strong> Any suggestions, feature requests, or feedback you provide about the Service may be used by Alessandro Verdicchio to improve Fibonax without restriction or compensation.</p>
     </div>
 
-    <!-- 7 -->
+    <!-- 8 -->
     <div class="section" id="third-party">
-      <h2>07 &nbsp;Third-Party Services</h2>
-      <p>The Service integrates with Supabase (authentication and account storage). Your use of this integration is also subject to Supabase's own terms of service and privacy policy, which you should review independently.</p>
-      <p>Alessandro Verdicchio is not responsible for the availability, accuracy, security, or content provided by Supabase. Interruption of this third-party service may affect Fibonax functionality.</p>
+      <h2>08 &nbsp;Third-Party Services</h2>
+      <p>The Service relies on Supabase (authentication and account storage), Stripe (payments) and Anthropic (the AI features of Pro). Your use of these services through Fibonax is also subject to their own terms of service and privacy policies, which you should review independently.</p>
+      <p>Alessandro Verdicchio is not responsible for the availability, accuracy, security, or content provided by these services. An interruption of one of them may affect Fibonax functionality.</p>
       <div class="info-box">
-        <p><strong>AI apps you connect.</strong> You may connect an AI app, such as Claude or ChatGPT, to your Fibonax account. A connected AI app can read your prompts and Brains and, only if you allow it, add new items to your Brains. It cannot reach your snippets or change or delete anything. You choose which AI apps to connect and can switch each one off at any time in Settings, under Integrations, AI apps. The AI app is a third-party service: what Fibonax hands it is governed by that company's own terms and privacy policy, and Alessandro Verdicchio is not responsible for what the AI app does with it or for the answers it gives. Check anything an AI app saves to your Brains before relying on it. Fibonax does not itself send your content to AI or language model providers to generate text; if that changes, these Terms will be updated and users notified before it starts.</p>
+        <p><strong>AI features of Pro.</strong> FiboChat, Draft with AI, Translate, Suggest labels, Improve with AI and Read a picture are part of Pro. When you use one of them, the text or picture that feature needs is sent to Anthropic, which writes the answer. Nothing is sent until you use one of these features. AI answers can be wrong: check them before you rely on them or send them to others.</p>
+      </div>
+      <div class="info-box">
+        <p><strong>AI apps you connect.</strong> You may connect an AI app, such as Claude or ChatGPT, to your Fibonax account. A connected AI app can read your prompts and Brains and, only if you allow it, add new items to your Brains. It cannot reach your snippets or change or delete anything. You choose which AI apps to connect and can switch each one off at any time in Settings, under Integrations, AI apps. The AI app is a third-party service: what Fibonax hands it is governed by that company's own terms and privacy policy, and Alessandro Verdicchio is not responsible for what the AI app does with it or for the answers it gives. Check anything an AI app saves to your Brains before relying on it.</p>
       </div>
     </div>
 
-    <!-- 8 -->
+    <!-- 9 -->
     <div class="section" id="disclaimer">
-      <h2>08 &nbsp;Disclaimer of Warranties</h2>
+      <h2>09 &nbsp;Disclaimer of Warranties</h2>
       <p>THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR UNINTERRUPTED AVAILABILITY.</p>
       <p>In particular, Alessandro Verdicchio does not warrant that:</p>
       <ul>
-        <li>The Service will be uninterrupted, timely, or error-free during the pre-launch phase.</li>
-        <li>Third-party integrations (such as Supabase) will remain continuously available.</li>
+        <li>The Service will be uninterrupted, timely, or error-free.</li>
+        <li>Third-party integrations (such as Supabase, Stripe or Anthropic) will remain continuously available.</li>
         <li>The extension will function identically across all browsers, operating systems, or website environments.</li>
       </ul>
       <p>Where statutory consumer warranties apply under Italian or EU law, they are not excluded by this disclaimer.</p>
     </div>
 
-    <!-- 9 -->
+    <!-- 10 -->
     <div class="section" id="liability">
-      <h2>09 &nbsp;Limitation of Liability</h2>
+      <h2>10 &nbsp;Limitation of Liability</h2>
       <p>TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, ALESSANDRO VERDICCHIO SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF DATA, LOSS OF PROFITS, OR BUSINESS INTERRUPTION, ARISING FROM YOUR USE OF OR INABILITY TO USE THE SERVICE.</p>
-      <p>As Fibonax is currently provided free of charge, our total aggregate liability to you for any claim arising from use of the Service shall not exceed <strong>€50 EUR</strong>.</p>
+      <p>Our total aggregate liability to you for any claim arising from use of the Service shall not exceed the greater of <strong>€50</strong> or the amount you paid us in the 12 months before the claim.</p>
       <p>Nothing in these Terms excludes or limits liability for death or personal injury caused by negligence, fraud or fraudulent misrepresentation, or any other liability that cannot be excluded under applicable Italian or EU consumer law.</p>
     </div>
 
-    <!-- 10 -->
+    <!-- 11 -->
     <div class="section" id="indemnification">
-      <h2>10 &nbsp;Indemnification</h2>
+      <h2>11 &nbsp;Indemnification</h2>
       <p>You agree to indemnify and hold harmless Alessandro Verdicchio from and against any claims, damages, losses, and expenses (including reasonable legal fees) arising from:</p>
       <ul>
         <li>Your use of the Service in violation of these Terms.</li>
@@ -272,37 +358,37 @@
       </ul>
     </div>
 
-    <!-- 11 -->
+    <!-- 12 -->
     <div class="section" id="termination">
-      <h2>11 &nbsp;Termination</h2>
-      <p>You may stop using the Service at any time by uninstalling the Chrome Extension and deleting your account at fibonax.com.</p>
+      <h2>12 &nbsp;Termination</h2>
+      <p>You may stop using the Service at any time by uninstalling the Chrome Extension and deleting your account at fibonax.com. Deleting your account cancels a running Pro plan first, so you are not charged again, and removes any FiboTokens left on it.</p>
       <p>Alessandro Verdicchio may suspend or terminate your access immediately, without prior notice, if:</p>
       <ul>
         <li>You breach any provision of these Terms.</li>
         <li>We are required to do so by law or regulatory authority.</li>
         <li>We determine your use causes harm to Fibonax, other users, or third-party services.</li>
       </ul>
-      <p>Upon termination, your license to use the Service ceases immediately. Sections 6 (Intellectual Property), 8 (Disclaimer), 9 (Limitation of Liability), 10 (Indemnification), and 12 (Governing Law) survive termination.</p>
+      <p>Upon termination, your license to use the Service ceases immediately. Sections 7 (Intellectual Property), 9 (Disclaimer), 10 (Limitation of Liability), 11 (Indemnification), and 13 (Governing Law) survive termination.</p>
     </div>
 
-    <!-- 12 -->
+    <!-- 13 -->
     <div class="section" id="governing-law">
-      <h2>12 &nbsp;Governing Law &amp; Disputes</h2>
+      <h2>13 &nbsp;Governing Law &amp; Disputes</h2>
       <p>These Terms are governed by the laws of Italy. EU consumer protection law applicable in your country of residence also applies and is not overridden by this clause.</p>
       <p>Any dispute arising from these Terms should first be raised informally by contacting Alessandro Verdicchio at <a href="mailto:fibonaxai@gmail.com">fibonaxai@gmail.com</a>. If not resolved within 30 days, the dispute shall be submitted to the competent courts of Santa Maria Capua Vetere, Italy, unless mandatory law in your jurisdiction provides otherwise.</p>
       <p>EU consumers may also use the European Commission's Online Dispute Resolution platform: <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener">ec.europa.eu/consumers/odr</a>.</p>
     </div>
 
-    <!-- 13 -->
+    <!-- 14 -->
     <div class="section" id="changes">
-      <h2>13 &nbsp;Changes to Terms</h2>
-      <p>Alessandro Verdicchio reserves the right to modify these Terms at any time. For material changes — including the introduction of paid plans, AI features, or new data processing — registered users will be notified by email at least 14 days before the changes take effect. The "Last Updated" date will be updated on this page.</p>
+      <h2>14 &nbsp;Changes to Terms</h2>
+      <p>Alessandro Verdicchio reserves the right to modify these Terms at any time. For material changes, including changes to prices, plans or how your data is processed, registered users will be notified by email at least 14 days before the changes take effect. The "Last Updated" date will be updated on this page.</p>
       <p>Continued use of the Service after changes take effect constitutes acceptance of the revised Terms. If you do not agree, you must stop using the Service before the effective date.</p>
     </div>
 
-    <!-- 14 -->
+    <!-- 15 -->
     <div class="section" id="contact">
-      <h2>14 &nbsp;Contact</h2>
+      <h2>15 &nbsp;Contact</h2>
       <div class="contact-block">
         <p><strong>Alessandro Verdicchio</strong> — Fibonax</p>
         <p>Email: <a href="mailto:fibonaxai@gmail.com">fibonaxai@gmail.com</a></p>

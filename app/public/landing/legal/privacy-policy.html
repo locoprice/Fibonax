@@ -24,7 +24,7 @@
     --border: #E5E5EA;
     --text-primary: #1C1C1E;
     --text-secondary: #6E6E73;
-    --text-muted: #8E8E93;
+    --text-muted: #6B6B70;
     --accent: #1B4FD8;
     --accent-soft: #EEF2FF;
     --success: #15803D;
@@ -40,12 +40,13 @@
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
-  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
+  .site-header { border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; position: sticky; top: 0; background: rgba(250,250,250,0.85); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); z-index: 100; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; color: var(--text-primary); }
   .logo img { height: 24px; width: auto; display: block; pointer-events: none; user-select: none; }
   .header-nav { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
   .header-nav a { padding: 8px 14px; font-weight: 500; color: var(--text-secondary); border-radius: 12px; transition: color .15s, background .15s; }
   .header-nav a:hover { color: var(--text-primary); background: var(--bg-alt); text-decoration: none; }
+  .header-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
 
   .layout { max-width: 1100px; margin: 0 auto; padding: 3rem 2rem 6rem; display: grid; grid-template-columns: 220px 1fr; gap: 4rem; align-items: start; }
 
@@ -103,9 +104,20 @@
   .contact-block { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
   .contact-block p { margin-bottom: 0.5rem; }
 
-  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #6E6E73; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
-  footer a { color: #8E8E93; }
+  footer { border-top: 1px solid rgba(255,255,255,0.08); background: #0d0d0d; padding: 2rem; text-align: center; font-size: 0.8125rem; color: #AEAEB2; display: flex; align-items: center; justify-content: center; gap: 1.25rem 2rem; flex-wrap: wrap; }
+  footer a { color: #C7C7CC; }
   footer a:hover { color: #fff; text-decoration: none; }
+
+  .toc-mobile { display: none; margin-bottom: 1.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .toc-mobile summary { padding: 12px 16px; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+  .toc-mobile summary::-webkit-details-marker { display: none; }
+  .toc-mobile summary::after { content: "+"; font-size: 1.125rem; color: var(--text-muted); line-height: 1; }
+  .toc-mobile[open] summary::after { content: "\2212"; }
+  .toc-mobile ol { list-style: none; counter-reset: mtoc; padding: 10px 16px 14px; margin: 0; border-top: 1px solid var(--border); }
+  .toc-mobile li { counter-increment: mtoc; margin-bottom: 0; }
+  .toc-mobile li::before { content: counter(mtoc) ". "; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; }
+  .toc-mobile a { display: inline-block; padding: 6px 0; font-size: 0.875rem; color: var(--text-secondary); }
+  .toc-mobile a:hover { color: var(--accent); text-decoration: none; }
 
   .crumbs { margin-bottom: 1.5rem; font-size: 0.875rem; line-height: 1.4; }
   .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; padding: 0; margin: 0; color: var(--text-secondary); }
@@ -117,9 +129,12 @@
   .crumbs a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .crumbs [aria-current="page"] { color: var(--text-primary); font-weight: 500; }
   @media (max-width: 768px) {
-    .layout { grid-template-columns: 1fr; gap: 2rem; }
+    .site-header { padding: 0.75rem 1rem; }
+    .layout { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 1rem 4rem; }
     .toc { position: static; display: none; }
-    .header-nav { display: none; }
+    .toc-mobile { display: block; }
+    .header-nav { width: 100%; gap: 4px; flex-wrap: wrap; }
+    .header-nav a { padding: 6px 10px; font-size: 0.8125rem; min-height: 36px; display: inline-flex; align-items: center; }
   }
   /* On a phone each permission is a short stacked block, so the page never scrolls sideways. */
   @media (max-width: 640px) {
@@ -137,9 +152,10 @@
 <body>
 
 <header class="site-header">
-  <a href="/" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
-  <nav class="header-nav">
-    <a href="privacy-policy.html">Privacy</a>
+  <a href="../" class="logo"><img src="../fibonax-wordmark.png" alt="Fibonax" width="115" height="24" draggable="false"></a>
+  <nav class="header-nav" aria-label="Legal navigation">
+    <a href="../">&larr; fibonax.com</a>
+    <a href="privacy-policy.html" aria-current="page">Privacy</a>
     <a href="terms-and-conditions.html">Terms</a>
     <a href="cookie-policy.html">Cookies</a>
   </nav>
@@ -174,11 +190,30 @@
     <div class="doc-meta">
       <span class="badge badge-gdpr">GDPR</span>
       <span class="badge badge-ccpa">CCPA</span>
-      <span class="doc-date">Last Updated: December 9, 2026</span>
+      <span class="doc-date">Last Updated: December 21, 2026</span>
     </div>
 
     <h1>Privacy Policy</h1>
     <p class="subtitle">This policy describes how Fibonax collects, uses, and protects information when you use our Chrome Extension and web application at fibonax.com.</p>
+
+    <details class="toc-mobile">
+      <summary>On this page</summary>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#identity">Data Controller</a></li>
+        <li><a href="#permissions">Extension Permissions</a></li>
+        <li><a href="#data-collected">Data Collected</a></li>
+        <li><a href="#processing">Processing Purpose</a></li>
+        <li><a href="#storage">Data Storage</a></li>
+        <li><a href="#third-parties">Third Parties</a></li>
+        <li><a href="#ai-apps">AI Apps</a></li>
+        <li><a href="#retention">Retention</a></li>
+        <li><a href="#rights">Your Rights</a></li>
+        <li><a href="#children">Children</a></li>
+        <li><a href="#changes">Policy Changes</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </details>
 
     <!-- 1 -->
     <div class="section" id="overview">
@@ -258,6 +293,8 @@
         <li><strong>Account details</strong>: your email address, the name and profile photo you add, and your password if you set one. Passwords are stored only as a hash, never in plain text. If you sign in with Google, Google shares your name, email address and profile photo with us.</li>
         <li><strong>Teams</strong>: your team's name, cover and logo, its members, its departments, the department and job title you or a team admin add for a member, and the email addresses of people you invite.</li>
         <li><strong>Text you choose to save</strong>: a selection or an AI chat you save to a Brain from a web page.</li>
+        <li><strong>Payments</strong>: when you buy Pro or FiboTokens, Stripe collects your card and billing details on its own payment page. We receive and keep your Stripe customer number, what you bought and when, and how long your Pro runs. We never see your full card number.</li>
+        <li><strong>What you send to an AI feature</strong>: when you use an AI feature of Pro, your request and the content of yours that the feature needs to answer it (see Anthropic in <a href="#third-parties">Third-Party Services</a>).</li>
       </ul>
 
       <h3>B. Data collected automatically</h3>
@@ -265,6 +302,8 @@
         <li><strong>Sign-in records</strong>: for each sign-in, the time, the method, your IP address, the country it came from, and your browser and device type. You can see your own in Settings, under Security.</li>
         <li><strong>Snippet and prompt use</strong>: each time you insert, copy or share a snippet, or use or copy a saved prompt, which one it was, when, and whether it happened on a computer or a phone. For a snippet, also its shortcut and language and how many fields you filled. Not the text you filled in, and not the page or site.</li>
         <li><strong>Review request</strong>: how many times you've signed in and how often we've asked you to review Fibonax on the Chrome Web Store.</li>
+        <li><strong>Daily allowance and FiboTokens</strong>: from January 1, 2027, each use counted against your free daily allowance or your FiboTokens: whether it was a snippet, a prompt or a Brain, the day, and how it was paid. Not which item, and not its text. These records are kept for 35 days. Your FiboToken balance and its history (purchases, refunds and the daily total of uses) are kept while your account is open.</li>
+        <li><strong>AI feature use</strong>: which AI feature you used and when, to apply the fair-use limit. Not your text and not the answer. Kept for one day.</li>
         <li><strong>Error logs</strong>: technical error messages kept in the extension on your device, for troubleshooting. They contain no browsing history.</li>
       </ul>
 
@@ -292,8 +331,10 @@
         <li><strong>Fill from link</strong>: when you paste a link into a fill form, our server opens that public page once and reads its text to fill the form. Nothing from the page is stored.</li>
         <li><strong>Brains in AI chats</strong>: when you click Context, Fibonax puts the Brain you pick into the AI chat you are using. From there, that AI service's own terms apply.</li>
         <li><strong>Review request</strong>: asking free accounts, at most 5 times, to review Fibonax on the Chrome Web Store.</li>
+        <li><strong>Plans and payments</strong>: counting your daily free uses, keeping your FiboToken balance, switching Pro on and off, and sending you to Stripe to pay, see invoices or cancel.</li>
+        <li><strong>AI features of Pro</strong>: sending your request to Anthropic to get the answer you asked for, and limiting how many AI calls an account can make per hour and per day.</li>
       </ul>
-      <p>The legal basis for processing under GDPR is <strong>performance of a contract</strong> (Art. 6(1)(b)) for providing the service, and <strong>legitimate interests</strong> (Art. 6(1)(f)) for sign-in records, error logs, snippet use and the review request.</p>
+      <p>The legal basis for processing under GDPR is <strong>performance of a contract</strong> (Art. 6(1)(b)) for providing the service, plans, payments and AI features; <strong>legal obligation</strong> (Art. 6(1)(c)) for keeping invoices and payment records as tax law requires; and <strong>legitimate interests</strong> (Art. 6(1)(f)) for sign-in records, error logs, snippet use, the AI fair-use limit and the review request.</p>
     </div>
 
     <!-- 6 -->
@@ -301,7 +342,7 @@
       <h2>06 &nbsp;Data Storage Architecture</h2>
       <p>In the extension, Fibonax uses <strong><code>chrome.storage.local</code> only</strong>, never <code>chrome.storage.sync</code>, for its copy of your library, your settings and your sign-in session. That copy stays in your Chrome profile and is never sent to Google's sync servers.</p>
       <p>Your account and everything in it (your content, the files you upload and your sign-in records) are stored by Supabase in the European Union, in its Ireland region. Supabase encrypts data at rest and in transit.</p>
-      <p>Alessandro Verdicchio does not run servers of his own for this product. Supabase hosts the database, the files and the server functions, and Netlify hosts the website.</p>
+      <p>Alessandro Verdicchio does not run servers of his own for this product. Supabase hosts the database, the files and the server functions, and Netlify hosts the website. Stripe handles payments, and Anthropic answers the AI features of Pro (see Third-Party Services).</p>
     </div>
 
     <!-- 7 -->
@@ -357,8 +398,24 @@
         <p class="tp-desc">Only if you pick a language other than English for the dashboard: your browser loads Google's page translator, which receives the words of the dashboard's own interface in order to translate them, along with standard request data such as your IP address, and sets a cookie that remembers the language. What you wrote (the names and text of your snippets, prompts and Brains, your folders, labels and people's names) is marked to be left out. A name that appears inside a sentence of the interface, such as a confirmation message, is sent with that sentence. Picking English again stops it. Privacy policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</p>
       </div>
 
+      <div class="third-party-card">
+        <div class="tp-header">
+          <div class="tp-name">Stripe</div>
+          <div class="tp-role">Payments</div>
+        </div>
+        <p class="tp-desc">Only if you buy Pro or FiboTokens: Stripe runs the secure payment page, keeps your card and billing details, issues your invoices and runs the page you open with Manage billing. Fibonax receives your Stripe customer number and what you bought, never your full card number. In the EU, Stripe acts through Stripe Payments Europe, Limited, in Ireland. Privacy policy: <a href="https://stripe.com/privacy" target="_blank" rel="noopener">stripe.com/privacy</a>.</p>
+      </div>
+
+      <div class="third-party-card">
+        <div class="tp-header">
+          <div class="tp-name">Anthropic</div>
+          <div class="tp-role">AI features of Pro</div>
+        </div>
+        <p class="tp-desc">Only when you use an AI feature of Pro (FiboChat, Draft with AI, Translate, Suggest labels, Improve with AI or Read a picture): your request and the content of yours that the feature needs are sent to Anthropic, whose Claude model writes the answer. Nothing is sent until you use one of these features. Anthropic processes this data in the United States under its commercial terms, which do not allow it to train its models on this content, and under the EU Standard Contractual Clauses for the transfer. Privacy policy: <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">anthropic.com/legal/privacy</a>.</p>
+      </div>
+
       <div class="info-box">
-        <p><strong>AI apps you connect</strong> (such as Claude or ChatGPT) are not our service providers. You choose them, and they receive only what <a href="#ai-apps">AI Apps</a> below describes. Fibonax does not itself send your content to any AI service to generate text. If that changes, this policy will be updated and you will be told before it starts.</p>
+        <p><strong>AI apps you connect</strong> (such as Claude or ChatGPT) are not our service providers. You choose them, and they receive only what <a href="#ai-apps">AI Apps</a> below describes. Apart from the AI features of Pro described above, Fibonax does not send your content to any AI service.</p>
       </div>
     </div>
 
@@ -391,6 +448,7 @@
       <h2>09 &nbsp;Data Retention</h2>
       <p>Local extension data stored in <code>chrome.storage.local</code> is retained on your device until you uninstall the extension or manually clear extension storage via your Chrome settings.</p>
       <p>Your account and its content are kept while your account is open. You can delete your account at any time in Settings, under Account: this deletes your account, your content and your files straight away. Items you created in a team are handed to another admin of that team, if it has one. Sign-in records are kept for security and are no longer linked to your account once it is deleted. You can also ask us to delete your data (see Your Rights below).</p>
+      <p>Everything Fibonax holds about your plan and your FiboTokens is deleted with your account. Stripe keeps invoices and payment records for as long as tax law requires, also after you delete your account.</p>
     </div>
 
     <!-- 10 -->
@@ -435,7 +493,7 @@
     <!-- 12 -->
     <div class="section" id="changes">
       <h2>12 &nbsp;Policy Changes</h2>
-      <p>We may update this Privacy Policy to reflect changes in our data practices, new integrations (such as future AI features), or legal requirements. When we make material changes, we will update the "Last Updated" date at the top of this page and notify registered users by email at least 14 days before the changes take effect.</p>
+      <p>We may update this Privacy Policy to reflect changes in our data practices, new integrations (such as new features), or legal requirements. When we make material changes, we will update the "Last Updated" date at the top of this page and notify registered users by email at least 14 days before the changes take effect.</p>
     </div>
 
     <!-- 13 -->

@@ -61,7 +61,7 @@
 :root{
   --bg:#FAFAFA;--bg-alt:#F2F2F7;--card:#fff;
   --primary:#1B4FD8;--primary-dk:#1440B0;--primary-lt:#EEF2FF;
-  --text:#1C1C1E;--text2:#6E6E73;--text3:#8E8E93;--border:#E5E5EA;
+  --text:#1C1C1E;--text2:#6E6E73;--text3:#6B6B70;--border:#E5E5EA;
   --success:#34C759;--r:16px;--r-btn:12px;
   --r-pill:9999px;--r-sm:6px;
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;
@@ -70,10 +70,10 @@
   --shadow-md:0 4px 20px rgba(27,79,216,.12),0 1px 3px rgba(0,0,0,.06);
   --max:1120px;
   --sb-font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
-  --sb-mono:'SF Mono','Cascadia Code','JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace;
-  --sb-iris-light:#8B7CF6;
-  --sb-iris-soft:#B8AEFA
+  --sb-mono:'SF Mono','Cascadia Code','JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace
 }
+.skip-link{position:absolute;left:var(--space-4);top:-80px;padding:var(--space-3) var(--space-4);background:var(--card);color:var(--primary);z-index:70;border-radius:var(--r-btn);font-weight:600;border:1px solid var(--border);box-shadow:var(--shadow-sm)}
+.skip-link:focus{top:var(--space-3)}
 html{scroll-behavior:smooth}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
@@ -154,7 +154,7 @@ img,svg{display:block;max-width:100%}
    Rules that size and open the drawer live in the 1000px media query below;
    these two just keep both controls out of the way until then. */
 .nav-burger{display:none;align-items:center;justify-content:center;
-  width:38px;height:38px;border-radius:var(--r-btn);flex-shrink:0;
+  width:44px;height:44px;border-radius:var(--r-btn);flex-shrink:0;
   background:transparent;border:1px solid var(--border);color:var(--text);
   cursor:pointer;transition:background .15s,border-color .15s}
 .nav-burger:hover{background:var(--bg-alt);border-color:#D1D1D6}
@@ -324,16 +324,18 @@ img,svg{display:block;max-width:100%}
   .context-flow li{flex-direction:column;align-items:flex-start;font-size:13px;gap:var(--space-1)}
 }
 
-/* Brand and program marks: static, balanced and deliberately unlabeled. */
+/* Brand and program marks: static, balanced 4x2 grid with honest context line. */
 .trusted{padding:0 var(--space-6) var(--space-12);background:var(--bg)}
 .trusted-inner{max-width:var(--max);margin:0 auto}
-.trusted-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1px;
+.trusted-note{text-align:center;font-size:13px;font-weight:500;color:var(--text3);margin-bottom:var(--space-4)}
+.trusted-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
   padding:1px;background:var(--border)}
-.trusted-logo{grid-column:span 3;display:flex;align-items:center;justify-content:center;min-width:0;
+.trusted-logo{display:flex;align-items:center;justify-content:center;min-width:0;
   min-height:calc(var(--space-16) + var(--space-12));padding:var(--space-6);background:var(--bg);color:var(--text)}
-.trusted-logo:nth-child(n+5){grid-column:span 4}
+.trusted-logo--more{background:var(--card)}
 .trusted-brand{display:flex;align-items:center;justify-content:center;gap:var(--space-2);
   white-space:nowrap;font-size:23px;font-weight:700;letter-spacing:-.8px;line-height:1}
+.trusted-brand--more{font-size:14.5px;font-weight:600;letter-spacing:0;color:var(--text2);white-space:normal;text-align:center;line-height:1.35}
 .trusted-mark{display:block;flex:none;width:var(--space-8);height:var(--space-8);fill:currentColor}
 .trusted-brand--tripadvisor{font-size:21px;letter-spacing:-.7px}
 .trusted-brand--marriott{font-family:Georgia,'Times New Roman',serif;font-size:25px;letter-spacing:-1px}
@@ -342,15 +344,20 @@ img,svg{display:block;max-width:100%}
 .trusted-brand--ihg{font-family:Georgia,'Times New Roman',serif;font-size:35px;font-weight:500;letter-spacing:-2px}
 .trusted-brand--weroad{font-size:27px;font-weight:800;letter-spacing:-1.2px}
 @media(max-width:960px){
-  .trusted-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .trusted-logo:nth-child(n){grid-column:span 2}
-  .trusted-logo:nth-child(n+4){grid-column:span 3}
+  .trusted-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .trusted-logo{padding:var(--space-4)}
+  .trusted-brand{font-size:19px}
+  .trusted-brand--tripadvisor{font-size:17px}
+  .trusted-brand--marriott{font-size:21px}
+  .trusted-brand--hilton{width:88px;height:34px}
+  .trusted-brand--accor{font-size:20px;letter-spacing:3px}
+  .trusted-brand--ihg{font-size:29px}
+  .trusted-brand--weroad{font-size:22px}
+  .trusted-brand--more{font-size:13.5px}
 }
 @media(max-width:640px){
   .trusted{padding:0 var(--space-4) var(--space-8)}
   .trusted-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .trusted-logo:nth-child(n){grid-column:span 1}
-  .trusted-logo:last-child{grid-column:1/-1}
   .trusted-logo{padding:var(--space-3);min-height:calc(var(--space-16) + var(--space-8))}
   .trusted-brand{font-size:19px;letter-spacing:-.6px;gap:var(--space-1)}
   .trusted-mark{width:var(--space-6);height:var(--space-6)}
@@ -360,19 +367,8 @@ img,svg{display:block;max-width:100%}
   .trusted-brand--accor{font-size:20px;letter-spacing:3px}
   .trusted-brand--ihg{font-size:31px;letter-spacing:-2px}
   .trusted-brand--weroad{font-size:24px;letter-spacing:-1px}
+  .trusted-brand--more{font-size:13px}
 }
-
-/* FEATURES */
-.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
-.feature{background:var(--card);border:1px solid var(--border);
-  border-radius:var(--r);padding:28px;transition:transform .2s,box-shadow .2s,border-color .2s}
-.feature:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);
-  border-color:var(--primary-lt)}
-.feature-icon{width:44px;height:44px;border-radius:11px;background:var(--primary-lt);
-  color:var(--primary);display:flex;align-items:center;justify-content:center;
-  margin-bottom:18px;font-size:22px}
-.feature h3{font-size:17px;font-weight:700;margin-bottom:8px;letter-spacing:-.3px}
-.feature p{font-size:14.5px;color:var(--text2);line-height:1.55}
 
 
 /* Shared call to action in the closing statement. */
@@ -407,8 +403,8 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
 .foot-support{max-width:var(--max);margin:0 auto 30px;padding-bottom:30px;
   border-bottom:1px solid rgba(255,255,255,.08);
   display:flex;flex-direction:column;align-items:center;gap:22px}
-.foot-support-label{font-size:11.5px;font-weight:600;letter-spacing:.13em;
-  text-transform:uppercase;color:#6E6E73}
+.foot-support-label{font-size:12px;font-weight:600;letter-spacing:.13em;
+  text-transform:uppercase;color:#AEAEB2}
 .foot-logos{display:flex;flex-wrap:wrap;align-items:center;
   justify-content:center;gap:26px 52px}
 .foot-logos img{display:block;width:auto;opacity:.62}
@@ -436,7 +432,7 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
   border-bottom:1px solid rgba(255,255,255,.08);
   display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
   gap:8px 22px;font-size:13.5px}
-.foot-lang a{color:#8E8E93;transition:color .15s}
+.foot-lang a{color:#AEAEB2;transition:color .15s}
 .foot-lang a:hover{color:#fff}
 .foot-lang-current{color:#fff;font-weight:600}
 /* A static Fibonacci numeral texture: decoration, never an extra action. */
@@ -670,11 +666,11 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
 #platforms .sb-tab svg{width:17px;height:17px;flex:none;stroke-width:1.8}
 #platforms .sb-panel-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.618fr);align-items:center;gap:26px;min-height:365px}
 #platforms .sb-copy{padding:10px 0 18px}
-#platforms .sb-index{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-size:11px;color:var(--sb-blue);font-weight:600;letter-spacing:.06em}
+#platforms .sb-index{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-size:12px;color:var(--sb-blue);font-weight:600;letter-spacing:.06em}
 #platforms .sb-index-line{height:1px;width:32px;background:#b9c9f3}
 #platforms .sb-copy h3{font-size:clamp(25px,4cqi,35px);font-weight:680;letter-spacing:-.045em;line-height:1.1;margin-bottom:16px;text-wrap:balance}
 #platforms .sb-copy p{font-size:14px;line-height:1.78;color:var(--sb-muted)}
-#platforms .sb-badge{display:inline-flex;align-items:center;gap:7px;color:var(--sb-blue);font-size:11px;font-weight:600;margin-top:20px}
+#platforms .sb-badge{display:inline-flex;align-items:center;gap:7px;color:var(--sb-blue);font-size:12px;font-weight:600;margin-top:20px}
 #platforms .sb-badge svg{width:14px;height:14px}
 #platforms .sb-visual{min-width:0}
 #platforms .sb-stage-wrap{position:relative}
@@ -682,6 +678,7 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
 #platforms .sb-shot{position:absolute;top:8.6%;left:5.3%;background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:12px;box-shadow:var(--shadow-md);overflow:hidden}
 #platforms .sb-shot img{display:block;width:100%;height:auto;max-width:none;user-select:none;pointer-events:none}
 #platforms .sb-shot-window{width:max(138.2%,620px)}
+#platforms .sb-shot-window[data-platform="security"]{left:3%;width:94%}
 #platforms .sb-shot-store{top:0;left:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
 #platforms .sb-shot-store img{height:100%;object-fit:cover}
 #platforms[data-tab="chrome-extension"] .sb-stage{aspect-ratio:1.6}
@@ -690,33 +687,33 @@ footer{padding:40px 24px;border-top:1px solid rgba(255,255,255,.08);background:#
 #platforms .sb-window-bar{display:flex;align-items:center;gap:13px;height:34px;padding:0 13px;background:var(--bg-alt);border-bottom:1px solid var(--sb-line)}
 #platforms .sb-window-dots{display:flex;gap:5px}
 #platforms .sb-window-dots i{width:8px;height:8px;border-radius:50%;background:var(--border)}
-#platforms .sb-window-url{padding:3px 13px;font:500 11px var(--sb-mono);color:var(--sb-muted);background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:6px}
+#platforms .sb-window-url{padding:3px 13px;font:500 12px var(--sb-mono);color:var(--sb-muted);background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:6px}
 #platforms .sb-use{margin-top:13px;padding:13px 16px 16px;background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:16px;box-shadow:var(--shadow-md)}
-#platforms .sb-use-where{font-size:11px;font-weight:600;line-height:1.4;letter-spacing:.02em;color:var(--sb-muted);padding-bottom:8px;margin-bottom:13px;border-bottom:1px solid var(--sb-line)}
+#platforms .sb-use-where{font-size:12px;font-weight:600;line-height:1.4;letter-spacing:.02em;color:var(--sb-muted);padding-bottom:8px;margin-bottom:13px;border-bottom:1px solid var(--sb-line)}
 #platforms .sb-use-flow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-#platforms .sb-use-step>span:first-child{display:block;font-size:11px;line-height:1.4;color:var(--sb-muted);margin-bottom:5px}
+#platforms .sb-use-step>span:first-child{display:block;font-size:12px;line-height:1.4;color:var(--sb-muted);margin-bottom:5px}
 #platforms .sb-use-key{display:inline-block;padding:5px 8px;font:600 13px/1.4 var(--sb-mono);color:var(--sb-blue);background:var(--primary-lt);border-radius:6px;white-space:nowrap}
 #platforms span.sb-use-key{font-family:inherit}
 #platforms .sb-use-arrow{display:none;margin-top:23px;font-size:16px;line-height:1.4;color:var(--text3)}
 #platforms .sb-use-step p{font-size:13px;font-weight:500;line-height:1.45;color:var(--sb-ink);padding-top:3px}
-#platforms .sb-source{font-size:11px;line-height:1.5;margin:10px 0 0;color:#677186;display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+#platforms .sb-source{font-size:12px;line-height:1.5;margin:10px 0 0;color:#677186;display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap}
 #platforms .sb-source a{color:#677186;text-decoration:underline;text-decoration-color:#c4ccdc;text-underline-offset:3px}
 #platforms .sb-security-features{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:27px;padding-top:7px;border-top:1px solid var(--sb-line)}
 #platforms .sb-security-item{padding:22px 0 4px}
 #platforms .sb-security-item h4{font-size:14px;font-weight:650;letter-spacing:-.02em;line-height:1.4;display:flex;gap:9px;align-items:center;margin-bottom:9px}
 #platforms .sb-security-item svg{width:17px;height:17px;color:var(--sb-blue);flex:none}
-#platforms .sb-security-item p{font-size:12px;line-height:1.75;color:var(--sb-muted)}
-#platforms .sb-trust{display:flex;flex-wrap:wrap;gap:10px 17px;padding-top:24px;color:var(--sb-muted);font-size:11px;line-height:1.6}
+#platforms .sb-security-item p{font-size:13px;line-height:1.7;color:var(--sb-muted)}
+#platforms .sb-trust{display:flex;flex-wrap:wrap;gap:10px 17px;padding-top:24px;color:var(--sb-muted);font-size:12px;line-height:1.6}
 #platforms .sb-trust span{display:inline-flex;gap:5px;align-items:center}
 #platforms .sb-trust span:before{content:"✓";color:var(--sb-blue)}
 #platforms .sb-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:19px}
-#platforms .sb-actions a{font-size:11px;font-weight:600;text-decoration:none;color:var(--sb-blue);line-height:1.3;padding:12px 0}
+#platforms .sb-actions a{font-size:12.5px;font-weight:600;text-decoration:none;color:var(--sb-blue);line-height:1.3;padding:12px 0}
 #platforms .sb-actions .sb-primary{background:var(--sb-blue);color:white;padding:12px 15px;border-radius:8px;box-shadow:0 3px 7px #1b4fd81c}
-#platforms .sb-footer{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:35px;padding:24px 0 0;background:transparent;border-top:1px solid var(--sb-line);color:#677186;font-size:11px;letter-spacing:.055em;line-height:1.6;text-align:center}
+#platforms .sb-footer{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:35px;padding:24px 0 0;background:transparent;border-top:1px solid var(--sb-line);color:#677186;font-size:12px;letter-spacing:.055em;line-height:1.6;text-align:center}
 #platforms [hidden]{display:none!important}
 @container (min-width:920px){#platforms .sb-inner{padding:60px 55px 30px}#platforms .sb-panel-layout{gap:55px}#platforms .sb-copy p{font-size:16px}#platforms .sb-tab{font-size:14px}#platforms .sb-stage,#platforms[data-tab="chrome-extension"] .sb-stage{aspect-ratio:1.618}#platforms .sb-header p{font-size:17px}}
 @container (min-width:1100px){#platforms .sb-stage-wrap{padding-bottom:55px}#platforms .sb-shot-phone{left:52%;margin-left:0}#platforms .sb-use{position:absolute;left:-13px;bottom:0;width:377px;margin:0}#platforms .sb-use-flow{grid-template-columns:auto auto minmax(0,1fr);align-items:start;gap:13px}#platforms .sb-use-arrow{display:block}#platforms .sb-source{margin:-45px 0 29px auto;max-width:calc(100% - 377px)}}
-@container (max-width:590px){#platforms .sb-inner{padding:34px 20px 23px}#platforms .sb-header{margin-bottom:27px}#platforms .sb-header p{font-size:14px;line-height:1.65;margin-top:17px}#platforms .sb-tab{flex-direction:column;font-size:11px;gap:7px;padding:10px 3px;min-height:67px}#platforms .sb-tabs{gap:2px;margin-bottom:25px}#platforms .sb-panel-layout{grid-template-columns:1fr;gap:8px;min-height:0}#platforms .sb-copy{padding:0 0 18px}#platforms .sb-copy h3{font-size:27px;margin-bottom:12px}#platforms .sb-copy p{font-size:14px;line-height:1.65}#platforms .sb-index{margin-bottom:12px}#platforms .sb-stage{aspect-ratio:1.12}#platforms .sb-badge{margin-top:14px}#platforms .sb-security-features{grid-template-columns:1fr;gap:0;margin-top:22px}#platforms .sb-security-item{padding:18px 0 0}#platforms .sb-footer{margin-top:26px;font-size:11px;letter-spacing:.02em}#platforms .sb-trust{font-size:11px}#platforms .sb-source{font-size:11px}}
+@container (max-width:590px){#platforms .sb-inner{padding:34px 20px 23px}#platforms .sb-header{margin-bottom:27px}#platforms .sb-header p{font-size:14px;line-height:1.65;margin-top:17px}#platforms .sb-tab{flex-direction:column;font-size:12px;gap:7px;padding:10px 3px;min-height:67px}#platforms .sb-tabs{gap:2px;margin-bottom:25px}#platforms .sb-panel-layout{grid-template-columns:1fr;gap:8px;min-height:0}#platforms .sb-copy{padding:0 0 18px}#platforms .sb-copy h3{font-size:27px;margin-bottom:12px}#platforms .sb-copy p{font-size:14px;line-height:1.65}#platforms .sb-index{margin-bottom:12px}#platforms .sb-stage{aspect-ratio:1.12}#platforms .sb-badge{margin-top:14px}#platforms .sb-security-features{grid-template-columns:1fr;gap:0;margin-top:22px}#platforms .sb-security-item{padding:18px 0 0}#platforms .sb-footer{margin-top:26px;font-size:12px;letter-spacing:.02em}#platforms .sb-trust{font-size:12px}#platforms .sb-source{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#platforms *,#platforms *:before,#platforms *:after{animation:none!important;transition:none!important}}
 #platforms{scroll-margin-top:90px}
 #platforms button,#platforms a{cursor:pointer}
@@ -820,7 +817,7 @@ body.cm-locked{overflow:hidden}
 .cm-backdrop.cm-open .cm-dialog{transform:none}
 .cm-close{
   position:absolute;top:12px;right:12px;z-index:1;
-  width:32px;height:32px;border-radius:var(--r-btn);
+  width:44px;height:44px;border-radius:var(--r-btn);
   background:var(--card);border:1px solid var(--border);
   color:var(--text2);cursor:pointer;
   display:grid;place-items:center;
@@ -1065,7 +1062,7 @@ body.cm-locked{overflow:hidden}
   .nav-drawer-head{display:flex;align-items:center;justify-content:space-between;
     padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--border)}
   .nav-drawer-close{display:grid;place-items:center;
-    width:38px;height:38px;border-radius:var(--r-btn);
+    width:44px;height:44px;border-radius:var(--r-btn);
     background:transparent;border:1px solid var(--border);color:var(--text2);
     cursor:pointer;transition:background .15s,color .15s}
   .nav-drawer-close:hover{background:var(--bg-alt);color:var(--text)}
@@ -1134,10 +1131,10 @@ body.cm-locked{overflow:hidden}
 #sb-expansion .sb-shortcut-sign{margin-right:2px;color:#7c91c8}
 #sb-expansion .sb-active-key{position:relative;color:#2d51ba;background:linear-gradient(110deg,#fff,#f7f9ff);border-color:#b9c9ef;box-shadow:0 6px 22px #436bd515,0 0 0 4px #eff3fc90;font-size:18px}
 #sb-expansion .sb-active-key::after{content:"";position:absolute;right:-4px;top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#6488ed;box-shadow:0 0 10px #7293ff}
-#sb-expansion .sb-key-kind{font-family:inherit;font-size:7px;letter-spacing:1px;margin-left:auto;padding-left:8px}
+#sb-expansion .sb-key-kind{font-family:inherit;font-size:11px;letter-spacing:.6px;margin-left:auto;padding-left:8px}
 #sb-expansion .sb-enter-symbol{margin-left:auto;font-size:18px;color:#92a5ce}
 #sb-expansion .sb-caret{height:18px;width:1.5px;margin-left:3px;background:#476ad4;animation:sb-caret 1.2s steps(1) infinite}
-#sb-expansion .sb-side-note{font-size:11px;color:#65738d;margin:22px 0 0;line-height:1.5}
+#sb-expansion .sb-side-note{font-size:12px;color:#65738d;margin:22px 0 0;line-height:1.5}
 #sb-expansion .sb-core{position:relative;height:390px;display:grid;place-items:center;z-index:1}
 #sb-expansion .sb-orbit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% + 42px);max-width:490px;overflow:visible;pointer-events:none}
 #sb-expansion .sb-orbit-outer{fill:none;stroke:#dce4f5;stroke-width:.65;opacity:.75}
@@ -1147,17 +1144,17 @@ body.cm-locked{overflow:hidden}
 #sb-expansion .sb-tick{stroke:#9aacd0;stroke-width:1.5;opacity:.25;transition:stroke .7s,opacity .7s}
 #sb-expansion .sb-tick.sb-lit{stroke:#6c8fef;opacity:.65}
 #sb-expansion .sb-metric-content{position:relative;text-align:center;display:flex;align-items:center;flex-direction:column;padding-top:16px;width:100%}
-#sb-expansion .sb-data-badge{display:inline-flex;align-items:center;gap:6px;background:#f0f3fb;color:#66789d;border:1px solid #e2e8f6;padding:5px 8px;border-radius:20px;font-size:9px;letter-spacing:1.1px;line-height:1;margin-bottom:12px}
+#sb-expansion .sb-data-badge{display:inline-flex;align-items:center;gap:6px;background:#f0f3fb;color:#5a6b8f;border:1px solid #e2e8f6;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:600;letter-spacing:.6px;line-height:1;margin-bottom:12px}
 #sb-expansion .sb-data-badge>span{display:none}
 #sb-expansion .sb-number-line{display:flex;justify-content:center;align-items:baseline;white-space:nowrap;color:#243e82;line-height:1;position:relative}
 #sb-expansion .sb-odometer{display:inline-flex;font-size:clamp(88px,10.8vw,138px);font-weight:500;letter-spacing:-6px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:"tnum";mask-image:linear-gradient(transparent,#000 10%,#000 87%,transparent)}
 #sb-expansion .sb-digit{display:block;position:relative;height:1.08em;width:.61em;overflow:hidden}
 #sb-expansion .sb-digit-reel{display:flex;flex-direction:column;transition:transform 850ms cubic-bezier(.2,.8,.2,1);will-change:transform}
 #sb-expansion .sb-digit-value{height:1.08em;line-height:1.08;flex-shrink:0;text-align:center}
-#sb-expansion .sb-rate-unit{font-size:20px;font-weight:400;color:#7d8bae;margin-left:8px;letter-spacing:-1px}
-#sb-expansion .sb-metric-label{font-size:12px;color:#52607d;line-height:1.5;margin:4px 0 22px;letter-spacing:.1px}
+#sb-expansion .sb-rate-unit{font-size:20px;font-weight:400;color:#68779c;margin-left:8px;letter-spacing:-1px}
+#sb-expansion .sb-metric-label{font-size:12.5px;color:#52607d;line-height:1.5;margin:4px 0 22px;letter-spacing:.1px}
 #sb-expansion .sb-breakdown{display:flex;align-items:center;justify-content:center;gap:12px}
-#sb-expansion .sb-breakdown>div{display:flex;align-items:center;gap:5px;font-size:11px;color:#5e6c85;white-space:nowrap}
+#sb-expansion .sb-breakdown>div{display:flex;align-items:center;gap:5px;font-size:12px;color:#5e6c85;white-space:nowrap}
 #sb-expansion .sb-breakdown strong{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:#3e4b66}
 #sb-expansion .sb-category-dot{width:4px;height:4px;border-radius:50%;margin-right:1px}
 #sb-expansion .sb-snippet-dot{background:#527ce4}#sb-expansion .sb-prompt-dot{background:#9980cf}
@@ -1167,13 +1164,13 @@ body.cm-locked{overflow:hidden}
 #sb-expansion .sb-output-side{padding:15px 0 0 24px}
 
 #sb-expansion .sb-output-card{position:relative;min-height:180px;border-radius:12px;border:1px solid #dde5f4;background:linear-gradient(135deg,#fff 65%,#f7f9ff);padding:16px 17px 13px;box-shadow:0 12px 32px #36529c08,0 2px 5px #36529c04;transform:perspective(1000px) rotateY(-5deg) rotateZ(-1deg);transition:box-shadow .4s,border-color .4s,transform .4s}
-#sb-expansion .sb-card-header{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:1px;color:#596985;margin-bottom:14px}
+#sb-expansion .sb-card-header{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.6px;color:#596985;margin-bottom:14px}
 #sb-expansion .sb-doc-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;color:#7589bb;background:#f0f4fc;font-size:16px;line-height:1}
-#sb-expansion .sb-output-ready{margin-left:auto;font-size:9px;letter-spacing:0;color:#467562;white-space:nowrap}
+#sb-expansion .sb-output-ready{margin-left:auto;font-size:12px;letter-spacing:0;color:#2f6b52;white-space:nowrap}
 #sb-expansion .sb-output-ready>span{padding-right:3px}
 #sb-expansion .sb-output-card h3{font-size:15px;line-height:1.4;letter-spacing:-.25px;font-weight:600;margin:0 0 8px;color:#3c4864}
-#sb-expansion .sb-output-card p{font-size:12px;line-height:1.7;margin:0;color:#63718b;min-height:57px}
-#sb-expansion .sb-card-footer{border-top:1px solid #edf0f6;margin-top:13px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#687895}
+#sb-expansion .sb-output-card p{font-size:12.5px;line-height:1.7;margin:0;color:#596882;min-height:57px}
+#sb-expansion .sb-card-footer{border-top:1px solid #edf0f6;margin-top:13px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#5d6c87}
 #sb-expansion .sb-card-spark{display:none}
 #sb-expansion .sb-output-side .sb-side-note{margin-top:19px}
 #sb-expansion .sb-output-card.sb-reveal{animation:sb-card-in 800ms cubic-bezier(.2,.8,.2,1)}
@@ -1186,11 +1183,11 @@ body.cm-locked{overflow:hidden}
 #sb-expansion .sb-try:active{transform:translateY(0)}
 #sb-expansion .sb-try:disabled{cursor:wait;opacity:.8;transform:none}
 #sb-expansion .sb-button-spark,#sb-expansion .sb-button-arrow{display:none}
-#sb-expansion .sb-cta{font-size:12px;text-decoration:none;color:#506384;padding:14px 0;min-height:44px;display:flex;align-items:center;gap:14px}
+#sb-expansion .sb-cta{font-size:13.5px;font-weight:600;text-decoration:none;color:#455878;padding:14px 0;min-height:44px;display:flex;align-items:center;gap:8px}
 #sb-expansion .sb-cta:hover{color:#2557d8}
-#sb-expansion .sb-footer{display:flex;align-items:center;justify-content:center;gap:16px;max-width:1160px;margin:25px auto 0;color:#69778f;font-size:11px;min-height:35px}
+#sb-expansion .sb-footer{display:flex;align-items:center;justify-content:center;gap:16px;max-width:1160px;margin:25px auto 0;color:#5c6b85;font-size:12px;min-height:35px}
 #sb-expansion .sb-footer p{margin:0;line-height:1.5}
-#sb-expansion .sb-pause{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 9px;min-height:36px;border:0;border-radius:6px;background:transparent;color:#596d8d;font-size:11px}
+#sb-expansion .sb-pause{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 9px;min-height:36px;border:0;border-radius:6px;background:transparent;color:#4c5e7c;font-size:12px}
 #sb-expansion .sb-pause:hover{background:#edf1fa}
 #sb-expansion .sb-pause-icon{font-size:11px}
 #sb-expansion .sb-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -1204,9 +1201,9 @@ body.cm-locked{overflow:hidden}
 @keyframes sb-card-in{0%{opacity:.35;transform:perspective(1000px) rotateY(-5deg) rotateZ(-1deg) translateX(-10px) scale(.97)}100%{opacity:1;transform:perspective(1000px) rotateY(-5deg) rotateZ(-1deg) translateX(0) scale(1)}}
 @keyframes sb-text-in{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
 @media(min-width:1440px){#sb-expansion{padding-top:63px;padding-bottom:29px}#sb-expansion .sb-engine{margin-top:18px}}
-@media(max-width:1050px) and (min-width:821px){#sb-expansion .sb-input-side{padding-left:0;padding-right:18px}#sb-expansion .sb-output-side{padding-left:15px}#sb-expansion .sb-key-kind{display:none}#sb-expansion .sb-output-card{padding:13px}#sb-expansion .sb-output-ready{font-size:9px}#sb-expansion .sb-side-note{font-size:11px}#sb-expansion .sb-odometer{font-size:104px}#sb-expansion .sb-breakdown{gap:8px}#sb-expansion .sb-rate-unit{font-size:17px}}
-@media(max-width:820px){#sb-expansion{padding:36px 24px 18px}#sb-expansion #sb-title{font-size:51px;letter-spacing:-2.6px}#sb-expansion .sb-engine{grid-template-columns:1fr 1fr;max-width:620px;gap:22px 45px;margin-top:18px}#sb-expansion .sb-core{grid-row:1;grid-column:1/-1;height:360px;width:410px;max-width:100%;margin:auto}#sb-expansion .sb-orbit{width:430px;max-width:112%}#sb-expansion .sb-odometer{font-size:130px}#sb-expansion .sb-input-side{grid-row:2;grid-column:1;padding:0}#sb-expansion .sb-output-side{grid-row:2;grid-column:2;padding:0}#sb-expansion .sb-side-note{font-size:10px}#sb-expansion .sb-connections{display:none}#sb-expansion .sb-engine::after{content:"→";color:#849ad4;position:absolute;top:calc(360px + 120px);left:calc(50% - 8px);font-size:22px;font-weight:300}#sb-expansion .sb-output-card{transform:none}#sb-expansion .sb-actions{margin-top:36px}#sb-expansion .sb-footer{margin-top:18px}#sb-expansion .sb-key-kind{font-size:6px}#sb-expansion .sb-output-card p{min-height:57px}}
-@media(max-width:540px){#sb-expansion{padding:31px 20px 14px}#sb-expansion #sb-title{font-size:clamp(31px,8vw,42px);letter-spacing:-1.65px;line-height:1.12}#sb-expansion .sb-engine{display:flex;flex-direction:column;gap:0}#sb-expansion .sb-core{order:0;width:340px;height:320px;flex:none}#sb-expansion .sb-orbit{width:380px;max-width:118%}#sb-expansion .sb-metric-content{padding-top:15px}#sb-expansion .sb-odometer{font-size:116px}#sb-expansion .sb-rate-unit{font-size:20px}#sb-expansion .sb-data-badge{font-size:9px;margin-bottom:7px}#sb-expansion .sb-metric-label{font-size:11px;margin-bottom:17px}#sb-expansion .sb-wave{margin-top:16px;height:19px}#sb-expansion .sb-breakdown{gap:10px}#sb-expansion .sb-breakdown>div{font-size:10px}#sb-expansion .sb-input-side{order:1;padding:0;width:100%;max-width:310px;display:flex;align-items:center;gap:18px;margin-top:6px}#sb-expansion .sb-shortcuts{flex:1;min-width:0}#sb-expansion .sb-ghost-key{display:none}#sb-expansion .sb-active-key{font-size:16px;padding:0 13px;height:46px}#sb-expansion .sb-input-side .sb-side-note{display:none}#sb-expansion .sb-output-side{order:2;padding:30px 0 0;width:100%;max-width:310px}#sb-expansion .sb-output-side::before{content:"↓";position:absolute;right:calc(50% - 5px);top:5px;font-size:17px;color:#9aaddb}#sb-expansion .sb-output-card{min-height:166px;padding:15px 17px}#sb-expansion .sb-output-card h3{font-size:14px}#sb-expansion .sb-output-card p{font-size:12px;min-height:0}#sb-expansion .sb-card-footer{margin-top:12px}#sb-expansion .sb-output-side .sb-side-note{text-align:center;margin-top:12px;font-size:10px}#sb-expansion .sb-engine::after{display:none}#sb-expansion .sb-actions{margin-top:25px;flex-direction:column;gap:4px}#sb-expansion .sb-try{width:100%;max-width:310px;justify-content:center;height:48px}#sb-expansion .sb-cta{font-size:12px;min-height:44px}#sb-expansion .sb-footer{margin-top:8px;font-size:10px;gap:5px}#sb-expansion .sb-pause{min-height:44px;padding:8px;font-size:10px}}
+@media(max-width:1050px) and (min-width:821px){#sb-expansion .sb-input-side{padding-left:0;padding-right:18px}#sb-expansion .sb-output-side{padding-left:15px}#sb-expansion .sb-key-kind{display:none}#sb-expansion .sb-output-card{padding:13px}#sb-expansion .sb-output-ready{font-size:12px}#sb-expansion .sb-side-note{font-size:12px}#sb-expansion .sb-odometer{font-size:104px}#sb-expansion .sb-breakdown{gap:8px}#sb-expansion .sb-rate-unit{font-size:17px}}
+@media(max-width:820px){#sb-expansion{padding:36px 24px 18px}#sb-expansion #sb-title{font-size:51px;letter-spacing:-2.6px}#sb-expansion .sb-engine{grid-template-columns:1fr 1fr;max-width:620px;gap:22px 45px;margin-top:18px}#sb-expansion .sb-core{grid-row:1;grid-column:1/-1;height:360px;width:410px;max-width:100%;margin:auto}#sb-expansion .sb-orbit{width:430px;max-width:112%}#sb-expansion .sb-odometer{font-size:130px}#sb-expansion .sb-input-side{grid-row:2;grid-column:1;padding:0}#sb-expansion .sb-output-side{grid-row:2;grid-column:2;padding:0}#sb-expansion .sb-side-note{font-size:12px}#sb-expansion .sb-connections{display:none}#sb-expansion .sb-engine::after{content:"→";color:#849ad4;position:absolute;top:calc(360px + 120px);left:calc(50% - 8px);font-size:22px;font-weight:300}#sb-expansion .sb-output-card{transform:none}#sb-expansion .sb-actions{margin-top:36px}#sb-expansion .sb-footer{margin-top:18px}#sb-expansion .sb-key-kind{display:none}#sb-expansion .sb-output-card p{min-height:57px}}
+@media(max-width:540px){#sb-expansion{padding:31px 20px 14px}#sb-expansion #sb-title{font-size:clamp(31px,8vw,42px);letter-spacing:-1.65px;line-height:1.12}#sb-expansion .sb-engine{display:flex;flex-direction:column;gap:0}#sb-expansion .sb-core{order:0;width:340px;height:320px;flex:none}#sb-expansion .sb-orbit{width:380px;max-width:118%}#sb-expansion .sb-metric-content{padding-top:15px}#sb-expansion .sb-odometer{font-size:116px}#sb-expansion .sb-rate-unit{font-size:20px}#sb-expansion .sb-data-badge{font-size:12px;margin-bottom:7px}#sb-expansion .sb-metric-label{font-size:12px;margin-bottom:17px}#sb-expansion .sb-wave{margin-top:16px;height:19px}#sb-expansion .sb-breakdown{gap:10px}#sb-expansion .sb-breakdown>div{font-size:12px}#sb-expansion .sb-input-side{order:1;padding:0;width:100%;max-width:310px;display:flex;align-items:center;gap:18px;margin-top:6px}#sb-expansion .sb-shortcuts{flex:1;min-width:0}#sb-expansion .sb-ghost-key{display:none}#sb-expansion .sb-active-key{font-size:16px;padding:0 13px;height:46px}#sb-expansion .sb-input-side .sb-side-note{display:none}#sb-expansion .sb-output-side{order:2;padding:30px 0 0;width:100%;max-width:310px}#sb-expansion .sb-output-side::before{content:"↓";position:absolute;right:calc(50% - 5px);top:5px;font-size:17px;color:#9aaddb}#sb-expansion .sb-output-card{min-height:166px;padding:15px 17px}#sb-expansion .sb-output-card h3{font-size:14px}#sb-expansion .sb-output-card p{font-size:12.5px;min-height:0}#sb-expansion .sb-card-footer{margin-top:12px}#sb-expansion .sb-output-side .sb-side-note{text-align:center;margin-top:12px;font-size:12px}#sb-expansion .sb-engine::after{display:none}#sb-expansion .sb-actions{margin-top:25px;flex-direction:column;gap:8px}#sb-expansion .sb-try{width:100%;max-width:310px;justify-content:center;height:48px}#sb-expansion .sb-cta{font-size:13px;min-height:44px}#sb-expansion .sb-footer{margin-top:8px;font-size:12px;gap:8px;flex-wrap:wrap}#sb-expansion .sb-pause{min-height:44px;padding:8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){#sb-expansion *,#sb-expansion *::before,#sb-expansion *::after{animation:none!important;transition:none!important}#sb-expansion .sb-packet{display:none}#sb-expansion .sb-output-card{transform:none!important}#sb-expansion .sb-caret{opacity:0}}
 
 #sb-expansion[data-zero="true"] .sb-packet{display:none}
@@ -1229,28 +1226,28 @@ body.cm-locked{overflow:hidden}
 .hero-context .hc-lead{font-size:20px;line-height:1.4;color:var(--text);margin-bottom:16px;letter-spacing:-.025em}
 .hc-lead strong{font-weight:650}
 .hero-context .hc-description{font-size:16px;line-height:1.65;color:var(--text2);max-width:440px}
-.hero-context .hc-actions{display:flex;align-items:center;gap:24px;margin-top:24px;flex-wrap:wrap}
-.hc-actions .btn{min-height:48px;gap:24px}
-.hc-tour{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:550;min-height:44px;color:var(--text2)}
+.hero-context .hc-actions{display:flex;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}
+.hc-actions .btn{min-height:48px;gap:10px}
+.hc-tour{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:550;min-height:44px;padding:0 4px;color:var(--text2)}
 .hc-tour:hover{color:var(--primary)}
-.hero-context .hc-reassurance{font-size:12px;line-height:1.5;color:var(--text2);margin-top:16px}
+.hero-context .hc-reassurance{font-size:13px;line-height:1.5;color:var(--text2);margin-top:16px}
 .hero-context .hc-visual{position:relative;border-left:1px solid var(--border);background:var(--bg);isolation:isolate}
 .hc-library{position:relative;background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-md);padding:16px}
 .hc-library-brand{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:15px;letter-spacing:-.025em}
 .hc-library-brand img{width:auto;height:20px;display:block}
 .hc-library-mark{display:none}
 .hc-library-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.hc-library-item{display:flex;align-items:center;flex-direction:column;padding:8px 4px;border:1px solid var(--border);border-radius:var(--r-btn);background:var(--bg)}
+.hc-library-item{display:flex;align-items:center;flex-direction:column;padding:10px 4px;border:1px solid var(--border);border-radius:var(--r-btn);background:var(--bg)}
 .hc-library-item svg{width:22px;height:22px;color:var(--primary);margin-bottom:8px}
-.hc-library-item strong{font-size:12px;font-weight:600;line-height:1.4}
-.hc-library-item span{font-size:10px;color:var(--text2);line-height:1.5;margin-top:4px;text-align:center}
+.hc-library-item strong{font-size:12.5px;font-weight:600;line-height:1.4}
+.hc-library-item span{font-size:12px;color:var(--text2);line-height:1.4;margin-top:4px;text-align:center}
 .hc-routing{height:40px;position:relative}
 .hc-routing svg{width:100%;height:100%;overflow:visible}
 .hc-routing path{fill:none;stroke:var(--border);stroke-width:1.5;vector-effect:non-scaling-stroke}
 .hc-routing .hc-route-active{stroke:var(--primary);stroke-width:1.75}
 .hc-routing-node{position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px var(--primary-lt)}
 .hc-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.hc-models button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:8px;font:600 12px var(--sb-font);color:var(--text2);background:var(--card);border:1px solid var(--border);border-radius:var(--r-btn);cursor:pointer;transition:background .18s,color .18s,border-color .18s,box-shadow .18s}
+.hc-models button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:8px;font:600 13px var(--sb-font);color:var(--text2);background:var(--card);border:1px solid var(--border);border-radius:var(--r-btn);cursor:pointer;transition:background .18s,color .18s,border-color .18s,box-shadow .18s}
 .hc-models button span{display:none}
 .hc-models button:hover{border-color:var(--primary);color:var(--primary)}
 .hc-models button[aria-pressed="true"]{background:var(--primary-lt);color:var(--primary);border-color:var(--primary);box-shadow:var(--shadow-sm)}
@@ -1259,20 +1256,21 @@ body.cm-locked{overflow:hidden}
 .hc-preview-heading{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);letter-spacing:-.015em}
 .hc-preview-heading strong{font-weight:600}
 .hc-check{display:grid;place-items:center;width:20px;height:20px;background:var(--primary-lt);color:var(--primary);border-radius:50%;font-size:12px;flex-shrink:0}
-.hero-context .hc-preview p{color:var(--text2);font-size:12px;line-height:1.6;margin-top:8px}
-.hc-preview-foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-size:11px;color:var(--primary);font-weight:500}
+.hero-context .hc-preview p{color:var(--text2);font-size:13px;line-height:1.55;margin-top:8px}
+.hero-context .hc-preview-brain{color:var(--primary);font-weight:600;margin-top:4px}
+.hc-preview-foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-size:12px;color:var(--primary);font-weight:500}
 .hc-preview-foot>span[aria-hidden="true"]{display:none}
-.hero-context .hc-visual-hint{text-align:center;font-size:11px;line-height:1.5;color:var(--text2);margin-top:12px}
+.hero-context .hc-visual-hint{text-align:center;font-size:12px;line-height:1.5;color:var(--text2);margin-top:12px}
 .hc-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 32px;border-top:1px solid var(--border);background:var(--bg)}
 .hero-context .hc-footer p{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text2);flex-wrap:wrap}
 .hc-footer p>span{display:none}
 .hc-footer p strong{color:var(--text);font-weight:600}
-.hero-context .hero-eyebrow{margin:0;font-size:11px;font-weight:500}
+.hero-context .hero-eyebrow{margin:0;font-size:12px;font-weight:500}
 @media(min-width:861px) and (max-width:1080px){
   .hero-context .hc-copy,.hero-context .hc-visual{padding:24px}
   .hero-context h1{font-size:38px}
-  .hero-context .hc-actions{gap:12px}
-  .hc-actions .btn{gap:12px;padding-inline:16px}
+  .hero-context .hc-actions{gap:10px}
+  .hc-actions .btn{gap:8px;padding-inline:16px}
 }
 @media(max-width:860px){
   .hero-context .hc-grid{grid-template-columns:1fr}
@@ -1286,21 +1284,21 @@ body.cm-locked{overflow:hidden}
   .hero-context .hc-copy,.hero-context .hc-visual{padding:24px}
   .hero-context h1{font-size:clamp(30px,8.5vw,40px);line-height:1.08;margin-bottom:20px}
   .hero-context .hc-lead{font-size:18px;margin-bottom:12px}
-  .hero-context .hc-description{font-size:14px;line-height:1.6}
-  .hero-context .hc-actions{gap:8px;margin-top:20px}
-  .hc-actions .btn{width:100%;justify-content:space-between;font-size:14px}
-  .hc-tour{min-height:40px;font-size:12px}
-  .hero-context .hc-reassurance{font-size:11px;margin-top:8px}
+  .hero-context .hc-description{font-size:14.5px;line-height:1.6}
+  .hero-context .hc-actions{gap:10px;margin-top:20px}
+  .hc-actions .btn{width:100%;justify-content:center;font-size:14.5px}
+  .hc-tour{min-height:44px;font-size:13px;width:100%}
+  .hero-context .hc-reassurance{font-size:12px;margin-top:8px}
   .hc-library{padding:12px}
   .hc-library-brand{margin-bottom:12px}
   .hc-library-grid,.hc-models{gap:6px}
-  .hc-library-item{padding:12px 2px}
-  .hc-library-item span{font-size:9px}
-  .hc-models button{font-size:11px;gap:6px;padding:6px}
+  .hc-library-item{padding:10px 2px}
+  .hc-library-item span{font-size:11.5px}
+  .hc-models button{font-size:12px;gap:6px;padding:6px}
   .hc-preview{padding:16px}
-  .hc-preview-heading{font-size:13px}
+  .hc-preview-heading{font-size:13.5px}
   .hc-footer{padding:16px 24px;flex-direction:column;align-items:flex-start;gap:8px}
-  .hero-context .hc-footer p{font-size:12px}
+  .hero-context .hc-footer p{font-size:12.5px}
   .hero-context .hero-eyebrow{padding:0}
 }
 @media(prefers-reduced-motion:reduce){
@@ -1310,6 +1308,7 @@ body.cm-locked{overflow:hidden}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 
 <!-- SHARED:header:BEGIN -->
 <nav class="nav">
@@ -1327,6 +1326,7 @@ body.cm-locked{overflow:hidden}
           <div class="nav-product-sep" aria-hidden="true"></div>
           <a href="#sb-expansion" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5Z"/></svg></span><span class="nav-product-text"><span class="nav-product-title">How it works</span><span class="nav-product-desc">Watch a shortcut expand</span></span></a>
           <a href="#features" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">All features</span><span class="nav-product-desc">Everything Fibonax does</span></span></a>
+          <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="nav-product-item" target="_blank" rel="noopener"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Chrome Extension</span><span class="nav-product-desc">Install from the Chrome Web Store</span></span></a>
         </div>
       </div>
       <a href="#faq" class="nav-link">FAQ</a>
@@ -1334,23 +1334,8 @@ body.cm-locked{overflow:hidden}
       <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
       <a href="https://form.jotform.com/32942454514858" class="nav-link" id="nav-contact-open" data-contact>Contact us</a>
       <a href="https://github.com/locoprice/Fibonax" class="btn btn-github btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Star on GitHub</a>
-      <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary btn-sm" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
-      <div class="nav-account">
-        <button type="button" class="btn btn-ghost btn-sm nav-account-trigger" id="nav-account-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="nav-account-menu">
-          Account
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-account-chevron"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="nav-account-menu" id="nav-account-menu" role="menu" aria-labelledby="nav-account-trigger">
-          <a href="https://app.fibonax.com/login" role="menuitem" class="nav-account-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-            <span>Sign in</span>
-          </a>
-          <a href="https://app.fibonax.com/signup" role="menuitem" class="nav-account-item nav-account-item-primary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-            <span>Sign up</span>
-          </a>
-        </div>
-      </div>
+      <a href="https://app.fibonax.com/login" class="nav-link"><span>Sign in</span></a>
+      <a href="https://app.fibonax.com/signup" class="btn btn-primary btn-sm"><span>Sign up free</span></a>
       <button type="button" class="nav-burger" id="nav-burger" aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-drawer" aria-label="Menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
@@ -1388,12 +1373,14 @@ body.cm-locked{overflow:hidden}
           <a href="#layer-brains" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Brains</span><span class="nav-product-desc">Context every AI can use</span></span></a>
           <a href="#sb-expansion" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5Z"/></svg></span><span class="nav-product-text"><span class="nav-product-title">How it works</span><span class="nav-product-desc">Watch a shortcut expand</span></span></a>
           <a href="#features" class="nav-product-item"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="nav-product-text"><span class="nav-product-title">All features</span><span class="nav-product-desc">Everything Fibonax does</span></span></a>
+          <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="nav-product-item" target="_blank" rel="noopener"><span class="nav-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span class="nav-product-text"><span class="nav-product-title">Chrome Extension</span><span class="nav-product-desc">Install from the Chrome Web Store</span></span></a>
         </div>
       </div>
     </div>
     <a href="#faq" class="nav-link">FAQ</a>
     <a href="pricing/" class="nav-link">Pricing</a>
     <a href="https://app.fibonax.com/mobile/" class="nav-link">Mobile</a>
+    <a href="https://form.jotform.com/32942454514858" class="nav-link" data-contact>Contact us</a>
     <div class="nav-drawer-sep" aria-hidden="true"></div>
     <a href="https://app.fibonax.com/login">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
@@ -1406,33 +1393,35 @@ body.cm-locked{overflow:hidden}
     <a href="/es/" hreflang="es">Español</a>
   </nav>
   <div class="nav-drawer-ctas">
-    <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-primary" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
-    <a href="https://app.fibonax.com/signup" class="btn btn-ghost"><span>Sign up</span></a>
+    <a href="https://app.fibonax.com/signup" class="btn btn-primary"><span>Sign up free</span></a>
+    <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-ghost" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
   </div>
 </div>
 <!-- SHARED:header:END -->
 
+<main id="main-content" tabindex="-1">
 <section class="hero hero-context" id="context" aria-labelledby="hc-title">
   <div class="hero-inner hc-shell">
     <div class="hc-grid">
       <div class="hc-copy">
         <h1 id="hc-title">Your AI can change.<br><span>Your context shouldn’t.</span></h1>
-        <p class="hc-lead">One home for your<br><strong>Snippets, Prompts and Brains.</strong></p>
-        <p class="hc-description">Save your knowledge, instructions and workflows once. Organize them in Fibonax. Bring the right context to every AI, without starting over.</p>
+        <p class="hc-lead">One shared home for your team’s<br><strong>Snippets, Prompts and Brains.</strong></p>
+        <p class="hc-description">Save your company’s replies, AI instructions and working knowledge once. Share folders with your team, and bring the right context to every AI without starting over.</p>
         <div class="hc-actions">
-          <a href="https://app.fibonax.com/signup" class="btn btn-primary">Try Fibonax Free <span aria-hidden="true">↗</span></a>
+          <a href="https://app.fibonax.com/signup" class="btn btn-primary"><span>Sign up free</span> <span aria-hidden="true">→</span></a>
+          <a href="https://chromewebstore.google.com/detail/khdpimdpkgmmaimpbfjgglnpaemmopoo" class="btn btn-ghost" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add to Chrome</a>
           <a href="#sb-expansion" class="hc-tour">See it in motion <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="hc-reassurance">No lock-in. Just your context, ready to use.</p>
+        <p class="hc-reassurance">Free daily allowance · No credit card · Works on Chrome, Web and Phone.</p>
       </div>
 
       <div class="hc-visual" aria-label="Interactive context portability demo">
         <div class="hc-library">
           <div class="hc-library-brand"><img src="fibonax-wordmark.png" alt="Fibonax" width="96" height="20"><span class="hc-library-mark" aria-hidden="true">✳</span></div>
           <div class="hc-library-grid">
-            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg><strong>Snippets</strong><span>Your content</span></div>
-            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg><strong>Prompts</strong><span>Your instructions</span></div>
-            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><strong>Brains</strong><span>Your knowledge</span></div>
+            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg><strong>Snippets</strong><span>Team replies</span></div>
+            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg><strong>Prompts</strong><span>Best playbooks</span></div>
+            <div class="hc-library-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><strong>Brains</strong><span>Company facts</span></div>
           </div>
         </div>
         <div class="hc-routing" aria-hidden="true">
@@ -1440,19 +1429,20 @@ body.cm-locked{overflow:hidden}
           <span class="hc-routing-node"></span>
         </div>
         <div class="hc-models" role="group" aria-label="Choose an AI to preview">
-          <button type="button" data-hc-model="ChatGPT" aria-pressed="true">ChatGPT<span aria-hidden="true">↗</span></button>
-          <button type="button" data-hc-model="Claude" aria-pressed="false">Claude<span aria-hidden="true">↗</span></button>
-          <button type="button" data-hc-model="Gemini" aria-pressed="false">Gemini<span aria-hidden="true">↗</span></button>
+          <button type="button" data-hc-model="ChatGPT" data-hc-title="Client proposal" data-hc-prompt="Prompt: Draft a 1-page proposal with scope, timeline and payment terms." data-hc-brain="+ Brain attached: Company pricing &amp; tone guidelines" data-hc-foot="Same context. Zero re-explaining." aria-pressed="true">ChatGPT<span aria-hidden="true">↗</span></button>
+          <button type="button" data-hc-model="Claude" data-hc-title="Support reply" data-hc-prompt="Prompt: Write a calm, clear reply addressing a billing question with next steps." data-hc-brain="+ Brain attached: Refund policy &amp; SLA standards" data-hc-foot="Consistent voice across every teammate." aria-pressed="false">Claude<span aria-hidden="true">↗</span></button>
+          <button type="button" data-hc-model="Gemini" data-hc-title="Weekly team update" data-hc-prompt="Prompt: Summarize milestones, blockers and next week’s owners in 5 bullets." data-hc-brain="+ Brain attached: Q4 roadmap &amp; active accounts" data-hc-foot="Ready in one shortcut on any AI." aria-pressed="false">Gemini<span aria-hidden="true">↗</span></button>
         </div>
         <div class="hc-preview" aria-live="polite" aria-atomic="true">
-          <div class="hc-preview-heading"><span class="hc-check" aria-hidden="true">✓</span><strong>Same context. <span id="hc-destination">ChatGPT</span>.</strong></div>
-          <p>Your voice. Your project. Your best instructions.<br>Ready for the next conversation.</p>
-          <div class="hc-preview-foot"><span>Save once. Reuse anywhere.</span><span aria-hidden="true">↗</span></div>
+          <div class="hc-preview-heading"><span class="hc-check" aria-hidden="true">✓</span><strong><span id="hc-destination">ChatGPT</span> · <span id="hc-task">Client proposal</span></strong></div>
+          <p id="hc-prompt">Prompt: Draft a 1-page proposal with scope, timeline and payment terms.</p>
+          <p class="hc-preview-brain" id="hc-brain">+ Brain attached: Company pricing &amp; tone guidelines</p>
+          <div class="hc-preview-foot"><span id="hc-foot">Same context. Zero re-explaining.</span><span aria-hidden="true">↗</span></div>
         </div>
-        <p class="hc-visual-hint">Choose an AI. Your context stays with you.</p>
+        <p class="hc-visual-hint">Choose an AI. Your team’s context stays with you.</p>
       </div>
     </div>
-    <div class="hc-footer"><p><span aria-hidden="true">↗</span> Less repetition. <strong>More execution.</strong></p><div class="hero-eyebrow">Chrome Extension · {{EXT_VERSION}}</div></div>
+    <div class="hc-footer"><p><span aria-hidden="true">↗</span> Less repetition. <strong>Faster team execution.</strong></p><div class="hero-eyebrow">Chrome Extension · {{EXT_VERSION}}</div></div>
   </div>
 </section>
 
@@ -1461,7 +1451,7 @@ body.cm-locked{overflow:hidden}
     <div class="context-overview">
       <div class="context-hub-head">
         <h2 id="context-system-title">One system. Three powerful layers.</h2>
-        <p>Together, they create a single context system designed around the way you actually work.</p>
+        <p>Together, they create a single context system designed around the way your team actually works.</p>
       </div>
       <div class="context-layer-grid">
         <article class="context-layer" id="layer-snippets">
@@ -1469,15 +1459,15 @@ body.cm-locked{overflow:hidden}
             <span class="context-layer-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg></span>
             <h3>Snippets</h3>
           </div>
-          <p class="context-layer-lead">Execution assets</p>
+          <p class="context-layer-lead">Ready-to-send text</p>
           <p>Save frequently used text, responses, templates and workflows. Expand them instantly wherever you work.</p>
         </article>
         <article class="context-layer" id="layer-prompts">
           <div class="context-layer-heading">
-            <span class="context-layer-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span>
+            <span class="context-layer-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span>
             <h3>Prompts</h3>
           </div>
-          <p class="context-layer-lead">Reasoning assets</p>
+          <p class="context-layer-lead">Reusable AI instructions</p>
           <p>Build, organize and reuse prompts without recreating them every time you switch between tasks or AI tools.</p>
         </article>
         <article class="context-layer" id="layer-brains">
@@ -1485,7 +1475,7 @@ body.cm-locked{overflow:hidden}
             <span class="context-layer-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span>
             <h3>Brains</h3>
           </div>
-          <p class="context-layer-lead">Context assets</p>
+          <p class="context-layer-lead">Shared team knowledge</p>
           <p>Keep the knowledge, decisions, preferences and information that help AI understand what you are working on.</p>
         </article>
       </div>
@@ -1493,7 +1483,7 @@ body.cm-locked{overflow:hidden}
 
     <div class="context-portable" id="portable-context">
       <div class="context-portable-copy">
-        <h3>Your AI can change. Your context no!</h3>
+        <h3>Switch AI tools without rebuilding your workflows.</h3>
         <p>Fibonax is designed to sit above the individual AI tools, helping you keep your own context organized and portable.</p>
         <p class="context-portable-promise">Choose the AI you want. Keep the context you need.</p>
       </div>
@@ -1532,7 +1522,7 @@ body.cm-locked{overflow:hidden}
 
     <div class="context-audience" id="who-its-for">
       <div class="context-audience-top">
-        <h3>Built for people who work with AI every day.</h3>
+        <h3>Built for teams and professionals who work with AI every day.</h3>
         <p>Whether someone is building a business, writing, coding, managing a team, creating content or developing AI workflows, Fibonax gives them a centralized place for the context behind their work.</p>
       </div>
       <p class="context-signoff"><strong>Your knowledge. Your prompts. Your workflows. Your AI.</strong><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><span>One system.</span></span></p>
@@ -1542,6 +1532,7 @@ body.cm-locked{overflow:hidden}
 
 <section class="trusted" aria-label="Company and program logos">
   <div class="trusted-inner">
+    <p class="trusted-note">Works seamlessly across the platforms your team already types in every day</p>
     <div class="trusted-grid" role="list">
       <div class="trusted-logo" role="listitem" aria-label="Airbnb">
         <span class="trusted-brand trusted-brand--airbnb" aria-hidden="true"><svg class="trusted-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.001 18.275c-1.353-1.697-2.148-3.184-2.413-4.457-.263-1.027-.16-1.848.291-2.465.477-.71 1.188-1.056 2.121-1.056s1.643.345 2.12 1.063c.446.61.558 1.432.286 2.465-.291 1.298-1.085 2.785-2.412 4.458zm9.601 1.14c-.185 1.246-1.034 2.28-2.2 2.783-2.253.98-4.483-.583-6.392-2.704 3.157-3.951 3.74-7.028 2.385-9.018-.795-1.14-1.933-1.695-3.394-1.695-2.944 0-4.563 2.49-3.927 5.382.37 1.565 1.352 3.343 2.917 5.332-.98 1.085-1.91 1.856-2.732 2.333-.636.344-1.245.558-1.828.609-2.679.399-4.778-2.2-3.825-4.88.132-.345.395-.98.845-1.961l.025-.053c1.464-3.178 3.242-6.79 5.285-10.795l.053-.132.58-1.116c.45-.822.635-1.19 1.351-1.643.346-.21.77-.315 1.246-.315.954 0 1.698.558 2.016 1.007.158.239.345.557.582.953l.558 1.089.08.159c2.041 4.004 3.821 7.608 5.279 10.794l.026.025.533 1.22.318.764c.243.613.294 1.222.213 1.858zm1.22-2.39c-.186-.583-.505-1.271-.9-2.094v-.03c-1.889-4.006-3.642-7.608-5.307-10.844l-.111-.163C15.317 1.461 14.468 0 12.001 0c-2.44 0-3.476 1.695-4.535 3.898l-.081.16c-1.669 3.236-3.421 6.843-5.303 10.847v.053l-.559 1.22c-.21.504-.317.768-.345.847C-.172 20.74 2.611 24 5.98 24c.027 0 .132 0 .265-.027h.372c1.75-.213 3.554-1.325 5.384-3.317 1.829 1.989 3.635 3.104 5.382 3.317h.372c.133.027.239.027.265.027 3.37.003 6.152-3.261 4.802-6.975z"/></svg><span>airbnb</span></span>
@@ -1563,6 +1554,9 @@ body.cm-locked{overflow:hidden}
       </div>
       <div class="trusted-logo" role="listitem" aria-label="WeRoad">
         <span class="trusted-brand trusted-brand--weroad" aria-hidden="true">WeRoad</span>
+      </div>
+      <div class="trusted-logo trusted-logo--more" role="listitem">
+        <span class="trusted-brand trusted-brand--more">+ Any web app or CRM</span>
       </div>
     </div>
   </div>
@@ -1647,7 +1641,7 @@ body.cm-locked{overflow:hidden}
 
     <div class="sb-actions">
       <button class="sb-try" id="sb-try" type="button"><span class="sb-button-spark" aria-hidden="true">✳</span><span>Try an expansion</span><span class="sb-button-arrow" aria-hidden="true">↗</span></button>
-      <a class="sb-cta" href="https://app.fibonax.com/signup">Try Fibonax free <span aria-hidden="true">→</span></a>
+      <a class="sb-cta" href="https://app.fibonax.com/signup">Sign up free <span aria-hidden="true">→</span></a>
     </div>
     <div class="sb-footer">
       <p id="sb-data-note">Simulated activity. Real possibilities.</p>
@@ -1686,10 +1680,10 @@ body.cm-locked{overflow:hidden}
           <span class="fs-typed">::quote</span>
           <div class="fs-arrow">↓</div>
           <div class="fs-out">
-            Dear guest,<br>
-            Thank you for your interest. The total for 3 nights is
-            <b><span class="fs-num">€450</span></b> <span style="color:var(--fs-ink-subtle)">(€150/night × 3)</span>,
-            including a <b><span class="fs-num">10%</span></b> early-bird discount.
+            Hi Jordan,<br>
+            Thanks for reaching out. Your total for 3 days of onboarding is
+            <b><span class="fs-num">€1,350</span></b> <span style="color:var(--fs-ink-subtle)">(€450/day × 3)</span>,
+            including a <b><span class="fs-num">10%</span></b> partner discount.
           </div>
         </div>
         <button class="fs-cta" type="button" aria-label="Learn more about triggers">
@@ -1703,15 +1697,15 @@ body.cm-locked{overflow:hidden}
         <h3 class="fs-card-title">Real math, inline.</h3>
         <p class="fs-card-body">
           <b>Totals, discounts, fees, net prices</b>: calculated the instant a template expands.
-          Conditionals, date tokens, and greetings that agree with the guest's name.
+          Conditionals, date tokens, and greetings that agree with the recipient's name.
           CSP-safe parser, no <code>eval</code>.
         </p>
         <div class="fs-formula" aria-hidden="true">
-          <span class="fs-lbl">Nights × rate</span><span class="fs-val">€450.00</span>
-          <span class="fs-lbl">Early-bird −10%</span><span class="fs-val">−€45.00</span>
-          <span class="fs-lbl">City tax</span><span class="fs-val">+€7.50</span>
+          <span class="fs-lbl">Hours × rate</span><span class="fs-val">€1,500.00</span>
+          <span class="fs-lbl">Partner discount −10%</span><span class="fs-val">−€150.00</span>
+          <span class="fs-lbl">VAT +22%</span><span class="fs-val">+€297.00</span>
           <span class="fs-divider"></span>
-          <span class="fs-lbl">Total due</span><span class="fs-val fs-hi">€412.50</span>
+          <span class="fs-lbl">Total due</span><span class="fs-val fs-hi">€1,647.00</span>
         </div>
         <button class="fs-cta" type="button" aria-label="Learn more about formulas">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -1815,12 +1809,12 @@ body.cm-locked{overflow:hidden}
         <div class="fs-share" aria-hidden="true">
           <div class="fs-share-row">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            <span class="fs-share-name">Booking quotes</span>
+            <span class="fs-share-name">Client proposals</span>
             <span class="fs-share-scope">Whole team</span>
           </div>
           <div class="fs-share-row">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span class="fs-share-name">Email templates</span>
+            <span class="fs-share-name">Support replies</span>
             <span class="fs-share-scope">3 teammates</span>
           </div>
           <div class="fs-share-levels">
@@ -1923,7 +1917,7 @@ body.cm-locked{overflow:hidden}
 
     <header class="ps-head">
       <h2>Where Fibonax runs every day.</h2>
-      <p>Real hospitality operators delivering faster guest communications and sharper pricing, without switching tools.</p>
+      <p>How fast-moving teams use Fibonax in daily operations — starting with hospitality and travel.</p>
     </header>
 
     <div class="ps-grid">
@@ -2053,7 +2047,7 @@ body.cm-locked{overflow:hidden}
 
       <details class="faq-item" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary class="faq-q"><span itemprop="name">How much does it cost?</span><span class="faq-icon" aria-hidden="true"></span></summary>
-        <div class="faq-a" itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Anyone who signs up by December 31, 2026 keeps Fibonax free for life. From January 1, 2027, new accounts get a free daily allowance. Beyond it, buy FiboTokens once, or choose the unlimited monthly plan. No subscription is required. See the <a href="pricing/">pricing page</a>.</p></div>
+        <div class="faq-a" itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Every account gets a free daily allowance of snippets, prompts and Brains. Anyone who signs up by February 28, 2027 is a Founding Member and keeps that allowance for life, with a discount on every FiboToken pack. Beyond the allowance, buy FiboTokens once, or choose the unlimited monthly plan. No subscription is required. See the <a href="pricing/">pricing page</a>.</p></div>
       </details>
 
       <details class="faq-item" itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
@@ -2074,26 +2068,26 @@ body.cm-locked{overflow:hidden}
     <section id="prompt-access" aria-labelledby="pa-title">
       <div class="pa-card">
         <div class="pa-copy">
-          <span class="pa-badge" data-pa-expired="Free tier + pay-per-use">Join by the end of 2026</span>
-          <h2 id="pa-title" data-pa-expired="Advanced prompt engineering. Built around your usage.">Fibonax, free for life.</h2>
-          <p class="pa-intro" data-pa-expired="Users who signed up or downloaded Fibonax by December 31, 2026 keep the app free for life. New users receive a free usage allowance, with pay-per-use pricing beyond it.">Advanced prompt engineering, with lifetime free access. All existing users and anyone who signs up or downloads Fibonax by December 31, 2026 will keep the app free for life.</p>
-          <a class="btn btn-primary pa-cta" href="https://app.fibonax.com/signup" data-pa-expired="Get started with Fibonax →">Create your free lifetime account →</a>
+          <span class="pa-badge" data-pa-expired="Free tier + pay-per-use">Join by February 28, 2027</span>
+          <h2 id="pa-title" data-pa-expired="Advanced prompt engineering. Built around your usage.">Free every day. Yours for life.</h2>
+          <p class="pa-intro" data-pa-expired="Anyone who registered by February 28, 2027 keeps their founding benefits for life. New accounts start with the free daily allowance and pay only for what they use beyond it.">Sign up by February 28, 2027 and become a Founding Member: your free daily allowance of snippets, prompts and Brains stays yours for life, and every FiboToken pack costs you less. Already have an account? You are a Founding Member too.</p>
+          <a class="btn btn-primary pa-cta" href="https://app.fibonax.com/signup" data-pa-expired="Get started with Fibonax →">Become a Founding Member →</a>
         </div>
         <div class="pa-clock">
-          <p class="pa-clock-label" id="pa-clock-label" role="status" data-pa-expired="The lifetime free offer has ended">Claim lifetime free access within</p>
+          <p class="pa-clock-label" id="pa-clock-label" role="status" data-pa-expired="Enrollment closed on February 28, 2027">Become a Founding Member within</p>
           <div class="pa-digits" role="timer" aria-labelledby="pa-clock-label" aria-live="off">
             <div class="pa-unit"><span class="pa-number" data-pa-unit="days">--</span><span class="pa-unit-label">Days</span></div>
             <div class="pa-unit"><span class="pa-number" data-pa-unit="hours">--</span><span class="pa-unit-label">Hours</span></div>
             <div class="pa-unit"><span class="pa-number" data-pa-unit="minutes">--</span><span class="pa-unit-label">Minutes</span></div>
             <div class="pa-unit"><span class="pa-number" data-pa-unit="seconds">--</span><span class="pa-unit-label">Seconds</span></div>
           </div>
-          <p class="pa-date"><time datetime="2026-12-31T23:59:59+01:00">December 31, 2026 · 23:59:59</time><br><span>Italian time · Europe/Rome (CET)</span></p>
+          <p class="pa-date"><time datetime="2027-02-28T23:59:59+01:00">February 28, 2027 · 23:59:59</time><br><span>Italian time · Europe/Rome (CET)</span></p>
           <noscript>Enable JavaScript to see the live countdown. The deadline above remains valid.</noscript>
         </div>
         <div class="pa-policy">
           <h3>What changes on January 1, 2027?</h3>
           <div>
-            <p data-pa-expired="Lifetime free access remains unchanged for users who joined or downloaded Fibonax by the end of 2026. Pay-per-use pricing beyond the free allowance applies only to new users joining from January 1, 2027."><strong>Your lifetime free access stays free.</strong> Only new users joining from January 1, 2027 will have a free usage allowance followed by pay-per-use pricing beyond the defined limit.</p>
+            <p data-pa-expired="Founding Members keep the free daily allowance for life. Every account gets a free allowance each day; beyond it, buy FiboTokens once or choose the unlimited monthly plan."><strong>Your free daily allowance stays free, for life.</strong> Daily free allowances and FiboToken packs start on January 1, 2027, and Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.</p>
             <p class="pa-terms"><strong>See the pricing page for allowances and rates.</strong></p>
             <div class="pa-rate"><button type="button" class="rate-pill" data-rate-open aria-haspopup="dialog"><span class="rate-pill-sum">1 FiboToken = <span class="rate-pill-value" data-rate="rate">€0.01</span></span><span class="rate-pill-chip"><span aria-hidden="true">↕</span> Variable rate</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span class="rate-sr">Show the exchange rate details</span></button></div>
           </div>
@@ -2103,6 +2097,7 @@ body.cm-locked{overflow:hidden}
 
   </div>
 </section>
+</main>
 
 <!-- SHARED:footer:BEGIN -->
 <footer>
@@ -2217,9 +2212,11 @@ body.cm-locked{overflow:hidden}
 (function () {
   var root = document.getElementById('prompt-access');
   if (!root) return;
+  // The Founding Members deadline: the same moment as PRICING.deadline and
+  // PRICING.closesFrom on the pricing page (scripts/templates/pricing.html).
   // Rome is UTC+01:00 at this fixed winter deadline, irrespective of visitor timezone.
-  var deadline = Date.parse('2026-12-31T23:59:59+01:00');
-  var policyStart = Date.parse('2027-01-01T00:00:00+01:00');
+  var deadline = Date.parse('2027-02-28T23:59:59+01:00');
+  var closesFrom = Date.parse('2027-03-01T00:00:00+01:00');
   var units = ['days', 'hours', 'minutes', 'seconds'].map(function (name) {
     return root.querySelector('[data-pa-unit="' + name + '"]');
   });
@@ -2236,7 +2233,7 @@ body.cm-locked{overflow:hidden}
       var value = String(values[index]).padStart(2, '0');
       if (node.textContent !== value) node.textContent = value;
     });
-    var expired = now >= policyStart;
+    var expired = now >= closesFrom;
     if (expired !== previousState) {
       copy.forEach(function (item) {
         if (expired) item.node.textContent = item.node.dataset.paExpired;
@@ -2347,7 +2344,7 @@ body.cm-locked{overflow:hidden}
     {
       tag:'02 · Formulas',
       title:'Real math, inline.',
-      body:'Embed live calculations directly in your templates: <code>{{= NIGHTS * RATE }}</code> resolves the moment the snippet expands, using named fields like <code>{{NIGHTS}}</code> that you fill in at expansion time. A <b>CSP-safe custom parser</b>, zero <code>eval</code>, zero risk.',
+      body:'Embed live calculations directly in your templates: <code>{{= HOURS * RATE }}</code> resolves the moment the snippet expands, using named fields like <code>{{HOURS}}</code> that you fill in at expansion time. A <b>CSP-safe custom parser</b>, zero <code>eval</code>, zero risk.',
       detail:'<strong>Supported operations</strong>Addition, subtraction, multiplication, division, rounding (<code>round</code>, <code>floor</code>, <code>ceil</code>, <code>abs</code>, <code>min</code>, <code>max</code>), local variables, and date/time tokens. Conditionals branch with <code>{if:}</code>, <code>{elseif:}</code> and <code>{else}</code>. Greetings inflect on their own: <b>Querido</b> before a woman&rsquo;s name prints <b>Querida</b>.'
     },
     {
@@ -2401,29 +2398,44 @@ body.cm-locked{overflow:hidden}
   var bodyEl=document.getElementById('fm-body');
   var detailEl=document.getElementById('fm-detail');
 
-  function openModal(idx){
+  var dialog=backdrop.querySelector('.fm-dialog');
+  var opener=null;
+
+  function openModal(idx,from){
     var d=MODAL_DATA[idx];
+    opener=from||null;
     tagEl.textContent=d.tag;
     titleEl.textContent=d.title;
     bodyEl.innerHTML=d.body;
     detailEl.innerHTML=d.detail;
     backdrop.classList.add('fm-open');
     backdrop.setAttribute('aria-hidden','false');
-    closeBtn.focus();
+    requestAnimationFrame(function(){requestAnimationFrame(function(){closeBtn.focus();});});
   }
 
   function closeModal(){
+    if(!backdrop.classList.contains('fm-open'))return;
     backdrop.classList.remove('fm-open');
     backdrop.setAttribute('aria-hidden','true');
+    if(opener)opener.focus();
   }
 
   closeBtn.addEventListener('click',closeModal);
   backdrop.addEventListener('click',function(e){if(e.target===backdrop)closeModal();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
+  document.addEventListener('keydown',function(e){
+    if(!backdrop.classList.contains('fm-open'))return;
+    if(e.key==='Escape'){closeModal();return;}
+    if(e.key!=='Tab')return;
+    var stops=Array.from(dialog.querySelectorAll('button,a[href],[tabindex="0"]'));
+    if(!stops.length)return;
+    var first=stops[0],last=stops[stops.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
 
   var ctaBtns=document.querySelectorAll('.fs-cta');
   ctaBtns.forEach(function(btn,i){
-    btn.addEventListener('click',function(){openModal(i);});
+    btn.addEventListener('click',function(){openModal(i,btn);});
   });
 })();
 
@@ -2542,7 +2554,16 @@ body.cm-locked{overflow:hidden}
     });
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'&&isOpen()){closeDrawer();burger.focus();}
+    if(!isOpen())return;
+    if(e.key==='Escape'){closeDrawer();burger.focus();return;}
+    if(e.key!=='Tab')return;
+    var stops=Array.from(drawer.querySelectorAll('button,a[href]')).filter(function(el){
+      return el.offsetParent!==null&&getComputedStyle(el).visibility!=='hidden';
+    });
+    if(!stops.length)return;
+    var first=stops[0],last=stops[stops.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   });
   window.addEventListener('resize',function(){
     if(isOpen()&&window.innerWidth>1000)closeDrawer();
@@ -2675,6 +2696,10 @@ body.cm-locked{overflow:hidden}
   if(!root)return;
   var buttons=Array.from(root.querySelectorAll('[data-hc-model]'));
   var destination=root.querySelector('#hc-destination');
+  var task=root.querySelector('#hc-task');
+  var promptEl=root.querySelector('#hc-prompt');
+  var brainEl=root.querySelector('#hc-brain');
+  var footEl=root.querySelector('#hc-foot');
   var route=root.querySelector('.hc-route-active');
   var preview=root.querySelector('.hc-preview');
   var reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -2691,6 +2716,10 @@ body.cm-locked{overflow:hidden}
       stopMotion();
       buttons.forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});
       destination.textContent=button.dataset.hcModel;
+      if(task&&button.dataset.hcTitle)task.textContent=button.dataset.hcTitle;
+      if(promptEl&&button.dataset.hcPrompt)promptEl.textContent=button.dataset.hcPrompt;
+      if(brainEl&&button.dataset.hcBrain)brainEl.textContent=button.dataset.hcBrain;
+      if(footEl&&button.dataset.hcFoot)footEl.textContent=button.dataset.hcFoot;
       route.setAttribute('d',paths[index]);
       if(!reduced.matches&&typeof preview.animate==='function'){
         animations.push(preview.animate([{opacity:.45,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:300,easing:'ease-out'}));
@@ -2714,7 +2743,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.176.0';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.177.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
