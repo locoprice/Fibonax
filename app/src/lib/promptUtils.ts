@@ -1,4 +1,5 @@
 import { brainToken } from '@/lib/promptBrain';
+import { questionsOf } from '@/lib/promptQuestions';
 import { temperatureSection } from '@/lib/promptTemperature';
 import type { PromptBlock, PromptBrainRef } from '@/types/database';
 
@@ -9,8 +10,26 @@ import type { PromptBlock, PromptBrainRef } from '@/types/database';
 export const ASK_USER_QUESTIONS_SECTION =
   '## Questions\nBefore you start, ask me clarifying questions about anything you need to know to do this task well.\nAsk one question at a time and wait for my answer, so I can respond easily.\nAsk no more than 5 questions in total.\nOnce you have enough information, ask me to confirm before you give the final result.';
 
+/**
+ * The closing section for a prompt with "Ask me questions first" on. The
+ * person's own questions come first, numbered; the limit of 5 then covers only
+ * the ones the AI adds. Without any it is ASK_USER_QUESTIONS_SECTION, unchanged.
+ */
+export function askQuestionsSection(questions: readonly string[]): string {
+  if (questions.length === 0) return ASK_USER_QUESTIONS_SECTION;
+  return [
+    '## Questions',
+    'Before you start, ask me these questions first, in this order:',
+    ...questions.map((q, i) => `${i + 1}. ${q}`),
+    'Then ask me clarifying questions about anything else you need to know to do this task well.',
+    'Ask one question at a time and wait for my answer, so I can respond easily.',
+    'Ask no more than 5 questions of your own.',
+    'Once you have enough information, ask me to confirm before you give the final result.',
+  ].join('\n');
+}
+
 export interface AssembleOptions {
-  /** End the prompt with ASK_USER_QUESTIONS_SECTION. */
+  /** End the prompt with the questions section (askQuestionsSection). */
   askUserQuestions?: boolean;
   /** The prompt's temperature (lib/promptTemperature.ts); null or missing adds nothing. */
   temperature?: number | null;
@@ -22,6 +41,7 @@ export interface AssemblableBlock {
   content: string;
   enabled: boolean;
   brain?: PromptBrainRef | null;
+  questions?: string[];
 }
 
 /**
@@ -58,7 +78,7 @@ export function assembleBlocks(
   if (!assembled) return assembled;
   // The answer style follows the task, and the questions stay last.
   const style = temperatureSection(options.temperature);
-  return [assembled, style, options.askUserQuestions ? ASK_USER_QUESTIONS_SECTION : '']
+  return [assembled, style, options.askUserQuestions ? askQuestionsSection(questionsOf(blocks)) : '']
     .filter((part) => part !== '')
     .join('\n\n');
 }
@@ -70,6 +90,8 @@ export interface StoredPromptBlock {
   enabled: boolean;
   /** The Brain a Context block carries (lib/promptBrain.ts), kept through the fold. */
   brain?: PromptBrainRef | null;
+  /** The person's own questions on the Objective block (lib/promptQuestions.ts), kept too. */
+  questions?: string[];
 }
 
 /**

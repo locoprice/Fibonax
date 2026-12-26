@@ -19135,6 +19135,23 @@ function editTemperatureSection(t){
       :'Answer as if your temperature were set to 0.9: creative and varied. Offer original ideas and unexpected angles.';
   return '## Answer style\n'+line;
 }
+/* The person's own questions, kept on the objective part, ahead of the AI's
+   (askQuestionsSection in app/src/lib/promptUtils.ts). */
+function editAskSection(blocks){
+  var task=(blocks||[]).filter(function(b){return b.type==='objective';})[0];
+  var own=(task&&Array.isArray(task.questions)?task.questions:[])
+    .filter(function(q){return typeof q==='string';})
+    .map(function(q){return q.replace(/\s+/g,' ').trim();})
+    .filter(function(q){return q!=='';});
+  if(!own.length)return EDIT_ASK_SECTION;
+  return ['## Questions','Before you start, ask me these questions first, in this order:']
+    .concat(own.map(function(q,i){return (i+1)+'. '+q;}),[
+      'Then ask me clarifying questions about anything else you need to know to do this task well.',
+      'Ask one question at a time and wait for my answer, so I can respond easily.',
+      'Ask no more than 5 questions of your own.',
+      'Once you have enough information, ask me to confirm before you give the final result.'
+    ]).join('\n');
+}
 function editAssembleBlocks(blocks,askUserQuestions,temperature){
   var parts=[];
   (blocks||[]).forEach(function(b){
@@ -19150,7 +19167,7 @@ function editAssembleBlocks(blocks,askUserQuestions,temperature){
   var assembled=parts.join('\n\n');
   if(!assembled)return assembled;
   /* The answer style follows the task, and the questions stay last. */
-  return [assembled,editTemperatureSection(temperature),askUserQuestions?EDIT_ASK_SECTION:'']
+  return [assembled,editTemperatureSection(temperature),askUserQuestions?editAskSection(blocks):'']
     .filter(function(part){return part!=='';}).join('\n\n');
 }
 /* The parts of a prompt the phone can show, or null when it has none it knows:

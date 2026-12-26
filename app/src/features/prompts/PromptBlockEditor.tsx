@@ -38,6 +38,7 @@ import { useMemoryStore } from '@/stores/memoryStore';
 import { DEFAULT_TRIGGER_CONFIG, sanitizeTriggerInput } from '@/lib/triggerUtils';
 import { classifyPrompt } from '@/lib/intentEngine';
 import { assembleBlocks, foldReasoningIntoConstraints } from '@/lib/promptUtils';
+import { questionsOf, withQuestions } from '@/lib/promptQuestions';
 import { labelBrainTokens } from '@/lib/promptBrain';
 import { loadInteractiveSteps, saveInteractiveSteps } from '@/lib/interactiveSteps';
 import { DEFAULT_TEMPERATURE, TEMPERATURE_PRESETS, temperaturePreset } from '@/lib/promptTemperature';
@@ -365,6 +366,98 @@ function SettingRow({ id, title, hint, checked, onChange }: SettingRowProps) {
   );
 }
 
+// ── Your own questions ───────────────────────────────────────────────────────
+
+interface QuestionListProps {
+  questions: string[];
+  onChange: (next: string[]) => void;
+}
+
+// Under Ask me questions first while it is on: what the AI must ask before
+// anything of its own (lib/promptQuestions). A row left blank is not saved.
+function QuestionList({ questions, onChange }: QuestionListProps) {
+  // The row the cursor goes to after Add or Remove; -1 is the Add button.
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (focusRow === null) return;
+    if (focusRow < 0) addRef.current?.focus();
+    else listRef.current?.querySelectorAll('textarea')[focusRow]?.focus();
+    setFocusRow(null);
+  }, [focusRow]);
+
+  // Goes to the first blank row when there is one, so Add never piles up blanks.
+  function add() {
+    const blank = questions.findIndex((q) => q.trim() === '');
+    if (blank === -1) onChange([...questions, '']);
+    setFocusRow(blank === -1 ? questions.length : blank);
+  }
+
+  function remove(index: number) {
+    onChange(questions.filter((_, i) => i !== index));
+    setFocusRow(Math.min(index, questions.length - 2));
+  }
+
+  return (
+    <div role="group" aria-labelledby="prompt-own-questions" className="mb-2 mt-1 border-l border-line pl-3">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h4 id="prompt-own-questions" className="text-[13px] font-semibold text-ink">
+            Your own questions <span className={OPTIONAL}>· optional</span>
+          </h4>
+          <p className="text-xs leading-relaxed text-ink-muted">The AI asks these first, in this order.</p>
+        </div>
+        <button
+          ref={addRef}
+          type="button"
+          onClick={add}
+          aria-label="Add a question"
+          title="Add a question"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-line bg-card text-primary transition-colors hover:border-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+      {questions.length > 0 && (
+        <ol ref={listRef} className="mt-2 space-y-2">
+          {questions.map((question, index) => (
+            <li key={index} className="flex items-start gap-1">
+              <div className="min-w-0 flex-1">
+                <AutoGrowTextarea
+                  rows={1}
+                  value={question}
+                  onChange={(text) =>
+                    onChange(questions.map((q, i) => (i === index ? text.replace(/[\r\n]+/g, ' ') : q)))
+                  }
+                  onKeyDown={(e) => {
+                    // A question is one line: Enter goes on to the next one.
+                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    if (question.trim() !== '') add();
+                  }}
+                  aria-label={`Question ${index + 1}`}
+                  placeholder="Who will read this?"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => remove(index)}
+                aria-label={`Remove question ${index + 1}`}
+                title="Remove"
+                className="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 // ── Temperature ──────────────────────────────────────────────────────────────
 
 interface TemperatureSectionProps {
@@ -583,6 +676,9 @@ export function PromptBlockEditor() {
   // "Ask me questions first" starts on for a new prompt; an existing prompt
   // shows what it was saved with.
   const [askUserQuestions, setAskUserQuestions] = useState(true);
+  // The person's own questions, as typed. They join the blocks on Save and
+  // Preview (withQuestions), so a draft that rewrites the blocks keeps them.
+  const [questions, setQuestions] = useState<string[]>([]);
   // "Interactive Steps" is not saved with the prompt: it is one setting for
   // every prompt copied in this browser (lib/interactiveSteps).
   const [interactiveSteps, setInteractiveSteps] = useState(false);
@@ -658,6 +754,7 @@ export function PromptBlockEditor() {
       setOutputType(editingPrompt.output_type);
       setFolderId(editingPrompt.folder_id);
       setAskUserQuestions(editingPrompt.ask_user_questions);
+      setQuestions(questionsOf(editingPrompt.blocks));
       setTemperature(editingPrompt.temperature);
       setUsageDescription(editingPrompt.usage_description);
       // Read once on open: the picker owns the draft from here, so a background
@@ -687,6 +784,7 @@ export function PromptBlockEditor() {
       setFolderId(seed ? seed.folder_id : null);
       setLabelIds([]);
       setAskUserQuestions(seed ? seed.ask_user_questions : true);
+      setQuestions(questionsOf(seed ? seed.blocks : null));
       setTemperature(seed?.temperature ?? DEFAULT_TEMPERATURE);
       setUsageDescription(null);
       // A new prompt starts at its name. preventScroll: the panel is still
@@ -886,7 +984,7 @@ export function PromptBlockEditor() {
   }
 
   function handlePreviewDraft() {
-    const assembled = assembleBlocks(blocks, { askUserQuestions, temperature });
+    const assembled = assembleBlocks(withQuestions(blocks, questions), { askUserQuestions, temperature });
     if (assembled) openPromptDraftPreview(assembled);
     else showToast('Write what the AI should do first, then preview it.', 'error');
   }
@@ -908,7 +1006,8 @@ export function PromptBlockEditor() {
     setSubmitError(null);
     setSaving(true);
 
-    const assembled = assembleBlocks(blocks, { askUserQuestions, temperature });
+    const promptBlocks = withQuestions(blocks, questions);
+    const assembled = assembleBlocks(promptBlocks, { askUserQuestions, temperature });
     const payload: PromptFormValues = {
       name: name.trim(),
       content: assembled,
@@ -919,7 +1018,7 @@ export function PromptBlockEditor() {
       complexity_level: complexityLevel,
       intent_category: intentCategory,
       output_type: outputType,
-      blocks,
+      blocks: promptBlocks,
       ask_user_questions: askUserQuestions,
       temperature,
       usage_description: cleanUsageDescription(usageDescription),
@@ -1165,7 +1264,7 @@ export function PromptBlockEditor() {
         </section>
 
         {/* How the AI works with you. Ask me questions first is saved with the
-            prompt (ASK_USER_QUESTIONS_SECTION); Interactive Steps belongs to
+            prompt, own questions included (askQuestionsSection); Interactive Steps belongs to
             this browser and is saved on the spot (lib/interactiveSteps). */}
         <section className="border-t border-line px-5 py-3">
           <SettingRow
@@ -1175,6 +1274,7 @@ export function PromptBlockEditor() {
             checked={askUserQuestions}
             onChange={setAskUserQuestions}
           />
+          {askUserQuestions && <QuestionList questions={questions} onChange={setQuestions} />}
           <SettingRow
             id="prompt-interactive-steps"
             title="Interactive Steps"

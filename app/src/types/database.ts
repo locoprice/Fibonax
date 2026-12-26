@@ -239,6 +239,12 @@ export interface PromptBlock {
   enabled: boolean;
   /** Only on the Context block: the Brain whose items go in where the block's token sits. */
   brain?: PromptBrainRef | null;
+  /**
+   * Only on the Objective block: the person's own questions for "Ask me
+   * questions first", in order (lib/promptQuestions.ts). They stay here while
+   * the switch is off.
+   */
+  questions?: string[];
 }
 
 export interface Prompt extends ReviewFields {

@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 import { asRecord, downloadJson, listIn, readJsonFile } from '@/lib/fileIo';
 import { assembleBlocks } from '@/lib/promptUtils';
+import { questionsOf } from '@/lib/promptQuestions';
 import { temperaturePreset } from '@/lib/promptTemperature';
 import { sanitizeTrigger } from '@/lib/snippetIo';
 import { cleanUsageDescription } from '@/lib/usageDescription';
@@ -79,6 +80,7 @@ function blocksOf(raw: unknown): PromptBlock[] | null {
     const block = asRecord(entry);
     if (!block || typeof block['type'] !== 'string' || !BLOCK_TYPES.has(block['type'])) continue;
     const brain = asRecord(block['brain']);
+    const questions = questionsOf([{ type: block['type'], questions: block['questions'] }]);
     blocks.push({
       type: block['type'] as PromptBlock['type'],
       content: typeof block['content'] === 'string' ? block['content'] : '',
@@ -86,6 +88,7 @@ function blocksOf(raw: unknown): PromptBlock[] | null {
       ...(brain && typeof brain['id'] === 'string' && UUID.test(brain['id']) && typeof brain['name'] === 'string'
         ? { brain: { id: brain['id'], name: brain['name'] } }
         : {}),
+      ...(questions.length > 0 ? { questions } : {}),
     });
   }
   return blocks.length > 0 ? blocks : null;

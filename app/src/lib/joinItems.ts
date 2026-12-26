@@ -1,4 +1,5 @@
 import { uniqueToken } from '@/lib/aiDraft';
+import { questionsOf, withQuestions } from '@/lib/promptQuestions';
 import { rowBodies } from '@/lib/snippetBodies';
 import type { Prompt, PromptBlock, PromptBlockType, Snippet } from '@/types/database';
 import type { SnippetFormValues } from '@/types/schemas';
@@ -78,7 +79,8 @@ function textOf(p: Prompt, type: PromptBlockType): string {
  * prompt's objective as a numbered step, under its name. The role is the first
  * prompt's. Context, examples and constraints are each kept once, in order, and
  * the first Brain a Context block carries stays on it. "Ask questions first"
- * is on when any of them asked, and the temperature is the first one set.
+ * is on when any of them asked, with the own questions of those that did, each
+ * once, and the temperature is the first one set.
  */
 export function joinPrompts(parts: readonly Prompt[]): PromptSeed {
   const first = parts[0];
@@ -116,11 +118,14 @@ export function joinPrompts(parts: readonly Prompt[]): PromptSeed {
     return block;
   });
 
+  const asking = parts.filter((p) => p.ask_user_questions);
+  const questions = [...new Set(asking.flatMap((p) => questionsOf(p.blocks)))];
+
   return {
     name: joinedName(parts.map((p) => p.name)),
-    blocks,
+    blocks: withQuestions(blocks, questions),
     folder_id: first && first.organization_id === null ? first.folder_id : null,
-    ask_user_questions: parts.some((p) => p.ask_user_questions),
+    ask_user_questions: asking.length > 0,
     temperature: parts.map((p) => p.temperature).find((t) => t !== null) ?? null,
   };
 }
