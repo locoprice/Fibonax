@@ -771,6 +771,9 @@ export function NewSnippetDialog() {
   const editingSnippetRef = useRef(editingSnippet);
   editingSnippetRef.current = editingSnippet;
   const editingSnippetId = editingSnippet?.id ?? null;
+  // The form as it was loaded, so a language held by another row can tell
+  // whether leaving this row would throw away typing.
+  const seededFormRef = useRef('');
 
   useEffect(() => {
     if (!open) return;
@@ -790,7 +793,7 @@ export function NewSnippetDialog() {
       // a legacy row (no `bodies` yet) surfacing its single body under the
       // active language.
       const initialBodies: SnippetFormValues['bodies'] = rowBodies(editingSnippet);
-      setForm({
+      const seeded: SnippetFormValues = {
         name:                 editingSnippet.name,
         trigger:              sanitizeTriggerInput(editingSnippet.triggers[0] ?? ''),
         content:              initialBodies[editingSnippet.language] ?? '',
@@ -802,7 +805,9 @@ export function NewSnippetDialog() {
         alternative_queries:  editingSnippet.alternative_queries,
         usage_description:    editingSnippet.usage_description,
         check_unfinished:     editingSnippet.check_unfinished,
-      });
+      };
+      seededFormRef.current = JSON.stringify(seeded);
+      setForm(seeded);
       // Read once on open: the picker owns the draft from here, so a
       // background refresh can't stomp an in-progress edit.
       setLabelIds(useLabelStore.getState().snippetLabels.get(editingSnippet.id) ?? []);
@@ -1291,6 +1296,25 @@ export function NewSnippetDialog() {
   // slot, then load the NEW language's slot into the textarea. Untouched
   // languages keep whatever they had — no silent overwrites.
   function changeLanguage(nextLang: SnippetFormValues['language']) {
+    // Older snippets keep each language in its own row. A language held by
+    // another row is not in this form, so showing its pill means opening that
+    // row. Unsaved typing would be lost by that, so it asks for a save first.
+    const otherRow = siblings.find((s) => s.language === nextLang);
+    if (
+      mode === 'edit' &&
+      otherRow !== undefined &&
+      form.language !== nextLang &&
+      (form.bodies[nextLang] ?? '') === ''
+    ) {
+      if (JSON.stringify(form) !== seededFormRef.current) {
+        setSubmitError(
+          `Save your changes first, then open ${languageName(otherRow.language)}. It is kept in its own copy of this snippet.`,
+        );
+        return;
+      }
+      openEdit(otherRow.rowId);
+      return;
+    }
     setForm((prev) => {
       if (prev.language === nextLang) return prev;
       // setBodySlot, not a spread: a slot the user emptied must leave the map
@@ -2816,7 +2840,9 @@ export function NewSnippetDialog() {
                     // Dot shown next to the label when this language already has
                     // body text saved (and it isn't the one currently being
                     // edited), so it's visible at a glance which slots are filled.
-                    const hasContent = (form.bodies[lang] ?? '').length > 0;
+                    const hasContent =
+                      (form.bodies[lang] ?? '').length > 0 ||
+                      siblings.some((sibling) => sibling.language === lang);
                     // A language the save would leave behind wears an amber dot in
                     // place of the blue one, and says why when pointed at.
                     const isBehind = lang !== 'MULTI' && behind.includes(lang);
