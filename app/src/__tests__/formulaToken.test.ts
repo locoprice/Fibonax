@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildFormNumberToken } from '@/lib/formNumberToken';
 import { rulesInBody } from '@/lib/conditionRule';
-import { PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
+import { BREAK_EVEN_MESSAGES, PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
 import {
   buildFormulaToken,
   buildInterestToken,
@@ -992,6 +992,88 @@ describe('formulaToken: geometric progression', () => {
         'Simple interest: PRINCIPAL at R2% for YEARS',
       ]);
     });
+  });
+});
+
+describe('formulaToken: break-even point', () => {
+  const NAMES = ['FIXED_COSTS', 'VARIABLE_COST', 'SELLING_PRICE'];
+  const token = (decimals: FormulaDecimals = 2) => buildInterestToken({ kind: 'breakEven', names: NAMES, decimals });
+  const vals = (f: string, v: string, p: string) => ({ FIXED_COSTS: f, VARIABLE_COST: v, SELLING_PRICE: p });
+  const line = (v: Record<string, string>, decimals: FormulaDecimals = 2) => engine.resolveBody(token(decimals), v);
+  const printed = (v: Record<string, string>, decimals: FormulaDecimals = 2) => line(v, decimals).split(' = ').slice(1).join(' = ');
+  const M = BREAK_EVEN_MESSAGES;
+
+  it('prints the working, the units and the revenue', () => {
+    expect(line(vals('10000', '30', '50'))).toBe('10000 / (50 - 30) = 500 (500 × 50 = 25000)');
+    expect(printed(vals('1000', '20', '50'))).toBe('33.33 (33.33 × 50 = 1666.67)');
+    expect(printed(vals('1000', '20', '50'), 1)).toBe('33.3 (33.3 × 50 = 1666.7)');
+  });
+
+  it('accepts no fixed costs and no variable cost', () => {
+    expect(printed(vals('0', '30', '50'))).toBe('0 (0 × 50 = 0)');
+    expect(printed(vals('100', '0', '50'))).toBe('2 (2 × 50 = 100)');
+  });
+
+  it('rounds a whole number of units up, and keeps the cents of the revenue', () => {
+    expect(printed(vals('1000', '20', '50'), 0)).toBe('34 (34 × 50 = 1700)');
+    expect(printed(vals('100', '5', '9.99'), 0)).toBe('21 (21 × 9.99 = 209.79)');
+    // Exactly 3 on paper, 3.0000000000000004 or so to a computer.
+    expect(printed(vals('0.3', '0.2', '0.3'), 0)).toBe('3 (3 × 0.3 = 0.9)');
+    expect(printed(vals('10000', '30', '50'), 0)).toBe('500 (500 × 50 = 25000)');
+  });
+
+  it('prints a message, never NaN or Infinity, for any bad number', () => {
+    for (const d of [0, 1, 2] as const) {
+      expect(printed(vals('', '30', '50'), d)).toBe(M.missing);
+      expect(printed(vals('10000', '', '50'), d)).toBe(M.missing);
+      expect(printed(vals('10000', '30', ''), d)).toBe(M.missing);
+      expect(printed({}, d)).toBe(M.missing);
+      expect(printed(vals('-1', '30', '50'), d)).toBe(M.negative);
+      expect(printed(vals('10000', '-30', '50'), d)).toBe(M.negative);
+      expect(printed(vals('10000', '30', '-50'), d)).toBe(M.negative);
+      expect(printed(vals('10000', '50', '50'), d)).toBe(M.price);
+      expect(printed(vals('10000', '60', '50'), d)).toBe(M.price);
+      expect(printed(vals('0', '0', '0'), d)).toBe(M.price);
+      expect(printed(vals('abc', '30', '50'), d)).toBe(M.notNumber);
+      expect(printed(vals('10000', 'x', '50'), d)).toBe(M.notNumber);
+      expect(printed(vals('10000', '30', 'x'), d)).toBe(M.notNumber);
+    }
+  });
+
+  it('cannot go inside a condition, and refuses bad names', () => {
+    expect(isValidInterest({ kind: 'breakEven', names: NAMES, decimals: 2 })).toBe(true);
+    expect(isValidInterest({ kind: 'breakEven', names: NAMES, decimals: 2, inCondition: true })).toBe(false);
+    expect(isValidInterest({ kind: 'breakEven', names: ['A', 'a', 'C'], decimals: 2 })).toBe(false);
+    expect(interestNames('', 'breakEven')).toEqual(NAMES);
+    expect(interestNames(token(), 'breakEven')).toEqual(NAMES.map((n) => `${n}_2`));
+  });
+
+  it('fills in as three number boxes', () => {
+    expect(fillFormApi.fillForm(token(), {}, {}).fields.map((f) => [f.key, f.type])).toEqual([
+      ['FIXED_COSTS', 'number'],
+      ['SELLING_PRICE', 'number'],
+      ['VARIABLE_COST', 'number'],
+    ]);
+  });
+
+  it('is listed as one formula, removed whole, for every rounding', () => {
+    for (const d of [0, 1, 2] as const) {
+      const body = `To cover: ${token(d)}\nThanks {if: A = "x"}Yes{endif}`;
+      const list = formulasInBody(body);
+      expect(list.map((f) => [f.context, f.description, f.expression])).toEqual([
+        ['To cover:', 'Break-even point: FIXED_COSTS at price SELLING_PRICE and cost VARIABLE_COST', undefined],
+      ]);
+      const f = list[0]!;
+      expect(body.slice(f.removeStart, f.removeEnd)).toBe(token(d));
+      expect(rulesInBody(body)).toHaveLength(1);
+    }
+  });
+
+  it('keeps the boxes another formula reads', () => {
+    const body = `${token()}\n{=SELLING_PRICE * 2}`;
+    const f = formulasInBody(body)[0]!;
+    const after = body.slice(0, f.removeStart) + body.slice(f.removeEnd);
+    expect(after).toBe(`${token().slice(0, token().indexOf(' = ') + 3)}\n{=SELLING_PRICE * 2}`);
   });
 });
 
