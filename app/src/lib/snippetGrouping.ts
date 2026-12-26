@@ -190,3 +190,22 @@ export function resolveActiveVariant(
 ): SnippetRow {
   return group.byLang.get(resolveActiveLanguage(group, activeLang)) ?? group.master;
 }
+
+/**
+ * The other row that supplies `language` for this snippet, or null when the
+ * edited row supplies it itself (or nothing does). Resolved with the group's
+ * own rule, so the editor opens the text the library shows and a trigger
+ * inserts: a row written in that language wins over a copy of the language kept
+ * inside another row.
+ */
+export function otherRowForLanguage(
+  editing: SnippetRow,
+  rows: readonly SnippetRow[],
+  language: SnippetLanguage,
+): SnippetRow | null {
+  if (language === editing.language) return null;
+  const key = snippetGroupKey(editing);
+  const [group] = groupSnippetsByLanguage(rows.filter((row) => snippetGroupKey(row) === key));
+  const holder = group?.byLang.get(language);
+  return holder === undefined || holder.id === editing.id ? null : holder;
+}

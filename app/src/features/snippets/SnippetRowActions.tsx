@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from '@/components/ui/action-menu';
 import { MoveToMenuView } from '@/components/shared/MoveToMenuView';
-import type { SnippetRow } from '@/types/database';
+import type { SnippetLanguage, SnippetRow } from '@/types/database';
 import { useSnippetStore } from '@/stores/snippetStore';
 import { useLabelStore } from '@/stores/labelStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils';
 
 interface SnippetRowActionsProps {
   snippet: SnippetRow;
+  /** The language on screen in the list, which Edit opens on. */
+  language: SnippetLanguage;
   /**
    * Every language variant the row stands for. Move to folder moves them all,
    * so one snippet never ends up split across two folders.
@@ -53,7 +55,7 @@ interface SnippetRowActionsProps {
  * use: portalled out of the table's `overflow-clip`, anchored to its trigger
  * and clamped to the viewport.
  */
-export function SnippetRowActions({ snippet, variantIds }: SnippetRowActionsProps) {
+export function SnippetRowActions({ snippet, language, variantIds }: SnippetRowActionsProps) {
   const openEditSnippet = useUiStore((s) => s.openEditSnippet);
   const openHistory = useUiStore((s) => s.openHistory);
   const duplicateSnippet = useSnippetStore((s) => s.duplicateSnippet);
@@ -101,7 +103,7 @@ export function SnippetRowActions({ snippet, variantIds }: SnippetRowActionsProp
 
   function handleEdit(e: React.MouseEvent) {
     e.stopPropagation();
-    openEditSnippet(snippet.id);
+    openEditSnippet(snippet.id, language);
   }
 
   function handleHistory(close: () => void) {

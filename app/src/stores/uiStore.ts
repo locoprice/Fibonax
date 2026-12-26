@@ -3,6 +3,7 @@ import { applyTheme, getStoredTheme, type ThemePreference } from '@/lib/theme';
 import { loadSaintEnabled, saveSaintEnabled } from '@/lib/saintOfDay';
 import type { LibrarySection } from '@/features/library/catalogue';
 import type { PromptSeed } from '@/lib/joinItems';
+import type { SnippetLanguage } from '@/types/database';
 import type { SnippetFormValues } from '@/types/schemas';
 
 // Cross-cutting UI state. Kept separate from feature stores to avoid coupling
@@ -28,7 +29,9 @@ interface UiStore {
 
   // Edit-snippet dialog (triggered by clicking a table row)
   editSnippetId: string | null;
-  openEditSnippet: (id: string) => void;
+  /** The language the editor opens on; null opens the row's own language. */
+  editSnippetLanguage: SnippetLanguage | null;
+  openEditSnippet: (id: string, language?: SnippetLanguage) => void;
   closeEditSnippet: () => void;
 
   // Create-prompt dialog (triggered by the header "New prompt" button)
@@ -216,8 +219,10 @@ export const useUiStore = create<UiStore>((set) => ({
   openNewSnippetFrom: (seed) => set({ newSnippetOpen: true, newSnippetSeed: seed }),
 
   editSnippetId: null,
-  openEditSnippet: (id) => set({ editSnippetId: id }),
-  closeEditSnippet: () => set({ editSnippetId: null }),
+  editSnippetLanguage: null,
+  openEditSnippet: (id, language) =>
+    set({ editSnippetId: id, editSnippetLanguage: language ?? null }),
+  closeEditSnippet: () => set({ editSnippetId: null, editSnippetLanguage: null }),
 
   newPromptOpen: false,
   openNewPrompt: () => set({ newPromptOpen: true, newPromptSeed: null }),
