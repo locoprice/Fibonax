@@ -49,6 +49,8 @@ import { cn } from '@/lib/utils';
 
 interface MenuState {
   snippetId: string;
+  /** The language the row was showing when the menu opened. */
+  language: SnippetLanguage;
   x: number;
   y: number;
 }
@@ -493,10 +495,10 @@ export function SnippetsTable() {
                   e.dataTransfer.setData(DND_SNIPPET, ids.join(','));
                   e.dataTransfer.effectAllowed = 'move';
                 }}
-                onClick={() => openEditSnippet(row.id)}
+                onClick={() => openEditSnippet(row.id, activeLang)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  setMenu({ snippetId: row.id, x: e.clientX, y: e.clientY });
+                  setMenu({ snippetId: row.id, language: activeLang, x: e.clientX, y: e.clientY });
                 }}
                 className={cn(
                   !isLast && 'border-b border-line',
@@ -672,7 +674,7 @@ export function SnippetsTable() {
                   className="pl-2 pr-4 py-3"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <SnippetRowActions snippet={row} variantIds={variantIds} />
+                  <SnippetRowActions snippet={row} language={activeLang} variantIds={variantIds} />
                 </td>
               </tr>
             );
@@ -741,6 +743,7 @@ export function SnippetsTable() {
       {menu !== null && activeMenuSnippet !== null && (
         <SnippetContextMenu
           snippet={activeMenuSnippet}
+          language={menu.language}
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}

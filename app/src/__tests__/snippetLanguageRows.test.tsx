@@ -60,7 +60,6 @@ function row(id: string, trigger: string, language: SnippetLanguage, body: strin
   };
 }
 
-
 const IT = row('it', 'price', 'IT', IT_TEXT);
 const EN = row('en', '::price', 'EN', EN_TEXT);
 
@@ -146,5 +145,63 @@ describe('a snippet kept as one row per language', () => {
     await flush();
     expect(useUiStore.getState().editSnippetId).toBe('it');
     expect(document.body.textContent).toContain('Save your changes first');
+  });
+
+  const rowText = {
+    EN: 'Thank you for your message, we will reply to you soon.',
+    ES: 'Gracias por su mensaje, le responderemos muy pronto.',
+    oldES: 'Hola, gracias por escribir, le contestamos en breve.',
+    FR: 'Merci pour votre message, nous vous répondrons bientôt.',
+  };
+
+  async function openWith(rows: SnippetRow[], id: string, language?: SnippetLanguage) {
+    await act(async () => {
+      useSnippetStore.setState({ snippets: rows });
+      useUiStore.getState().openEditSnippet(id, language);
+    });
+    await flush();
+  }
+
+  async function press(label: string) {
+    await act(async () => pill(label)?.click());
+    await flush();
+  }
+
+  it('lands on the language pressed when the other row holds several', async () => {
+    const es = { ...row('es', 'hi', 'ES', rowText.ES), bodies: { EN: rowText.EN, ES: rowText.ES } };
+    const fr = row('fr', 'hi', 'FR', rowText.FR);
+    await openWith([es, fr], 'fr');
+    await press('EN');
+    expect(useUiStore.getState().editSnippetId).toBe('es');
+    expect(bodyBox()?.textContent).toContain(rowText.EN);
+  });
+
+  it('does not take looking at another language for a change', async () => {
+    const es = { ...row('es', 'hi', 'ES', rowText.ES), bodies: { EN: rowText.EN, ES: rowText.ES } };
+    const fr = row('fr', 'hi', 'FR', rowText.FR);
+    await openWith([es, fr], 'es');
+    await press('EN');
+    expect(bodyBox()?.textContent).toContain(rowText.EN);
+    await press('IT');
+    await press('FR');
+    expect(document.body.textContent).not.toContain('Save your changes first');
+    expect(useUiStore.getState().editSnippetId).toBe('fr');
+  });
+
+  it('edits the text a trigger inserts, not a copy inside another row', async () => {
+    const en = { ...row('en2', 'hi', 'EN', rowText.EN), bodies: { EN: rowText.EN, ES: rowText.oldES } };
+    const es = row('es2', 'hi', 'ES', rowText.ES);
+    await openWith([en, es], 'en2');
+    await press('ES');
+    expect(useUiStore.getState().editSnippetId).toBe('es2');
+    expect(bodyBox()?.textContent).toContain(rowText.ES);
+  });
+
+  it('opens on the language the list was showing', async () => {
+    const fr = { ...row('fr', 'hi', 'FR', rowText.FR), bodies: { EN: rowText.EN, FR: rowText.FR } };
+    await openWith([fr], 'fr', 'EN');
+    expect(bodyBox()?.textContent).toContain(rowText.EN);
+    await openWith([fr, IT], 'it', 'EN');
+    expect(bodyBox()?.textContent).toContain(IT_TEXT);
   });
 });

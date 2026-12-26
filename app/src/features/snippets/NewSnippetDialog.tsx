@@ -65,7 +65,7 @@ import { SnippetPreview } from '@/features/snippets/SnippetPreview';
 import { SnippetQualityButton } from '@/features/snippets/SnippetQualityButton';
 import { SEASONAL_TOKEN } from '@/lib/season';
 import { MY_DETAIL_WORDS, myToken } from '@/lib/myDetails';
-import { snippetGroupKey } from '@/lib/snippetGrouping';
+import { otherRowForLanguage, snippetGroupKey } from '@/lib/snippetGrouping';
 import { cn, countWords } from '@/lib/utils';
 import { findMenuTokenAt, nextMenuName } from '@/lib/formMenuToken';
 import {
@@ -128,7 +128,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useMinWidth } from '@/lib/useViewportGate';
 import { useLabelStore } from '@/stores/labelStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import type { SnippetBodies } from '@/types/database';
+import type { SnippetBodies, SnippetRow } from '@/types/database';
 import {
   snippetFormSchema,
   type SnippetFormValues,
@@ -531,6 +531,29 @@ const KEYWORD_SUGGESTIONS: Array<{ pattern: RegExp; suggestions: string[] }> = [
 ];
 
 /**
+ * What a save of this form would write, as one comparable string. Which
+ * language is on screen is left out: looking at another language is no change.
+ */
+function formFingerprint(form: SnippetFormValues, labelIds: readonly string[]): string {
+  const filled = (map: SnippetBodies): string[][] =>
+    Object.entries(map)
+      .filter(([, text]) => (text ?? '') !== '')
+      .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([
+    form.name,
+    form.trigger,
+    form.folder_id,
+    form.pinned,
+    form.alternative_queries,
+    form.usage_description,
+    form.check_unfinished,
+    filled(setBodySlot(form.bodies, form.language, form.content)),
+    filled(form.bodies_html ?? {}),
+    [...labelIds].sort(),
+  ]);
+}
+
+/**
  * The create/edit snippet dialog — two-panel layout (main editor + options sidebar).
  *
  * Open-state is driven by the UI store:
@@ -771,8 +794,8 @@ export function NewSnippetDialog() {
   const editingSnippetRef = useRef(editingSnippet);
   editingSnippetRef.current = editingSnippet;
   const editingSnippetId = editingSnippet?.id ?? null;
-  // The form as it was loaded, so a language held by another row can tell
-  // whether leaving this row would throw away typing.
+  // What the form held when it was loaded, so opening another row can tell
+  // whether that would throw away unsaved changes.
   const seededFormRef = useRef('');
 
   useEffect(() => {
@@ -793,24 +816,29 @@ export function NewSnippetDialog() {
       // a legacy row (no `bodies` yet) surfacing its single body under the
       // active language.
       const initialBodies: SnippetFormValues['bodies'] = rowBodies(editingSnippet);
+      // The language the person was looking at, when the row holds it.
+      const asked = useUiStore.getState().editSnippetLanguage;
+      const openOn =
+        asked !== null && (initialBodies[asked] ?? '') !== '' ? asked : editingSnippet.language;
       const seeded: SnippetFormValues = {
         name:                 editingSnippet.name,
         trigger:              sanitizeTriggerInput(editingSnippet.triggers[0] ?? ''),
-        content:              initialBodies[editingSnippet.language] ?? '',
+        content:              initialBodies[openOn] ?? '',
         bodies:               initialBodies,
         bodies_html:          editingSnippet.bodies_html ?? {},
         folder_id:            editingSnippet.folder_id,
-        language:             editingSnippet.language,
+        language:             openOn,
         pinned:               editingSnippet.pinned,
         alternative_queries:  editingSnippet.alternative_queries,
         usage_description:    editingSnippet.usage_description,
         check_unfinished:     editingSnippet.check_unfinished,
       };
-      seededFormRef.current = JSON.stringify(seeded);
       setForm(seeded);
       // Read once on open: the picker owns the draft from here, so a
       // background refresh can't stomp an in-progress edit.
-      setLabelIds(useLabelStore.getState().snippetLabels.get(editingSnippet.id) ?? []);
+      const seededLabels = useLabelStore.getState().snippetLabels.get(editingSnippet.id) ?? [];
+      setLabelIds(seededLabels);
+      seededFormRef.current = formFingerprint(seeded, seededLabels);
       // An AI update drafted from a new snippet's "Update it instead": shown
       // over the saved text, unsaved. The trigger, folder and labels stay the
       // snippet's own: people already type that trigger, and its language
@@ -882,6 +910,16 @@ export function NewSnippetDialog() {
     () => (editingSnippet ? siblingLanguages(editingSnippet, snippets) : []),
     [editingSnippet, snippets],
   );
+  // Languages this snippet takes from another row, and which row that is.
+  const otherRows = useMemo(() => {
+    const found = new Map<SnippetFormValues['language'], SnippetRow>();
+    if (!editingSnippet) return found;
+    for (const language of LANG_PICKER) {
+      const holder = otherRowForLanguage(editingSnippet, snippets, language);
+      if (holder !== null) found.set(language, holder);
+    }
+    return found;
+  }, [editingSnippet, snippets]);
   const languageSync = useMemo(() => {
     if (!editingSnippet) return null;
     const elsewhere: SnippetBodies = Object.fromEntries(siblings.map((s) => [s.language, s.text]));
@@ -901,7 +939,10 @@ export function NewSnippetDialog() {
   // The first language behind that can be changed from this editor. One in
   // another row needs that row opened, and one already on screen needs no button.
   const updateTarget = behind.find(
-    (language) => language !== form.language && (savedBodies[language] ?? '').trim() !== '',
+    (language) =>
+      language !== form.language &&
+      !otherRows.has(language) &&
+      (savedBodies[language] ?? '').trim() !== '',
   );
   const savedLanguageCount = TRANSLATION_LANGUAGES.filter(
     (language) => (savedBodies[language] ?? '').trim() !== '',
@@ -1296,25 +1337,6 @@ export function NewSnippetDialog() {
   // slot, then load the NEW language's slot into the textarea. Untouched
   // languages keep whatever they had — no silent overwrites.
   function changeLanguage(nextLang: SnippetFormValues['language']) {
-    // Older snippets keep each language in its own row. A language held by
-    // another row is not in this form, so showing its pill means opening that
-    // row. Unsaved typing would be lost by that, so it asks for a save first.
-    const otherRow = siblings.find((s) => s.language === nextLang);
-    if (
-      mode === 'edit' &&
-      otherRow !== undefined &&
-      form.language !== nextLang &&
-      (form.bodies[nextLang] ?? '') === ''
-    ) {
-      if (JSON.stringify(form) !== seededFormRef.current) {
-        setSubmitError(
-          `Save your changes first, then open ${languageName(otherRow.language)}. It is kept in its own copy of this snippet.`,
-        );
-        return;
-      }
-      openEdit(otherRow.rowId);
-      return;
-    }
     setForm((prev) => {
       if (prev.language === nextLang) return prev;
       // setBodySlot, not a spread: a slot the user emptied must leave the map
@@ -1332,6 +1354,24 @@ export function NewSnippetDialog() {
     setConfirmClear(false);
     setConfirmTranslate(false);
     setTranslateError(null);
+  }
+
+  // A language button. Older snippets keep each language in its own row, and a
+  // language another row supplies is edited there: text typed here instead would
+  // never be the text a trigger inserts. Opening that row replaces this form, so
+  // unsaved changes are saved first.
+  function pickLanguage(nextLang: SnippetFormValues['language']) {
+    if (nextLang === form.language) return;
+    const holder = otherRows.get(nextLang);
+    if (holder === undefined) {
+      changeLanguage(nextLang);
+      return;
+    }
+    if (formFingerprint(form, labelIds) !== seededFormRef.current) {
+      setSubmitError(`Save your changes first, then open ${LANG_CONFIG[nextLang].label}.`);
+      return;
+    }
+    openEdit(holder.id, nextLang);
   }
 
   /**
@@ -2842,7 +2882,7 @@ export function NewSnippetDialog() {
                     // edited), so it's visible at a glance which slots are filled.
                     const hasContent =
                       (form.bodies[lang] ?? '').length > 0 ||
-                      siblings.some((sibling) => sibling.language === lang);
+                      otherRows.has(lang);
                     // A language the save would leave behind wears an amber dot in
                     // place of the blue one, and says why when pointed at.
                     const isBehind = lang !== 'MULTI' && behind.includes(lang);
@@ -2861,7 +2901,7 @@ export function NewSnippetDialog() {
                         type="button"
                         translate="no"
                         disabled={saving}
-                        onClick={() => changeLanguage(lang)}
+                        onClick={() => pickLanguage(lang)}
                         title={status}
                         aria-label={isBehind ? `${cfg.label}, still has the old text` : undefined}
                         style={

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { Copy, Pencil, Pin, PinOff, Power, Send, Trash2 } from 'lucide-react';
-import type { SnippetRow } from '@/types/database';
+import type { SnippetLanguage, SnippetRow } from '@/types/database';
 import { cn } from '@/lib/utils';
 import { useCanPushToNotion } from '@/lib/useCanPushToNotion';
 import { useSnippetStore } from '@/stores/snippetStore';
@@ -10,6 +10,8 @@ import { useUiStore } from '@/stores/uiStore';
 
 interface SnippetContextMenuProps {
   snippet: SnippetRow;
+  /** The language on screen in the list, which Edit opens on. */
+  language: SnippetLanguage;
   x: number;
   y: number;
   onClose: () => void;
@@ -18,7 +20,7 @@ interface SnippetContextMenuProps {
 const MIN_WIDTH = 224;
 const VIEWPORT_PADDING = 8;
 
-export function SnippetContextMenu({ snippet, x, y, onClose }: SnippetContextMenuProps) {
+export function SnippetContextMenu({ snippet, language, x, y, onClose }: SnippetContextMenuProps) {
   const openEditSnippet = useUiStore((s) => s.openEditSnippet);
   const togglePin = useSnippetStore((s) => s.togglePin);
   const toggleActive = useSnippetStore((s) => s.toggleActive);
@@ -64,7 +66,7 @@ export function SnippetContextMenu({ snippet, x, y, onClose }: SnippetContextMen
   }, [onClose]);
 
   function handleEdit() {
-    openEditSnippet(snippet.id);
+    openEditSnippet(snippet.id, language);
     onClose();
   }
 
