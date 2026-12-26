@@ -2674,6 +2674,7 @@ svg.brain-type-icon{stroke-width:1.8}
     <div class="sb-tokens" id="sb-tokens">
       <div class="sb-tokens-bal"><span class="sb-tokens-lbl">Your FiboTokens</span><span class="sb-tokens-num" id="sb-tokens-num" aria-live="polite">…<small>FiboTokens</small></span></div>
       <p class="sb-tokens-note" id="sb-tokens-pro" hidden>On Pro nothing is counted, so your FiboTokens wait for you.</p>
+      <p class="sb-tokens-note" id="sb-tokens-left" hidden></p>
       <ul class="sb-packs" id="sb-packs" aria-label="Buy FiboTokens"></ul>
       <p class="sb-tokens-founding" id="sb-tokens-founding" hidden>Founding Member price</p>
       <p class="sb-tokens-note" id="sb-tokens-soon" hidden></p>
@@ -3439,6 +3440,12 @@ svg.brain-type-icon{stroke-width:1.8}
   // Trace the values actually read by active calculations, through saved
   // values as well. Inactive conditional branches do not make optional data
   // mandatory. Each resolution owns its scope; the caller's values never mutate.
+  // The tokens that carry more than text to a place that takes formatting.
+  var FORMATTED_TOKEN_RE = /\{\s*(?:picture|amortization)\s*:/i;
+
+  /** Whether a body has a formatted copy of its own: a picture, or a table. */
+  function hasFormattedToken(body) { return FORMATTED_TOKEN_RE.test(String(body || '')); }
+
   function resolvedForm(E, src, fields, opts) {
     var values = {}, byKey = Object.create(null), required = Object.create(null), dependencies = Object.create(null);
     fields.forEach(function(f) {
@@ -3542,23 +3549,31 @@ svg.brain-type-icon{stroke-width:1.8}
       }
     }
 
-    // A text with pictures: the same finished text with each picture in its
-    // place, as `parts` for a preview to draw and as `formatted` for a surface
-    // that can paste or copy formatting. The preview leaves the pictures out.
+    // A text with pictures or a table (a loan's schedule): the same finished
+    // text with each one in its place, as `parts` for a preview to draw and as
+    // `formatted` for a surface that can paste or copy formatting. The preview
+    // leaves the pictures out and prints a table as lines of text.
     var parts = null;
-    if (!opts.formatted && E.sbPictureHtml && /\{\s*picture:/i.test(src)) {
-      var pics = [];
-      resolveOpts.picture = function(p) { pics.push(p); return '' + (pics.length - 1) + ''; };
+    if (!opts.formatted && E.sbPictureHtml && FORMATTED_TOKEN_RE.test(src)) {
+      var extras = [];
+      var hold = function(part) { extras.push(part); return '\uE000' + (extras.length - 1) + '\uE001'; };
+      resolveOpts.picture = function(p) { return hold({ picture: p }); };
+      resolveOpts.table = function(text, html) { return html === text ? text : hold({ text: text, html: html }); };
       var marked = finished(values);
       delete resolveOpts.picture;
-      if (pics.length) {
+      delete resolveOpts.table;
+      if (extras.length) {
         parts = [];
-        marked.split(/(\d+)/).forEach(function(piece, k) {
-          if (k % 2) parts.push({ picture: pics[+piece] });
+        marked.split(/\uE000(\d+)\uE001/).forEach(function(piece, k) {
+          if (k % 2) parts.push(extras[+piece]);
           else if (piece) parts.push({ text: piece });
         });
-        formatted = parts.map(function(part) {
-          return part.picture ? E.sbPictureHtml(part.picture) : E.sbEscapeHtml(part.text).replace(/\n/g, '<br>');
+        formatted = parts.map(function(part, k) {
+          if (part.picture) return E.sbPictureHtml(part.picture);
+          if (part.html) return part.html;
+          // A table ends its own line, so the break after it would print twice.
+          var text = k > 0 && parts[k - 1].html ? part.text.replace(/^\r?\n/, '') : part.text;
+          return E.sbEscapeHtml(text).replace(/\n/g, '<br>');
         }).join('');
       }
     }
@@ -3825,8 +3840,9 @@ svg.brain-type-icon{stroke-width:1.8}
       // or null. A surface that can paste formatting inserts this, with the
       // preview as its plain text. A plain text with pictures fills it too.
       formatted: resolved.formatted,
-      // The text with its pictures, in order: [{ text } | { picture }], or
-      // null when there is no picture. What a preview draws.
+      // The text with its pictures and tables, in order: [{ text } |
+      // { picture } | { text, html }], or null when there is neither. What a
+      // preview draws.
       parts: resolved.parts,
       // Where the caret lands in `preview` once the text is in a field on a
       // page ({cursor}), or -1 for the end as always. Only the page places a
@@ -4827,6 +4843,7 @@ svg.brain-type-icon{stroke-width:1.8}
     readFromPage: readFromPage,
     linkText: linkText,
     pictureText: pictureText,
+    hasFormattedToken: hasFormattedToken,
     pictureCount: pictureCount,
     formattedNote: formattedNote,
     layoutFragment: layoutFragment,
@@ -4901,6 +4918,7 @@ svg.brain-type-icon{stroke-width:1.8}
 #ff-unf svg{display:block;flex:none;}
 #ff-unf .ff-unf-head{display:flex;align-items:center;gap:12px;padding:20px 16px 0 24px;}
 #ff-unf .ff-unf-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:10px;background:var(--sb-warn-bg,#FFFBEB);color:var(--sb-warn,#D97706);}
+#ff-unf.ff-uses .ff-unf-icon{background:var(--sb-azure-bg,#EEF2FF);color:var(--sb-azure,#1B4FD8);}
 #ff-unf #ff-unf-title{flex:1;font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.02em;}
 #ff-unf .ff-unf-body{padding:12px 24px 20px;}
 #ff-unf #ff-unf-intro{font-size:13px;color:var(--sb-ink-muted,#6E6E73);}
@@ -5238,28 +5256,12 @@ svg.brain-type-icon{stroke-width:1.8}
 
   var openDialog = null;
 
-  /**
-   * Opens the warning. Only one is ever open: a second call replaces the first.
-   *
-   * @param {Object} opts
-   * @param {Array}  opts.items    what SBFillForm.unfinished() found
-   * @param {Array}  [opts.fields] the form's fields, to name the box a piece is in
-   * @param {string} opts.primary  'fix' (back to the form), 'edit' (open the
-   *   editor), or '' where neither can help: the phone, which edits nothing
-   * @param {string} opts.anyway   'insert-anyway', 'copy-anyway' or 'share-anyway'
-   * @param {boolean} [opts.mute]  offer "Don't warn me about this snippet again"
-   * @param {Function} opts.onPrimary
-   * @param {Function} opts.onAnyway  (muted, done): muted is true when the mute
-   *   box is ticked; the window then stays open until done() is called
-   * @param {Function} opts.onClose   Esc, the close button or the backdrop
-   * @returns {{ close: Function, busy: Function }} close removes it with no answer;
-   *   busy(true) holds the buttons while the caller saves the mute choice
-   */
-  function unfinishedDialog(opts) {
+  // The frame every window here shares: the title with its icon, a line of
+  // text, the caller's own parts, one or two buttons, and the same way out (Esc,
+  // the close button, the backdrop). Only one is ever open.
+  function openWindow(o) {
     if (openDialog) openDialog.close();
     var doc = root.document;
-    var items = opts.items || [];
-    var shown = items.slice(0, root.SBFillForm.UNFINISHED_SHOWN);
     var returnFocus = doc.activeElement;
 
     var bd = doc.createElement('div');
@@ -5270,20 +5272,21 @@ svg.brain-type-icon{stroke-width:1.8}
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'ff-unf-title');
     box.setAttribute('aria-describedby', 'ff-unf-intro');
+    if (o.tone) box.className = o.tone;
 
     var head = doc.createElement('div');
     head.className = 'ff-unf-head';
     var icon = doc.createElement('span');
     icon.className = 'ff-unf-icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
+    icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + o.icon + '</svg>';
     var title = doc.createElement('h2');
     title.id = 'ff-unf-title';
-    title.textContent = words('title');
+    title.textContent = o.title;
     var closeBtn = doc.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ff-unf-close';
-    closeBtn.setAttribute('aria-label', 'Cancel');
+    closeBtn.setAttribute('aria-label', o.closeLabel);
     closeBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
     head.appendChild(icon); head.appendChild(title); head.appendChild(closeBtn);
 
@@ -5291,53 +5294,23 @@ svg.brain-type-icon{stroke-width:1.8}
     body.className = 'ff-unf-body';
     var intro = doc.createElement('p');
     intro.id = 'ff-unf-intro';
-    intro.textContent = words('intro');
+    intro.textContent = o.text;
     body.appendChild(intro);
-    var list = doc.createElement('ul');
-    list.className = 'ff-unf-list';
-    shown.forEach(function(item) {
-      var li = doc.createElement('li');
-      var piece = doc.createElement('span');
-      piece.className = 'ff-unf-piece' + (item.kind === 'empty' ? ' ff-unf-box' : '');
-      piece.textContent = item.text;
-      var line = doc.createElement('span');
-      line.className = 'ff-unf-why';
-      line.textContent = why(item, opts.fields);
-      li.appendChild(piece); li.appendChild(line);
-      list.appendChild(li);
-    });
-    body.appendChild(list);
-    if (items.length > shown.length) {
-      var more = doc.createElement('p');
-      more.className = 'ff-unf-more';
-      more.textContent = words('more', { n: items.length - shown.length });
-      body.appendChild(more);
-    }
-    var muteBox = null;
-    if (opts.mute) {
-      var mute = doc.createElement('label');
-      mute.className = 'ff-unf-mute';
-      muteBox = doc.createElement('input');
-      muteBox.type = 'checkbox';
-      var muteText = doc.createElement('span');
-      muteText.textContent = words('mute');
-      mute.appendChild(muteBox); mute.appendChild(muteText);
-      body.appendChild(mute);
-    }
+    var middle = o.build ? o.build(doc, body) : null;
 
     var foot = doc.createElement('div');
     foot.className = 'ff-unf-foot';
-    var anyway = doc.createElement('button');
-    anyway.type = 'button';
-    anyway.className = 'ff-unf-secondary';
-    anyway.textContent = words(opts.anyway);
+    var secondary = doc.createElement('button');
+    secondary.type = 'button';
+    secondary.className = 'ff-unf-secondary';
+    secondary.textContent = o.secondary;
     var primary = null;
-    foot.appendChild(anyway);
-    if (opts.primary) {
+    foot.appendChild(secondary);
+    if (o.primary) {
       primary = doc.createElement('button');
       primary.type = 'button';
       primary.className = 'ff-unf-primary';
-      primary.textContent = words(opts.primary);
+      primary.textContent = o.primary;
       foot.appendChild(primary);
     }
 
@@ -5359,7 +5332,7 @@ svg.brain-type-icon{stroke-width:1.8}
       if (returnFocus && returnFocus.isConnected && typeof returnFocus.focus === 'function') {
         try { returnFocus.focus({ preventScroll: true }); } catch (e) { returnFocus.focus(); }
       }
-      if (typeof opts.onClose === 'function') opts.onClose();
+      if (typeof o.onClose === 'function') o.onClose();
     }
     function onKey(e) {
       if (settled) return;
@@ -5372,7 +5345,7 @@ svg.brain-type-icon{stroke-width:1.8}
       // a mail editor sends, a letter can be a shortcut.
       e.stopPropagation();
       if (e.key === 'Tab') {
-        var stops = [closeBtn, muteBox, anyway, primary].filter(function(n) { return n && !n.disabled; });
+        var stops = [closeBtn, middle, secondary, primary].filter(function(n) { return n && !n.disabled; });
         var at = stops.indexOf(doc.activeElement);
         var next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1);
         e.preventDefault();
@@ -5382,15 +5355,8 @@ svg.brain-type-icon{stroke-width:1.8}
 
     closeBtn.addEventListener('click', cancel);
     bd.addEventListener('click', cancel);
-    if (primary) primary.addEventListener('click', function() { if (remove()) opts.onPrimary(); });
-    anyway.addEventListener('click', function() {
-      var muted = !!(muteBox && muteBox.checked);
-      // Ticked, the window stays open, held, while the caller saves the choice,
-      // and closes when the caller says so. Otherwise it closes first.
-      if (muted) handle.busy(true);
-      else if (!remove()) return;
-      opts.onAnyway(muted, remove);
-    });
+    if (primary) primary.addEventListener('click', function() { if (remove()) o.onPrimary(); });
+    secondary.addEventListener('click', function() { o.onSecondary(remove); });
     doc.addEventListener('keydown', onKey, true);
     // The safe choice holds the focus, so a stray Enter fixes, or closes,
     // rather than sends.
@@ -5399,12 +5365,110 @@ svg.brain-type-icon{stroke-width:1.8}
     var handle = {
       close: remove,
       busy: function(on) {
-        [closeBtn, muteBox, anyway, primary].forEach(function(n) { if (n) n.disabled = !!on; });
+        [closeBtn, middle, secondary, primary].forEach(function(n) { if (n) n.disabled = !!on; });
         box.setAttribute('aria-busy', on ? 'true' : 'false');
       }
     };
     openDialog = handle;
     return handle;
+  }
+
+  /**
+   * Opens the warning. Only one is ever open: a second call replaces the first.
+   *
+   * @param {Object} opts
+   * @param {Array}  opts.items    what SBFillForm.unfinished() found
+   * @param {Array}  [opts.fields] the form's fields, to name the box a piece is in
+   * @param {string} opts.primary  'fix' (back to the form), 'edit' (open the
+   *   editor), or '' where neither can help: the phone, which edits nothing
+   * @param {string} opts.anyway   'insert-anyway', 'copy-anyway' or 'share-anyway'
+   * @param {boolean} [opts.mute]  offer "Don't warn me about this snippet again"
+   * @param {Function} opts.onPrimary
+   * @param {Function} opts.onAnyway  (muted, done): muted is true when the mute
+   *   box is ticked; the window then stays open until done() is called
+   * @param {Function} opts.onClose   Esc, the close button or the backdrop
+   * @returns {{ close: Function, busy: Function }} close removes it with no answer;
+   *   busy(true) holds the buttons while the caller saves the mute choice
+   */
+  function unfinishedDialog(opts) {
+    var items = opts.items || [];
+    var shown = items.slice(0, root.SBFillForm.UNFINISHED_SHOWN);
+    var muteBox = null;
+    var handle = openWindow({
+      icon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+      title: words('title'),
+      text: words('intro'),
+      closeLabel: 'Cancel',
+      primary: opts.primary ? words(opts.primary) : '',
+      secondary: words(opts.anyway),
+      onPrimary: opts.onPrimary,
+      onClose: opts.onClose,
+      onSecondary: function(remove) {
+        var muted = !!(muteBox && muteBox.checked);
+        // Ticked, the window stays open, held, while the caller saves the choice,
+        // and closes when the caller says so. Otherwise it closes first.
+        if (muted) handle.busy(true);
+        else if (!remove()) return;
+        opts.onAnyway(muted, remove);
+      },
+      build: function(doc, body) {
+        var list = doc.createElement('ul');
+        list.className = 'ff-unf-list';
+        shown.forEach(function(item) {
+          var li = doc.createElement('li');
+          var piece = doc.createElement('span');
+          piece.className = 'ff-unf-piece' + (item.kind === 'empty' ? ' ff-unf-box' : '');
+          piece.textContent = item.text;
+          var line = doc.createElement('span');
+          line.className = 'ff-unf-why';
+          line.textContent = why(item, opts.fields);
+          li.appendChild(piece); li.appendChild(line);
+          list.appendChild(li);
+        });
+        body.appendChild(list);
+        if (items.length > shown.length) {
+          var more = doc.createElement('p');
+          more.className = 'ff-unf-more';
+          more.textContent = words('more', { n: items.length - shown.length });
+          body.appendChild(more);
+        }
+        if (opts.mute) {
+          var mute = doc.createElement('label');
+          mute.className = 'ff-unf-mute';
+          muteBox = doc.createElement('input');
+          muteBox.type = 'checkbox';
+          var muteText = doc.createElement('span');
+          muteText.textContent = words('mute');
+          mute.appendChild(muteBox); mute.appendChild(muteText);
+          body.appendChild(mute);
+        }
+        return muteBox;
+      }
+    });
+    return handle;
+  }
+
+  /**
+   * Today's free uses are used up and there are no FiboTokens left. The words
+   * are SBTokenUse.notice()'s, the same on every surface.
+   *
+   * @param {Object} opts
+   * @param {{title: string, text: string, buy: string, pro: string}} opts.notice
+   * @param {Function} opts.onBuy
+   * @param {Function} opts.onPro
+   */
+  function usesDialog(opts) {
+    return openWindow({
+      tone: 'ff-uses',
+      icon: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+      title: opts.notice.title,
+      text: opts.notice.text,
+      closeLabel: 'Close',
+      primary: opts.notice.buy,
+      secondary: opts.notice.pro,
+      onPrimary: opts.onBuy,
+      onSecondary: function(remove) { if (remove()) opts.onPro(); }
+    });
   }
 
   /**
@@ -5951,7 +6015,7 @@ svg.brain-type-icon{stroke-width:1.8}
   }
 
   root.SBFillFormUI = { enhance: enhance, refresh: refresh, validate: validate,
-    unfinishedDialog: unfinishedDialog, flag: flag, showPreview: showPreview, pictureNote: pictureNote,
+    unfinishedDialog: unfinishedDialog, usesDialog: usesDialog, flag: flag, showPreview: showPreview, pictureNote: pictureNote,
     seasonNote: seasonNote,
     NEXT_HIDE_DAYS: NEXT_HIDE_DAYS, NEXT_SEPARATOR: NEXT_SEPARATOR,
     nextWords: nextWords, nextsFor: nextsFor, hiddenNextsFor: hiddenNextsFor, hideNext: hideNext, showNext: showNext,
@@ -6251,6 +6315,16 @@ svg.brain-type-icon{stroke-width:1.8}
     var label = brainTokenName(name);
     return 'Source material' + (label ? ' from "' + label + '"' : '') +
       '. Base your answer on it, and say so if something you need is not covered.';
+  }
+
+  /**
+   * Did a Brain go into this finished prompt? `written` is the prompt with its
+   * tokens, `finished` what resolvePromptBrains made of it. A Brain handed out
+   * is a Brain use; one left out is not.
+   */
+  function brainWentIn(written, finished) {
+    return promptBrainRefs(written).length > 0 &&
+      /^Source material(?: from "[^\n]*")?\. Base your answer on it, and say so/m.test(String(finished == null ? '' : finished));
   }
 
   /**
@@ -6689,6 +6763,7 @@ svg.brain-type-icon{stroke-width:1.8}
     promptBrainRefs: promptBrainRefs,
     formatBrainBlock: formatBrainBlock,
     brainLeadLine: brainLeadLine,
+    brainWentIn: brainWentIn,
     brainUnavailableLine: brainUnavailableLine,
     resolvePromptBrains: resolvePromptBrains,
     promptBrainGaps: promptBrainGaps,
@@ -6711,6 +6786,335 @@ svg.brain-type-icon{stroke-width:1.8}
 }(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this));
 </script>
 <!-- SB_MEMORY_PACK:END -->
+<!-- SB_TOKEN_USE:BEGIN (generated from extension/shared/token-use.js by scripts/sync-token-use.js, do not edit) -->
+<script>
+/**
+ * FiboTokens: counting each use of a snippet, a prompt or a Brain.
+ *
+ * Every day has free uses of each kind; past them a use takes one FiboToken,
+ * and on Pro nothing is counted. The server decides and keeps the count
+ * (fibotoken_spend, services/supabase/migrations/20261118120000_fibotokens.sql).
+ * This module is the device's half, written once for every surface:
+ *
+ *   - check()   may these uses go ahead? Answered from the last count this
+ *               device knows, so handing text out never waits for the network;
+ *   - add()     a use happened: it joins a queue, sent in the background;
+ *   - params()  what one queued use sends to fibotoken_spend;
+ *   - answered(), failed(), withStatus()  what came back.
+ *
+ * A use made without a connection is never blocked. It waits in the queue and
+ * is counted, on the day it happened, once the connection is back.
+ *
+ * Everything here is pure: a state goes in, a new state comes out. createDevice()
+ * adds the storage and the calls, which each surface hands over. The phone
+ * carries a generated copy (scripts/sync-token-use.js).
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.SBTokenUse = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var STORAGE_KEY = 'sb_token_use';
+  var BILLING_URL = 'https://app.fibonax.com/settings?tab=billing';
+  // The server counts a late use at most 7 days back; an older one is let go.
+  var KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+  var PLURAL = { snippet: 'snippets', prompt: 'prompts', brain: 'brains' };
+  // As a person reads them. "Brains" is a name, so it keeps its capital.
+  var LABEL = { snippet: 'snippets', prompt: 'prompts', brain: 'Brains' };
+
+  function isKind(kind) { return Object.prototype.hasOwnProperty.call(PLURAL, kind); }
+  function whole(n) { return typeof n === 'number' && isFinite(n) ? Math.max(0, Math.trunc(n)) : 0; }
+
+  /** The calendar day on this device, as YYYY-MM-DD. */
+  function dayOf(now) {
+    var d = new Date(now);
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+
+  function timeZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; }
+  }
+
+  function newUseId() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    var hex = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+  }
+
+  /**
+   * The stored state, read safely, for the account `uid`. The count belongs to
+   * one account, so another person signing in starts without one. Queued uses
+   * carry their own account and wait for it.
+   */
+  function read(raw, uid) {
+    var data = raw && typeof raw === 'object' ? raw : {};
+    var queue = (Array.isArray(data.queue) ? data.queue : []).filter(function (u) {
+      return u && typeof u.id === 'string' && isKind(u.kind) && typeof u.at === 'number' && typeof u.uid === 'string';
+    });
+    var owner = uid === undefined ? (data.uid || null) : (uid || null);
+    return { uid: owner, status: owner && data.uid === owner && data.status ? data.status : null, queue: queue };
+  }
+
+  /** What fibotoken_status answered, kept with the day it was true. */
+  function withStatus(state, raw, now) {
+    if (!raw || typeof raw !== 'object' || typeof raw.balance !== 'number') return state;
+    var status = { from: Date.parse(raw.counting_from), pro: raw.pro === true, balance: whole(raw.balance), day: dayOf(now), free: {}, left: {} };
+    Object.keys(PLURAL).forEach(function (kind) {
+      var row = raw[PLURAL[kind]] || {};
+      status.free[kind] = whole(row.free);
+      status.left[kind] = whole(row.left);
+    });
+    return { uid: state.uid, status: status, queue: state.queue };
+  }
+
+  function counting(status, now) { return !(status && now < status.from); }
+
+  /** Free uses left today, before the queue: a new day starts full. */
+  function leftOf(status, kind, now) {
+    return status.day === dayOf(now) ? status.left[kind] : status.free[kind];
+  }
+
+  /**
+   * May these uses go ahead? `kinds` has one entry per use: ['prompt', 'brain']
+   * for a prompt that carries a Brain. Yes whenever this device cannot tell:
+   * no count yet, no connection, before counting starts.
+   *
+   * @returns {{ok: true}|{ok: false, kind: string, free: number, balance: number, needed: number}}
+   */
+  function check(state, kinds, now, online) {
+    var status = state.status;
+    if (!status || status.pro || online === false || !counting(status, now)) return { ok: true };
+    var today = dayOf(now), left = {}, balance = status.balance;
+    Object.keys(PLURAL).forEach(function (kind) { left[kind] = leftOf(status, kind, now); });
+    // Uses on their way to the server are already spent.
+    state.queue.forEach(function (use) {
+      if (use.uid !== state.uid || dayOf(use.at) !== today) return;
+      if (left[use.kind] > 0) left[use.kind] -= 1; else balance = Math.max(0, balance - 1);
+    });
+    var needed = 0, blocked = null;
+    kinds.forEach(function (kind) {
+      if (left[kind] > 0) { left[kind] -= 1; return; }
+      needed += 1;
+      if (needed > balance && !blocked) blocked = kind;
+    });
+    if (!blocked) return { ok: true };
+    return { ok: false, kind: blocked, free: status.free[blocked], balance: balance, needed: needed };
+  }
+
+  /** Uses that happened, one per kind listed, added to the queue. */
+  function add(state, kinds, now, online) {
+    if (!state.uid || !counting(state.status, now)) return state;
+    var uses = kinds.filter(isKind).map(function (kind) {
+      return { id: newUseId(), uid: state.uid, kind: kind, at: now, late: online === false };
+    });
+    return { uid: state.uid, status: state.status, queue: state.queue.concat(uses) };
+  }
+
+  /** The next use to send for this account, or null. */
+  function next(state) {
+    for (var i = 0; i < state.queue.length; i++) if (state.queue[i].uid === state.uid) return state.queue[i];
+    return null;
+  }
+
+  /** The fibotoken_spend call for one use. The time goes along only when it is late. */
+  function params(use) {
+    return {
+      p_kind: use.kind, p_use_id: use.id, p_time_zone: timeZone(),
+      p_used_at: use.late ? new Date(use.at).toISOString() : null, p_offline: use.late
+    };
+  }
+
+  function without(queue, id) { return queue.filter(function (u) { return u.id !== id; }); }
+
+  /** The server's answer to one use: it leaves the queue and the count moves. */
+  function answered(state, use, answer, now) {
+    var status = state.status;
+    if (status && answer && answer.paid_by === 'pro') {
+      status = Object.assign({}, status, { pro: true });
+    } else if (status && answer && !answer.error && answer.paid_by !== 'not_started') {
+      var today = dayOf(now);
+      var left = {};
+      Object.keys(PLURAL).forEach(function (kind) { left[kind] = leftOf(status, kind, now); });
+      if (dayOf(use.at) === today) left[use.kind] = whole(answer.free_left);
+      status = Object.assign({}, status, { pro: false, balance: whole(answer.balance), day: today, left: left });
+    }
+    return { uid: state.uid, status: status, queue: without(state.queue, use.id) };
+  }
+
+  /** The use could not be sent: it stays, as a late one. */
+  function failed(state, use) {
+    return {
+      uid: state.uid, status: state.status,
+      queue: state.queue.map(function (u) { return u.id === use.id ? Object.assign({}, u, { late: true }) : u; })
+    };
+  }
+
+  function dropOld(state, now) {
+    var queue = state.queue.filter(function (u) { return now - u.at < KEEP_MS; });
+    return queue.length === state.queue.length ? state : { uid: state.uid, status: state.status, queue: queue };
+  }
+
+  /**
+   * The words of the window shown when a use cannot go ahead
+   * (SBFillFormUI.usesDialog). `phone`: Pro is bought on the dashboard, which
+   * a phone cannot open, so the second button only closes the window.
+   */
+  function notice(blocked, phone) {
+    var many = LABEL[blocked.kind];
+    var none = blocked.balance === 0;
+    return {
+      title: none ? 'Today’s free ' + many + ' are used up' : 'Not enough FiboTokens',
+      text: (none
+        ? 'You have used your ' + blocked.free + ' free ' + many + ' for today, and you have no FiboTokens left.'
+        : 'This needs ' + blocked.needed + ' FiboTokens and you have ' + blocked.balance + '.') +
+        ' Your free uses come back tomorrow. To keep going now, buy FiboTokens' +
+        (phone ? '. Pro has no limit: get it on a computer at app.fibonax.com.' : ' or get Pro, which has no limit.'),
+      buy: 'Buy FiboTokens',
+      pro: phone ? 'Not now' : 'Get Pro'
+    };
+  }
+
+  /**
+   * Runs `go` when these uses may go ahead, at once in the usual case. When
+   * the count says no, the server is asked first: the person may have bought
+   * FiboTokens, or got Pro, a moment ago somewhere else. Still no: `stop` with
+   * the words to show. No answer from the server never blocks anyone.
+   *
+   * @param {Object} o
+   * @param {string[]} o.kinds
+   * @param {function(): Object} o.state   the state this surface holds
+   * @param {function(): Promise<Object>} o.refresh   the state after asking the server
+   * @param {function(): boolean} o.online
+   * @param {function()} o.go
+   * @param {function()} [o.late]   instead of `go` when the server was asked
+   *   first, for a surface that may only copy inside the tap
+   * @param {function(Object)} o.stop
+   * @param {boolean} [o.phone]   the phone's words (see notice)
+   */
+  function guard(o) {
+    var first = check(o.state(), o.kinds, Date.now(), o.online());
+    if (first.ok) { o.go(); return; }
+    var settled = false;
+    function settle(answer) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (answer.ok) (o.late || o.go)(); else o.stop(notice(answer, o.phone === true));
+    }
+    // A slow connection: go by the count this device has.
+    var timer = setTimeout(function () { settle(first); }, 2500);
+    o.refresh().then(function (state) {
+      settle(state ? check(state, o.kinds, Date.now(), true) : { ok: true });
+    }, function () { settle({ ok: true }); });
+  }
+
+  /**
+   * "Free uses left today: 12 snippets, 10 prompts, 5 Brains.", from what
+   * fibotoken_status answered, or '' when nothing is counted.
+   */
+  function leftLine(raw) {
+    if (!raw || raw.counting !== true || raw.pro === true) return '';
+    return 'Free uses left today: ' + Object.keys(PLURAL).map(function (kind) {
+      var n = whole((raw[PLURAL[kind]] || {}).left);
+      return n + ' ' + (n === 1 ? LABEL[kind].slice(0, -1) : LABEL[kind]);
+    }).join(', ') + '.';
+  }
+
+  /**
+   * One device's counter: the state kept in storage and the queue sent in turn.
+   *
+   * @param {Object} io
+   * @param {function(): Promise<Object>} io.load   the stored state
+   * @param {function(Object): Promise} io.save
+   * @param {function(): Promise<string|null>} io.user   the signed-in account's id
+   * @param {function(string, Object): Promise} io.rpc   calls a database function.
+   *   Rejects when it did not get through; an error with `permanent` true is a
+   *   request the server will never take, so that use is let go
+   * @param {function(): boolean} io.online
+   */
+  function createDevice(io) {
+    var writes = Promise.resolve();
+    var sending = null;
+
+    // Changes run one after another, so two uses at once cannot undo each other.
+    function change(fn) {
+      var job = writes.then(function () {
+        return Promise.all([io.load(), io.user()]).then(function (got) {
+          var before = read(got[0], got[1]);
+          var after = fn(before);
+          return Promise.resolve(io.save(after)).then(function () { return after; });
+        });
+      });
+      writes = job.then(function () {}, function () {});
+      return job;
+    }
+
+    function refresh() {
+      return io.user().then(function (uid) {
+        if (!uid) return null;
+        return io.rpc('fibotoken_status', { p_time_zone: timeZone() }).then(function (raw) {
+          return change(function (state) { return state.uid === uid ? withStatus(state, raw, Date.now()) : state; });
+        });
+      });
+    }
+
+    function sendAll() {
+      return change(function (state) { return dropOld(state, Date.now()); }).then(function (state) {
+        var use = next(state);
+        if (!use) return null;
+        return io.rpc('fibotoken_spend', params(use)).then(function (answer) {
+          // Signed out in between: the use waits for its account.
+          if (answer && answer.error === 'signed_out') return null;
+          return change(function (s) { return answered(s, use, answer, Date.now()); }).then(sendAll);
+        }, function (err) {
+          if (err && err.permanent) {
+            return change(function (s) { return { uid: s.uid, status: s.status, queue: without(s.queue, use.id) }; }).then(sendAll);
+          }
+          return change(function (s) { return failed(s, use); }).then(function () { return null; });
+        });
+      });
+    }
+
+    /** Sends what waits, one use at a time; a second call joins the first. */
+    function flush() {
+      if (!sending) {
+        sending = sendAll().then(function () { sending = null; }, function (err) { sending = null; throw err; });
+      }
+      return sending;
+    }
+
+    return {
+      refresh: refresh,
+      flush: flush,
+      /** Uses that happened. Kept first, sent after. */
+      record: function (kinds) {
+        return change(function (state) { return add(state, kinds, Date.now(), io.online()); }).then(function (state) {
+          if (!next(state)) return null;
+          // A flush already on its last use may have read the queue before this
+          // one joined it, so go round once more.
+          return flush().then(flush).then(function () { return state.status ? null : refresh(); });
+        });
+      },
+      /** What waits, and then the count as the server has it. */
+      sync: function () { return flush().then(refresh); }
+    };
+  }
+
+  return {
+    STORAGE_KEY: STORAGE_KEY, BILLING_URL: BILLING_URL,
+    read: read, withStatus: withStatus, check: check, add: add, next: next, params: params,
+    answered: answered, failed: failed, dropOld: dropOld, notice: notice, guard: guard, leftLine: leftLine,
+    createDevice: createDevice
+  };
+}));
+</script>
+<!-- SB_TOKEN_USE:END -->
 <!-- SB_MY_DETAILS:BEGIN (generated from extension/shared/my-details.js by scripts/sync-my-details.js, do not edit) -->
 <script>
 // my-details.js: the details of the person using a snippet, decided once.
@@ -12709,7 +13113,8 @@ function sbMyText(tok){
 var SB_AMORT_MAX=1200;
 var SB_AMORT_FREQ={yearly:1,annual:1,annually:1,'once a year':1,'twice a year':2,'half-yearly':2,
   'semi-annual':2,semiannual:2,'semi-annually':2,quarterly:4,'every 3 months':4,monthly:12};
-var SB_AMORT_HEAD=['Period','Payment','Interest','Principal','Balance'];
+var SB_AMORT_LABELS=['Period','Payment','Interest','Principal repaid','Remaining balance'];
+var SB_AMORT_CELL='border:1px solid #cccccc;padding:4px 10px;text-align:right';
 function sbIsAmortizationHead(tokLow){return /^amortization\s*:/.test(tokLow);}
 function sbAmortSettings(tok){
   var out={principal:'',rate:'',years:'',frequency:''},parts=tok.slice(tok.indexOf(':')+1).split(';');
@@ -12765,23 +13170,23 @@ function sbAmortizationText(tok,vals,html){
   if(k===null)return 'Amortization: pick how often the payments are made.';
   var res=sbAmortization(nums.principal,nums.rate,nums.years,k);
   if(!res.ok)return 'Amortization: '+res.error;
-  var i,row;
+  var rows=res.rows.map(function(row){
+    return row.map(function(n,c){return c===0?String(n):n.toFixed(2);});
+  });
   if(html){
-    var h='<table><thead><tr>';
-    for(i=0;i<SB_AMORT_HEAD.length;i++)h+='<th>'+SB_AMORT_HEAD[i]+'</th>';
-    h+='</tr></thead><tbody>';
-    for(i=0;i<res.rows.length;i++){
-      row=res.rows[i];
-      h+='<tr><td>'+row[0]+'</td><td>'+row[1].toFixed(2)+'</td><td>'+row[2].toFixed(2)+'</td><td>'+row[3].toFixed(2)+'</td><td>'+row[4].toFixed(2)+'</td></tr>';
-    }
-    return h+'</tbody></table>';
+    var line=function(cells,tag){
+      return '<tr>'+cells.map(function(cell){
+        return '<'+tag+' style="'+SB_AMORT_CELL+'">'+cell+'</'+tag+'>';
+      }).join('')+'</tr>';
+    };
+    return '<table style="border-collapse:collapse"><thead>'+line(SB_AMORT_LABELS,'th')+'</thead><tbody>'+
+      rows.map(function(cells){return line(cells,'td');}).join('')+'</tbody></table>';
   }
-  var lines=[SB_AMORT_HEAD.join(' | ')];
-  for(i=0;i<res.rows.length;i++){
-    row=res.rows[i];
-    lines.push([String(row[0]),row[1].toFixed(2),row[2].toFixed(2),row[3].toFixed(2),row[4].toFixed(2)].join(' | '));
-  }
-  return lines.join('\n');
+  return rows.map(function(cells){
+    return SB_AMORT_LABELS[0]+' '+cells[0]+': '+cells.slice(1).map(function(cell,c){
+      return SB_AMORT_LABELS[c+1]+' '+cell;
+    }).join(' | ');
+  }).join('\n');
 }
 /* A token that prints nothing leaves no trace. Alone on its line, the line goes and
    so does the gap it would leave: between two empty lines, or between an empty
@@ -13994,7 +14399,9 @@ function resolveBody(body,vals,opts){
 
       /* {amortization: …}: the schedule of a loan, or a sentence saying what is missing */
       if(sbIsAmortizationHead(tok.toLowerCase())){
-        out+=sbAmortizationText(tok,vals,html);
+        var aTx=sbAmortizationText(tok,vals,html);
+        /* A fill form asks for the table too, to carry beside the text. */
+        out+=_o.table&&!html?_o.table(aTx,sbAmortizationText(tok,vals,true)):aTx;
         i=cl+1;continue;
       }
 
@@ -15071,16 +15478,23 @@ function promptCopy(p){
   sbSearchNote('prompt:'+p.id);
   var content=promptBrainText(p);
   var text=SBInteractiveSteps.apply(content,promptStepsOn);
-  copyText(text,function(){
-    var msg=(text!==content?'Prompt copied with Interactive Steps ✓':'Prompt copied ✓')+promptCopyNote(p,content);
-    showToast(p.review_status==='deprecated'?msg+' · Deprecated: check it is still right':msg);
+  ifUsesAllowed(promptUses(p,content),function(){
+    copyText(text,function(){
+      var msg=(text!==content?'Prompt copied with Interactive Steps ✓':'Prompt copied ✓')+promptCopyNote(p,content);
+      showToast(p.review_status==='deprecated'?msg+' · Deprecated: check it is still right':msg);
+    });
+    promptMarkUsed(p,content);
   });
-  promptMarkUsed(p);
+}
+/* A prompt is one use, and the Brain that went in with it is another. */
+function promptUses(p,content){
+  return SBMemoryPack.brainWentIn(p.content,content)?['prompt','brain']:['prompt'];
 }
 /* Mirrors desktop promptsApi.markUsed with the shared atomic usage counter,
    which also logs the use for Analytics, tagged as a phone use. */
-function promptMarkUsed(p){
+function promptMarkUsed(p,content){
   if(!p||!p.id)return;
+  recordUses(promptUses(p,content));
   var now=new Date().toISOString();
   var previousLastUsed=p.last_used_at||null;
   p.last_used_at=now;
@@ -15147,10 +15561,13 @@ function closePromptSheet(){
    there is one, fall back to the clipboard where there is not. */
 function sharePrompt(p){
   if(!promptBrainsReady(p))return;
-  var text=SBInteractiveSteps.apply(promptBrainText(p),promptStepsOn);
+  var content=promptBrainText(p);
+  var text=SBInteractiveSteps.apply(content,promptStepsOn);
   var note=promptBrainNote(p);
   closePromptSheet();
-  shareOut(p.name||'Prompt',text,function(){promptMarkUsed(p);if(note)showToast(note);});
+  ifUsesAllowed(promptUses(p,content),function(){
+    shareOut(p.name||'Prompt',text,function(){promptMarkUsed(p,content);if(note)showToast(note);});
+  });
 }
 /* Read-only prompt detail, the prompt half of the shared info sheet. */
 function openPromptInfo(p){
@@ -15665,18 +16082,31 @@ function copyBrain(b){
   var items=memItemsOf(b.id);
   if(!items.length){showToast('This Brain is empty');return;}
   var long=memTokensOf(items)>MEM_LONG_TOKENS;
-  copyText(memBrainBlock(b),function(){
-    showToast(long?'Copied ✓ Long Brain: check the paste':'Brain copied ✓');
-  },memCopyFailed);
+  ifUsesAllowed(['brain'],function(){
+    copyText(memBrainBlock(b),function(){
+      recordUses(['brain']);
+      showToast(long?'Copied ✓ Long Brain: check the paste':'Brain copied ✓');
+    },memCopyFailed);
+  });
 }
 function shareBrain(b){
   closeMemSheet();
   if(!memItemsOf(b.id).length){showToast('This Brain is empty');return;}
-  shareOut(b.name||'Brain',memBrainBlock(b));
+  ifUsesAllowed(['brain'],function(){
+    shareOut(b.name||'Brain',memBrainBlock(b),function(){recordUses(['brain']);});
+  });
 }
-function shareMemItem(it){
+/* One item copied or shared is a Brain use, like the whole Brain. */
+function copyMemItem(text,done){
+  ifUsesAllowed(['brain'],function(){
+    copyText(text,function(){recordUses(['brain']);done();},memCopyFailed);
+  });
+}
+function shareMemItem(it,done){
   closeMemSheet();
-  shareOut(it.name||'Item',it.body||'');
+  ifUsesAllowed(['brain'],function(){
+    shareOut(it.name||'Item',it.body||'',function(){recordUses(['brain']);if(done)done();});
+  });
 }
 /* Read-only details, in the info sheet snippets and prompts use. */
 function openMemItemInfo(it){
@@ -15756,10 +16186,10 @@ function closeMemSheet(now){
     var it=memItemById(t.id);
     if(!it){closeMemSheet();return;}
     if(act==='use'){
-      copyText(memItemBlock(it),function(){showToast('Copied for your AI chat ✓');},memCopyFailed);
+      copyMemItem(memItemBlock(it),function(){showToast('Copied for your AI chat ✓');});
       closeMemSheet();
     }else if(act==='copy'){
-      copyText(it.body||'',function(){showToast(reviewCopiedToast(it.review_status));},memCopyFailed);
+      copyMemItem(it.body||'',function(){showToast(reviewCopiedToast(it.review_status));});
       closeMemSheet();
     }else if(act==='share'){shareMemItem(it);}
     else if(act==='edit'){closeMemSheet();setTimeout(function(){openMemEdit(it);},320);}
@@ -15812,12 +16242,12 @@ function closeMemSheet(now){
   document.getElementById('mi-copy').addEventListener('click',function(){
     if(!curMemItem)return;
     var btn=this;
-    copyText(curMemItem.body||'',function(){flashFootBtn(btn,'Copied!');},memCopyFailed);
+    copyMemItem(curMemItem.body||'',function(){flashFootBtn(btn,'Copied!');});
   });
   document.getElementById('mi-share').addEventListener('click',function(){
     if(!curMemItem)return;
     var btn=this;
-    shareOut(curMemItem.name||'Item',curMemItem.body||'',function(){flashFootBtn(btn,'Shared!');});
+    shareMemItem(curMemItem,function(){flashFootBtn(btn,'Shared!');});
   });
 })();
 
@@ -16743,10 +17173,12 @@ function activateSnippet(s,variants){
   }
   var text=resolveBody(mobImports(s).body,{},{lang:s.lang});
   checkThenGo(s,text,null,null,'copy-anyway',function(){
-    copyText(text,function(){
-      showToast(reviewCopiedToast(s.review_status));
+    ifUsesAllowed(['snippet'],function(){
+      copyText(text,function(){
+        showToast(reviewCopiedToast(s.review_status));
+      });
+      logSnipUse(s,0);
     });
-    logSnipUse(s,0);
   });
 }
 /* The list arrives a page at a time: a long library should not paint every
@@ -17598,9 +18030,11 @@ document.getElementById('copy-btn').addEventListener('click',function(){
   var btn=this,s=curSnip,vm=currentForm();
   checkThenGo(s,vm.preview,vm,document.getElementById('fform'),'copy-anyway',function(){
     var all=withMobNext(s,vm.preview,vm.formatted);
-    logSnipUse(s,detailFilled());
-    all.next.forEach(function(n){logSnipUse(n,0);});
-    copyWithPictures(all.text,all.html,function(){flashFootBtn(btn,'Copied!');});
+    ifUsesAllowed(snippetUses(all.next),function(){
+      logSnipUse(s,detailFilled());
+      all.next.forEach(function(n){logSnipUse(n,0);});
+      copyWithPictures(all.text,all.html,function(){flashFootBtn(btn,'Copied!');});
+    });
   });
 });
 document.getElementById('share-btn').addEventListener('click',function(){
@@ -17608,10 +18042,12 @@ document.getElementById('share-btn').addEventListener('click',function(){
   var btn=this,s=curSnip,filled=detailFilled(),vm=currentForm();
   checkThenGo(s,vm.preview,vm,document.getElementById('fform'),'share-anyway',function(){
     var all=withMobNext(s,vm.preview,null);
-    shareOut(s.title||'Snippet',all.text,function(){
-      logSnipUse(s,filled);
-      all.next.forEach(function(n){logSnipUse(n,0);});
-      flashFootBtn(btn,'Shared!');
+    ifUsesAllowed(snippetUses(all.next),function(){
+      shareOut(s.title||'Snippet',all.text,function(){
+        logSnipUse(s,filled);
+        all.next.forEach(function(n){logSnipUse(n,0);});
+        flashFootBtn(btn,'Shared!');
+      });
     });
   });
 });
@@ -18338,12 +18774,68 @@ document.querySelectorAll('.foot-btn.is-share').forEach(function(b){
   b.classList.toggle('sb-hidden',!navigator.share);
 });
 
+/* FREE USES AND FIBOTOKENS: asked before text leaves the phone, counted once it
+   has. SBTokenUse (extension/shared/token-use.js, a generated copy) holds the
+   rules, the words and the queue for uses made without a connection. The
+   dashboard in this browser keeps the same count (app/src/lib/tokenUse.ts). */
+function tokenStored(){
+  try{return JSON.parse(localStorage.getItem(SBTokenUse.STORAGE_KEY)||'null');}
+  catch(e){console.error('[Fibonax] Could not read the count of uses:',e);return null;}
+}
+function tokenOnline(){return navigator.onLine!==false;}
+var tokenDevice=SBTokenUse.createDevice({
+  load:function(){return Promise.resolve(tokenStored());},
+  save:function(state){
+    return new Promise(function(resolve){localStorage.setItem(SBTokenUse.STORAGE_KEY,JSON.stringify(state));resolve();});
+  },
+  user:function(){return Promise.resolve(USER_ID||null);},
+  rpc:function(fn,params){
+    return fetch(SUPA+'/rest/v1/rpc/'+fn,{method:'POST',
+      headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(params)}).then(function(r){
+      if(handle401(r))throw new Error('signed out');
+      if(!r.ok){
+        var err=new Error(fn+' answered HTTP '+r.status);
+        err.permanent=r.status===400||r.status===422;
+        throw err;
+      }
+      return r.json();
+    });
+  },
+  online:tokenOnline
+});
+function recordUses(kinds){
+  tokenDevice.record(kinds).catch(function(e){console.error('[Fibonax] A use could not be counted yet:',e);});
+}
+function syncTokenUse(){
+  tokenDevice.sync().catch(function(e){console.error('[Fibonax] Could not read the count of uses:',e);});
+}
+function snippetUses(next){return ['snippet'].concat(next.map(function(){return 'snippet';}));}
+/* One entry in `kinds` per use; go() hands the text out. A phone copies only
+   inside the tap, so when the server had to be asked first the person taps
+   once more. */
+function ifUsesAllowed(kinds,go){
+  SBTokenUse.guard({
+    kinds:kinds,
+    phone:true,
+    state:function(){return SBTokenUse.read(tokenStored(),USER_ID);},
+    refresh:function(){return tokenDevice.refresh();},
+    online:tokenOnline,
+    go:go,
+    late:function(){showToast('Ready. Tap again to go on');},
+    stop:function(notice){
+      window.SBFillFormUI.usesDialog({notice:notice,onBuy:openProfileSheet,onPro:function(){}});
+    }
+  });
+}
+window.addEventListener('online',syncTokenUse);
+
 /* ANALYTICS-001 parity with the extension: fire-and-forget usage event on
    copy/share (an event = snippet text left the app). The insert policy's
    WITH CHECK (auth.uid() = user_id) requires our own USER_ID. Also updates
    lastUseMap optimistically so shared cards reflect the use immediately. */
 function logSnipUse(s,fieldsFilled){
   if(!s||!s.id)return;
+  recordUses(['snippet']);
   fetch(SUPA+'/rest/v1/snippet_events',{
     method:'POST',
     headers:authHeaders({'Content-Type':'application/json','Prefer':'return=minimal'}),
@@ -18375,7 +18867,9 @@ function shareSnippet(s){
   var text=resolveBody(mobImports(s).body,{},{lang:s.lang});
   closeBottomSheet();
   checkThenGo(s,text,null,null,'share-anyway',function(){
-    shareOut(s.title||'Snippet',text,function(){logSnipUse(s,0);});
+    ifUsesAllowed(['snippet'],function(){
+      shareOut(s.title||'Snippet',text,function(){logSnipUse(s,0);});
+    });
   });
 }
 /* Copy a snippet with nothing to fill in, from its menu: checked first, as
@@ -18383,8 +18877,10 @@ function shareSnippet(s){
 function copyChecked(s){
   var text=resolveBody(mobImports(s).body,{},{lang:s.lang});
   checkThenGo(s,text,null,null,'copy-anyway',function(){
-    copyText(text,function(){showToast(reviewCopiedToast(s.review_status));});
-    logSnipUse(s,0);
+    ifUsesAllowed(['snippet'],function(){
+      copyText(text,function(){showToast(reviewCopiedToast(s.review_status));});
+      logSnipUse(s,0);
+    });
   });
 }
 
@@ -19587,6 +20083,8 @@ function loadTokenBalance(){
       if(!s||typeof s.balance!=='number')throw new Error('no balance');
       num.firstChild.nodeValue=tokenNum(Math.max(0,Math.trunc(s.balance)));
       document.getElementById('sb-tokens-pro').hidden=s.pro!==true;
+      var left=document.getElementById('sb-tokens-left'), line=SBTokenUse.leftLine(s);
+      left.textContent=line;left.hidden=!line;
     })
     .catch(function(err){
       console.error('fibotoken_status failed: '+err.message);
@@ -21672,11 +22170,12 @@ if(requireAuth()){
   applyHeroName();applyCompanyBrand();applyHomeHeader();applyOccasions();loadMyDetails();showHome();loadSnips();sbCheckAlive();refreshAccountDetails();
   captureResume();
   sayBillingReturn();
+  syncTokenUse();
   focusInit();
   playOpening();
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='visible'){
-      sbCheckAlive();refreshAccountDetails();
+      sbCheckAlive();refreshAccountDetails();syncTokenUse();
       if(promptsLoaded){loadPromptBrains();loadPromptLastUse();}
       if(snipsLoaded)loadSnippetLastUse();
     }

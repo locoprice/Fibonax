@@ -15,8 +15,8 @@ export const PHI = (1 + Math.sqrt(5)) / 2;
 /** Far points of the innermost and the outermost orbit, from the hub. */
 export const FAR: [number, number] = [58, 186];
 export const ECC = 0.16;
-/** Seconds the innermost Brain takes for one lap. */
-const INNER_LAP = 32;
+/** Seconds the innermost Brain takes for one lap: calm, stately astronomical pace. */
+const INNER_LAP = 68;
 /** Brains in orbit at once (a Fibonacci number). More than this and neighbours touch. */
 export const MAX_BRAINS = 13;
 /** Moons on the first ring and on the second. A Brain with more items wears a belt for the rest. */
@@ -152,7 +152,7 @@ export function layoutOrbits(inputs: readonly AtlasBrainInput[]): OrbitLayout {
       return {
         name: brain.itemNames[k] ?? null,
         ring: (inner ? rings[0] : rings[1]) ?? r,
-        turn: inner ? 0.5 : -0.3,
+        turn: inner ? 0.18 : -0.11,
         phase: (index / onRing) * Math.PI * 2 + i,
         x: 0,
         y: 0,
@@ -166,7 +166,8 @@ export function layoutOrbits(inputs: readonly AtlasBrainInput[]): OrbitLayout {
       peri: psi + Math.PI,
       // Kepler's third law: the lap time grows with the size of the orbit to the power of three halves.
       speed: ((Math.PI * 2) / INNER_LAP) * (FAR[0] / far) ** 1.5,
-      m0: 0.6 + i * 2.39996,
+      // Spread initial world angles evenly on the golden angle so Brains never clump at rest.
+      m0: psi + Math.PI - (0.55 + i * 2.39996),
       cx: SUN[0] + sa * ECC * Math.cos(psi),
       cy: SUN[1] + sa * ECC * Math.sin(psi),
       fx: SUN[0] + far * Math.cos(psi),

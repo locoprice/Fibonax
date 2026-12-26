@@ -30,14 +30,60 @@ function logEvent(snip, fieldsFilled) {
 // increment_prompt_usage), never as a snippet use: it used to land in
 // snippet_events and read as "Deleted snippet" on the Analytics page. The
 // built-in Base Prompts live only here, so they have no row to count.
-function logPromptUse(item) {
-  if (!item || !item.id) return;
-  for (var i = 0; i < BASE_PROMPTS.length; i++) {
-    if (BASE_PROMPTS[i].id === item.id) return;
-  }
+// `withBrain` says a Brain went in with it, which is a use of its own.
+function logPromptUse(item, withBrain) {
+  if (!item || !item.id || _isBasePrompt(item)) return;
   try {
-    chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: item.id });
+    chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: item.id, brain: !!withBrain });
   } catch(e) { /* extension context lost during reload, silent */ }
+}
+function _isBasePrompt(item) {
+  for (var i = 0; i < BASE_PROMPTS.length; i++) {
+    if (BASE_PROMPTS[i].id === item.id) return true;
+  }
+  return false;
+}
+
+// ── FREE USES AND FIBOTOKENS ──────────────────────────────────────
+// Asked before anything in the field is touched. The worker keeps the count
+// (background.js, sbTokens) and this page holds a copy, so the answer is
+// immediate. The use itself is counted by the worker when it is logged, so an
+// insert that is undone or cancelled costs nothing. shared/token-use.js holds
+// the rules and the words.
+var _SBTokenUse = window.SBTokenUse;
+var tokenState = null;
+
+function _refreshTokenState() {
+  return new Promise(function(resolve, reject) {
+    chrome.runtime.sendMessage({ type: 'token_refresh' }, function(res) {
+      if (chrome.runtime.lastError || !res || !res.ok) { reject(new Error('unavailable')); return; }
+      if (res.state) tokenState = _SBTokenUse.read(res.state);
+      resolve(res.state ? tokenState : null);
+    });
+  });
+}
+function _isOnline() { return navigator.onLine !== false; }
+function _showUsesNotice(notice) {
+  function openBilling() { window.open(_SBTokenUse.BILLING_URL, '_blank', 'noopener'); }
+  window.SBFillFormUI.usesDialog({ notice: notice, onBuy: openBilling, onPro: openBilling });
+}
+
+// One entry in `kinds` per use. go() runs at once in the usual case; stop()
+// when the free uses are used up, after the window that says so is open. When
+// the server had to be asked first, go() runs only if the person has not typed
+// in the field meanwhile: the insert would land in the wrong place.
+function _ifUsesAllowed(el, kinds, go, stop) {
+  if (!_SBTokenUse || !tokenState || !window.SBFillFormUI) { go(); return; }
+  var before = _textBeforeCaret(el);
+  _SBTokenUse.guard({
+    kinds: kinds,
+    state: function() { return tokenState; },
+    refresh: _refreshTokenState,
+    online: _isOnline,
+    go: go,
+    late: function() { if (_textBeforeCaret(el) === before) go(); else stop(); },
+    stop: function(notice) { stop(); _showUsesNotice(notice); }
+  });
 }
 
 // ── INACTIVE-001: local mirror of "when was this last used" ───────
@@ -119,6 +165,7 @@ var snippets = DEFAULT_SNIPPETS.slice();
 var hasSession = false;
 var trigger  = '::';
 var triggerCfg = { snippetTrigger: '::', promptTrigger: '"""', snippetActivationKey: 'Tab', promptActivationKey: 'Tab', autoCapitalize: true, autoInsert: false, autoInsertSeconds: 2 };
+var lastDeleteTime = 0; // same guard for Backspace: keydown and the input event both report it
 var lastInputTime = 0; // debounce: prevents keydown + input event double-fire on desktop
 var isPasting = false; // guards against paste events feeding the trigger buffer
 
@@ -197,7 +244,8 @@ function _cardNext(el, snip, text, inField, snapshot, finish, caretAt) {
     items: list,
     onHide: function(next) { _hideNext(snip, next); },
     onShow: function(next) { _showNext(snip, next); },
-    onAdd: function(picked) {
+    onAdd: function(ticked) {
+      var picked = _addable(ticked);
       // The first text went in formatted when one of these is: so do they all.
       var formatted = _takesFormatting(el) && picked.some(function(next) { return !!ui.nextText(next).formatted; });
       var add = ui.nextAddition(picked, formatted);
@@ -223,6 +271,18 @@ function _cardNext(el, snip, text, inField, snapshot, finish, caretAt) {
       if (typeof finish === 'function') finish();
     }
   };
+}
+
+// The ticked snippets, or none when they would go past the free uses and the
+// FiboTokens left. The first snippet was allowed before it went in and goes in
+// either way, so it is counted here with them.
+function _addable(ticked) {
+  if (!_SBTokenUse || !tokenState) return ticked;
+  var kinds = ['snippet'].concat(ticked.map(function() { return 'snippet'; }));
+  var answer = _SBTokenUse.check(tokenState, kinds, Date.now(), _isOnline());
+  if (answer.ok) return ticked;
+  _showUsesNotice(_SBTokenUse.notice(answer));
+  return [];
 }
 
 // ── PROMPT TEMPLATES ──────────────────────────────────────────────
@@ -567,6 +627,12 @@ try {
     try { hasSession = !!(data && data.sb_session && data.sb_session.user_id); } catch(e) {}
   });
 
+  if (_SBTokenUse) {
+    chrome.storage.local.get(_SBTokenUse.STORAGE_KEY, function(data) {
+      tokenState = _SBTokenUse.read(data && data[_SBTokenUse.STORAGE_KEY]);
+    });
+  }
+
   chrome.storage.local.get(['sb_next', 'sb_next_hidden'], function(data) {
     nextMap = _nextMapOf(data && data.sb_next);
     nextHidden = (data && data.sb_next_hidden) || {};
@@ -601,6 +667,7 @@ try {
         snippets = Array.isArray(changes.snippets.newValue) ? changes.snippets.newValue : [];
         _refreshOpenPicker('snippet');
       }
+      if (_SBTokenUse && changes[_SBTokenUse.STORAGE_KEY]) tokenState = _SBTokenUse.read(changes[_SBTokenUse.STORAGE_KEY].newValue);
       if (changes.sb_next) nextMap = _nextMapOf(changes.sb_next.newValue);
       if (changes.sb_next_hidden) nextHidden = changes.sb_next_hidden.newValue || {};
       if (changes.sb_session) hasSession = !!(changes.sb_session.newValue && changes.sb_session.newValue.user_id);
@@ -712,6 +779,52 @@ function addKey(k) {
   if (k.length !== 1) return;
   buf += k;
   if (buf.length > MAX_BUF) buf = buf.slice(buf.length - MAX_BUF);
+}
+
+// The user is no longer typing a trigger: forget the half-typed one and the
+// pause that would have opened its menu.
+function _cancelPending() {
+  triggerPending = false;
+  triggerPendingMode = null;
+  triggerAffix = '';
+  if (triggerDebounceTimer) { clearTimeout(triggerDebounceTimer); triggerDebounceTimer = null; }
+}
+
+// Open the menu for a half-typed trigger once typing pauses.
+function _schedulePendingPicker() {
+  if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
+  var pendingMode = triggerPendingMode;
+  var pendingSeq = pendingMode === 'snippet'
+    ? (triggerCfg.snippetTrigger || '::')
+    : (triggerCfg.promptTrigger || '"""');
+  triggerDebounceTimer = setTimeout(function() {
+    if (!triggerPending) return;
+    var totalLen = pendingSeq.length + triggerAffix.length;
+    var filterStr = triggerAffix;
+    _cancelPending();
+    buf = '';
+    showTriggerPicker(activeEl, pendingMode, totalLen, filterStr);
+  }, TRIGGER_DEBOUNCE_MS);
+}
+
+// Backspace takes back what was typed: the buffer, the half-typed trigger and
+// any armed match all step back with the field, so the next trigger typed starts
+// clean instead of being swallowed by the one that was deleted.
+function _onBackspace() {
+  buf = buf.slice(0, -1);
+  _cancelArmed();
+  if (!triggerPending) return;
+  if (triggerAffix.length === 0) { _cancelPending(); return; }
+  triggerAffix = triggerAffix.slice(0, -1);
+  if (triggerAffix.length >= TRIGGER_MIN_CHARS) _schedulePendingPicker();
+  else if (triggerDebounceTimer) { clearTimeout(triggerDebounceTimer); triggerDebounceTimer = null; }
+}
+
+// Anything that moves or removes text in a way the buffer cannot follow.
+function _resetTyping() {
+  buf = '';
+  _cancelArmed();
+  _cancelPending();
 }
 
 function checkBuf() {
@@ -837,23 +950,20 @@ function checkBuf() {
       if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
       return;
     }
+    // Typing the other trigger instead drops the half-typed one.
+    var otherSeq = triggerCfg.promptTrigger || '"""';
+    if (triggerPendingMode === 'snippet' && buf.length >= otherSeq.length && buf.slice(-otherSeq.length) === otherSeq &&
+        !(buf.length > otherSeq.length && buf[buf.length - otherSeq.length - 1] === otherSeq[0])) {
+      _cancelPending();
+      buf = '';
+      _askLibraryRefresh();
+      showTriggerPicker(activeEl, 'prompt', otherSeq.length, '');
+      return;
+    }
     triggerAffix += lastChar;
     if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
     // Only show picker after minimum chars AND a pause in typing
-    if (triggerAffix.length >= TRIGGER_MIN_CHARS) {
-      var _pendingMode = triggerPendingMode;
-      var _pendingSeq = _pendingMode === 'snippet' ? snippetSeq : (triggerCfg.promptTrigger || '"""');
-      triggerDebounceTimer = setTimeout(function() {
-        if (!triggerPending) return;
-        var totalLen = _pendingSeq.length + triggerAffix.length;
-        var filterStr = triggerAffix;
-        triggerPending = false;
-        triggerPendingMode = null;
-        triggerAffix = '';
-        buf = '';
-        showTriggerPicker(activeEl, _pendingMode, totalLen, filterStr);
-      }, TRIGGER_DEBOUNCE_MS);
-    }
+    if (triggerAffix.length >= TRIGGER_MIN_CHARS) _schedulePendingPicker();
     return;
   }
 }
@@ -1422,6 +1532,11 @@ function _withImports(snip) {
 function handleMatch(el, snip, scLen) {
   if (processing) return;
   processing = true;
+  // No free use and no FiboToken left: what was typed stays as it is.
+  _ifUsesAllowed(el, ['snippet'], function() { _startMatch(el, snip, scLen); }, function() { processing = false; });
+}
+
+function _startMatch(el, snip, scLen) {
   snip = _withImports(snip);
   scLen = _fieldTriggerSpan(el, scLen);
   var fieldSnapshot = captureFieldState(el, scLen);
@@ -1992,12 +2107,12 @@ function _takesFormatting(el) {
   return _isCEEl(el) && !_isLexicalHost(_ceHost(el));
 }
 
-// The fill form of a formatted snippet (a layout, or pictures), or null for
+// The fill form of a formatted snippet (a layout, pictures or a table), or null for
 // plain text. A snippet with no fields expands without the overlay, so this is
 // where its formatted copy, and the count of pictures a plain box leaves out,
 // come from.
 function _pictureForm(snip) {
-  if (!_SBFF || (!snip.bodyHtml && !/\{\s*picture:/i.test(snip.body || ''))) return null;
+  if (!_SBFF || (!snip.bodyHtml && !_SBFF.hasFormattedToken(snip.body))) return null;
   var vm = _SBFF.fillForm(snip.body, {}, { fieldCfg: snip.fieldCfg || {}, lang: snip.lang, formatted: snip.bodyHtml || null });
   return vm.formatted ? vm : null;
 }
@@ -3061,7 +3176,8 @@ function _showFieldsPane() {
 
 // `checked` is absent on Insert, and the warning's answer once the person
 // chose to go ahead: '' or the line saying what came of "Don't warn me".
-function doInsert(targetEl, snip, checked) {
+// `allowed` is true once the uses this insert takes were found free or paid for.
+function doInsert(targetEl, snip, checked, allowed) {
   var vm = overlayForm(snip);
   if (vm.errors.length) {
     _showFieldsPane();
@@ -3100,6 +3216,13 @@ function doInsert(targetEl, snip, checked) {
       });
       return;
     }
+  }
+  if (!allowed) {
+    var uses = ['snippet'].concat((overlayEl && overlayEl._sbNext ? overlayEl._sbNext.picked() : []).map(function() { return 'snippet'; }));
+    // Used up: the form stays open with everything typed in it.
+    var form = overlayEl;
+    _ifUsesAllowed(targetEl, uses, function() { if (overlayEl === form) doInsert(targetEl, snip, note, true); }, function() {});
+    return;
   }
   var vals = getVals();
   // Read BEFORE closeOverlay tears the panel down, and passed to the same
@@ -4448,6 +4571,17 @@ function selectTriggerItem(idx) {
   var dLen  = triggerPickerDeleteLen || 0;
   closeTriggerPicker();
   if (!el) return;
+  _ifUsesAllowed(el, _pickKinds(item, mode), function() { _insertPicked(item, el, mode, dLen); }, function() {});
+}
+
+// What a pick from the menu uses. The built-in prompts are not counted.
+function _pickKinds(item, mode) {
+  if (mode !== 'prompt') return ['snippet'];
+  if (_isBasePrompt(item)) return [];
+  return _promptHasBrain(item) ? ['prompt', 'brain'] : ['prompt'];
+}
+
+function _insertPicked(item, el, mode, dLen) {
   dLen = _fieldTriggerSpan(el, dLen);
 
   // Multi-language detection: if the selected snippet has sibling translations,
@@ -4529,7 +4663,7 @@ function selectTriggerItem(idx) {
     } else {
       _promptText(item, function(text) {
         insertText(el, text);
-        logPromptUse(item);
+        logPromptUse(item, _promptHasBrain(item) && SBMemoryPack.brainWentIn(item.body, text));
       });
     }
   }
@@ -4656,8 +4790,14 @@ function handleTriggerPickerKey(e) {
       return true;
     }
     // Nothing left in the query — close, but let the backspace through so
-    // the user can keep deleting their trigger sequence normally.
+    // the user can keep deleting their trigger sequence normally. What is left
+    // of the trigger goes back into the buffer (the keydown handler then drops
+    // the character this Backspace removes), so typing it again completes it.
+    var _seqLeft = triggerPickerMode === 'prompt'
+      ? (triggerCfg.promptTrigger || '"""')
+      : (triggerCfg.snippetTrigger || '::');
     closeTriggerPicker();
+    buf = _seqLeft;
     return false;
   }
   return false;
@@ -4770,10 +4910,15 @@ document.addEventListener('keydown', function(e) {
   }
 
   // Handle special keys
-  if (e.key === 'Backspace') { buf = buf.slice(0,-1); return; }
-  if (e.key === 'Delete')    { buf = ''; return; }
+  if (e.key === 'Backspace') {
+    // Ctrl/Alt/Cmd + Backspace removes a whole word: the buffer cannot follow it.
+    lastDeleteTime = Date.now();
+    if (e.ctrlKey || e.altKey || e.metaKey) _resetTyping(); else _onBackspace();
+    return;
+  }
+  if (e.key === 'Delete') { _resetTyping(); return; }
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter','Tab'].indexOf(e.key) > -1) {
-    buf = ''; return;
+    _resetTyping(); return;
   }
   if (e.key.length !== 1) return;
 
@@ -4831,8 +4976,15 @@ document.addEventListener('input', function(e) {
   if (!t) return;
   if (t.closest && (t.closest('#sb-overlay') || t.closest('#sb-celebrate'))) return;
 
-  // Only handle text insertions, not deletions or composition commits
+  // Deletions keep the buffer in step with the field. A desktop Backspace was
+  // already handled on keydown; a soft keyboard sends only this event.
   var iType = e.inputType || '';
+  if (iType.indexOf('delete') === 0) {
+    if (Date.now() - lastDeleteTime < 50) return;
+    if (iType === 'deleteContentBackward') _onBackspace(); else _resetTyping();
+    return;
+  }
+  // Only handle text insertions, not composition commits
   if (iType && iType.indexOf('insert') === -1) return;
 
   // Clear buffer on paste/drop to prevent partial trigger matches
@@ -5064,7 +5216,10 @@ chrome.runtime.onMessage.addListener(function(msg) {
   }
 
   activeEl = el;
+  _ifUsesAllowed(el, ['snippet'], function() { _startContextInsert(el, snip); }, function() {});
+});
 
+function _startContextInsert(el, snip) {
   var vars = parsePlaceholders(snip.body);
   if (vars.length > 0) {
     processing = true;
@@ -5088,7 +5243,7 @@ chrome.runtime.onMessage.addListener(function(msg) {
   } else {
     _proceedContextInsert(el, snip);
   }
-});
+}
 
 function _proceedContextInsert(el, snip) {
   var fields = extractFields(snip.body);
@@ -5274,6 +5429,12 @@ function sbMemoryPreferredLangs(preferred) {
     // library, through the same rule expansion uses, rather than working it out
     // from search results that cannot see it.
     snippetInfo: sbMemorySnippetInfo,
+    // Free uses and FiboTokens: asked before the block goes in, counted after.
+    ifUsesAllowed: function(el, kinds, go) { _ifUsesAllowed(el, kinds, go, function() {}); },
+    recordUses: function(kinds) {
+      try { chrome.runtime.sendMessage({ type: 'token_uses', kinds: kinds }); }
+      catch(e) { /* extension context lost during reload, silent */ }
+    },
     preferredLangs: function() { return sbMemoryPreferredLangs(defaultLang); },
     insertText: sbMemorySetComposer,
     // Per-host, because the same package that reads well in one composer is a

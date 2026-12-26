@@ -107,6 +107,9 @@ jobs:
       - name: Your details parity check
         run: node scripts/sync-my-details.js --check
 
+      - name: Uses are asked for and counted on every surface
+        run: node scripts/sync-token-use.js --check
+
       - name: Safari compatibility
         run: node scripts/check-safari.js
 

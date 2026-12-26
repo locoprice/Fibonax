@@ -388,6 +388,65 @@ async function runLibraryRefreshCases() {
 // The prompt menu puts the person's own prompts first. The built-in ones wait
 // behind one last row, so nobody scrolls past them to reach their own, and
 // they stay one word away: typing looks through both lists.
+// Deleting and retyping: backspacing a half-typed trigger and typing the other
+// one must open that menu, and a trigger deleted down to nothing must not leave
+// the next one swallowed by it.
+async function runRetypeCases() {
+  const backspace = (n) => {
+    for (let i = 0; i < n; i++) {
+      onKeyDown({ key: 'Backspace', target: target, ctrlKey: false, metaKey: false,
+                  preventDefault: noop, stopPropagation: noop });
+      setField(target.value.slice(0, -1));
+    }
+  };
+  const mode = () => sandbox.triggerPickerEl ? sandbox.triggerPickerMode : null;
+  let count = 0;
+
+  // 1. "::" deleted, then the prompt trigger: the prompt menu opens.
+  await reset();
+  await typeText('::', FAST); backspace(2); await typeText('"""', FAST); await wait(30);
+  if (mode() !== 'prompt') fail('retype: "::" deleted then """ typed did not open the prompt menu (got ' + mode() + ')');
+  count++;
+
+  // 2. A letter after "::" deleted with it, then the prompt trigger.
+  await reset();
+  await typeText('::z', FAST); backspace(3); await typeText('"""', FAST); await wait(30);
+  if (mode() !== 'prompt') fail('retype: "::z" deleted then """ typed did not open the prompt menu (got ' + mode() + ')');
+  count++;
+
+  // 3. A letter deleted from "::zz" before the menu opened: it opens for what is left.
+  await reset();
+  await typeText('::zz', 10); backspace(1); await wait(SETTLE);
+  if (mode() !== 'snippet' || sandbox.triggerPickerQuery !== 'z') fail('retype: "::zz" with a letter deleted did not open the snippet menu for "z" (got ' + mode() + ' / ' + sandbox.triggerPickerQuery + ')');
+  count++;
+
+  // 4. The prompt trigger typed straight after a half-typed snippet trigger.
+  await reset();
+  await typeText('::', FAST); await typeText('"""', FAST); await wait(30);
+  if (mode() !== 'prompt') fail('retype: """ typed right after "::" did not open the prompt menu (got ' + mode() + ')');
+  count++;
+
+  // 5. Prompt menu emptied with Backspace, then the snippet trigger: the snippet menu opens.
+  await reset();
+  await typeText('"""', FAST); await wait(30);
+  backspace(3); await wait(30);
+  if (mode()) fail('retype: the prompt menu stayed open after its trigger was deleted');
+  await typeText('::a', FAST); await wait(SETTLE);
+  if (mode() !== 'snippet') fail('retype: """ deleted then ::a typed did not open the snippet menu (got ' + mode() + ')');
+  count++;
+
+  // 6. Trigger deleted down to one character and completed again.
+  await reset();
+  await typeText('"""', FAST); await wait(30);
+  backspace(1); await wait(30);
+  await typeText('"', FAST); await wait(30);
+  if (mode() !== 'prompt') fail('retype: """ with its last quote deleted and retyped did not reopen the prompt menu (got ' + mode() + ')');
+  count++;
+
+  await reset();
+  return count;
+}
+
 async function runPromptMenuCases() {
   const stored = (changes) => storageListeners.forEach((fn) => fn(changes, 'local'));
   const ids = () => sandbox.triggerPickerFiltered.map((s) => s.id);
@@ -909,15 +968,15 @@ function runFormInsertionCases() {
     }
   }
   runSpanCases();
-  // selectTriggerItem feeds the picker's own tally into the same deletion, so it
+  // _insertPicked feeds the picker's own tally into the same deletion, so it
   // must correct it too — an untested call site is how the residue came back.
-  const pickerFn = CONTENT_SRC.slice(CONTENT_SRC.indexOf('function selectTriggerItem('));
+  const pickerFn = CONTENT_SRC.slice(CONTENT_SRC.indexOf('function _insertPicked('));
   if (!pickerFn.slice(0, pickerFn.indexOf('\nfunction ')).includes('_fieldTriggerSpan(el, dLen)')) {
-    fail('selectTriggerItem no longer corrects the picker delete span against the field.\n' +
+    fail('_insertPicked no longer corrects the picker delete span against the field.\n' +
       '  Confirming from the suggestion menu would clip the wrong characters and\n' +
       '  leave part of the trigger in the message.');
   }
   const extra = runFormInsertionCases() + (await runPickerEnterCase()) + (await runAutoInsertCases()) + (await runPlaceholderCases()) + (await runLexicalDeleteCases()) +
-    (await runLibraryRefreshCases()) + (await runPromptMenuCases()) + (await runWorkerRefreshCases());
+    (await runLibraryRefreshCases()) + (await runPromptMenuCases()) + (await runRetypeCases()) + (await runWorkerRefreshCases());
   console.log('OK Trigger expansion passed all ' + (cases.length + spanCases.length + 1 + extra) + ' cases');
 })();

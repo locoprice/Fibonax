@@ -1554,6 +1554,43 @@ function mountDetailNext(wrap){
   detailNext={ id:s.id, offer:offer };
 }
 
+// ── FREE USES AND FIBOTOKENS ───────────────────────────────────────
+// A copy out of the popup is a use. Asked before the copy from the count the
+// worker keeps (background.js, sbTokens); counted by the worker once the copy
+// is made. shared/token-use.js holds the rules and the words.
+var tokenState = null;
+chrome.storage.local.get(SBTokenUse.STORAGE_KEY, function(d){
+  tokenState = SBTokenUse.read(d && d[SBTokenUse.STORAGE_KEY]);
+});
+chrome.storage.onChanged.addListener(function(changes, area){
+  if(area==='local' && changes[SBTokenUse.STORAGE_KEY]) tokenState=SBTokenUse.read(changes[SBTokenUse.STORAGE_KEY].newValue);
+});
+function refreshTokenState(){
+  return new Promise(function(resolve, reject){
+    chrome.runtime.sendMessage({ type:'token_refresh' }, function(res){
+      if(chrome.runtime.lastError || !res || !res.ok){ reject(new Error('unavailable')); return; }
+      if(res.state) tokenState=SBTokenUse.read(res.state);
+      resolve(res.state ? tokenState : null);
+    });
+  });
+}
+// One entry in `kinds` per use; go() makes the copy.
+function ifUsesAllowed(kinds, go){
+  if(!tokenState){ go(); return; }
+  SBTokenUse.guard({
+    kinds: kinds,
+    state: function(){ return tokenState; },
+    refresh: refreshTokenState,
+    online: function(){ return navigator.onLine!==false; },
+    go: go,
+    stop: function(notice){
+      function openBilling(){ chrome.tabs.create({ url: SBTokenUse.BILLING_URL }); }
+      window.SBFillFormUI.usesDialog({ notice: notice, onBuy: openBilling, onPro: openBilling });
+    }
+  });
+}
+function snippetUses(next){ return ['snippet'].concat(next.map(function(){ return 'snippet'; })); }
+
 // The text (and its formatted copy) with the ticked snippets after it, in the
 // order they were ticked. `next` lists them; empty when none is ticked.
 function withDetailNext(s, text, html){
@@ -1572,10 +1609,12 @@ function copyFilled(id){
   var out=vm.preview;
   checkThenCopy(s, out, vm, form, function(){
     var all=withDetailNext(s, out, vm.formatted);
-    copyWithPictures(all.text, all.html);
-    logSnippetCopy(s, vm.fields.length);
-    all.next.forEach(function(n){ logSnippetCopy(n, 0); });
-    showToast(all.next.length?'Copied with '+window.SBFillFormUI.nextNames(all.next):'Copied filled text');
+    ifUsesAllowed(snippetUses(all.next), function(){
+      copyWithPictures(all.text, all.html);
+      logSnippetCopy(s, vm.fields.length);
+      all.next.forEach(function(n){ logSnippetCopy(n, 0); });
+      showToast(all.next.length?'Copied with '+window.SBFillFormUI.nextNames(all.next):'Copied filled text');
+    });
   });
 }
 // The text, and with a text that has pictures its formatted copy too: an email
@@ -2014,10 +2053,12 @@ function useFromRow(id){
   catch(e){ console.error('[Fibonax] useFromRow: could not read the snippet', id, e); }
   var text=vm?vm.preview:body;
   checkThenCopy(s, text, vm, null, function(){
-    copyWithPictures(text, vm?vm.formatted:null);
-    logSnippetCopy(s, 0);
-    flashChip(id);
-    showToast(Object.keys(vars).length>1?'Copied ('+lang+')':'Copied');
+    ifUsesAllowed(['snippet'], function(){
+      copyWithPictures(text, vm?vm.formatted:null);
+      logSnippetCopy(s, 0);
+      flashChip(id);
+      showToast(Object.keys(vars).length>1?'Copied ('+lang+')':'Copied');
+    });
   });
 }
 
@@ -2519,9 +2560,11 @@ function copyBody(id){
   var vars=findVariants(s);
   var lang=(detailLang && vars[detailLang]) ? detailLang : (s.lang||'EN');
   var body=detailBody(s, lang, vars);
-  try{ navigator.clipboard.writeText(body||''); }catch(e){}
-  logSnippetCopy(s, 0);
-  showToast('Copied '+lang+' body');
+  ifUsesAllowed(['snippet'], function(){
+    try{ navigator.clipboard.writeText(body||''); }catch(e){}
+    logSnippetCopy(s, 0);
+    showToast('Copied '+lang+' body');
+  });
 }
 
 // ── TEAM LAST USE ───────────────────────────────────────────────────
@@ -2584,10 +2627,12 @@ function copyFinishedBody(id){
   var body=detailBody(s, lang, vars);
   checkThenCopy(s, body, null, null, function(){
     var all=withDetailNext(s, body||'', null);
-    try{ navigator.clipboard.writeText(all.text); }catch(e){ console.error('[Fibonax] copy refused:', e); }
-    logSnippetCopy(s, 0);
-    all.next.forEach(function(n){ logSnippetCopy(n, 0); });
-    showToast(all.next.length?'Copied with '+window.SBFillFormUI.nextNames(all.next):'Copied '+lang+' body');
+    ifUsesAllowed(snippetUses(all.next), function(){
+      try{ navigator.clipboard.writeText(all.text); }catch(e){ console.error('[Fibonax] copy refused:', e); }
+      logSnippetCopy(s, 0);
+      all.next.forEach(function(n){ logSnippetCopy(n, 0); });
+      showToast(all.next.length?'Copied with '+window.SBFillFormUI.nextNames(all.next):'Copied '+lang+' body');
+    });
   });
 }
 
@@ -2676,13 +2721,14 @@ function copyPrompt(pid){
   searchNote('prompt:'+p.id);
   promptBrainText(p, function(content, note){
     var text = SBInteractiveSteps.apply(content, interactiveStepsOn);
+    var withBrain = SBMemoryPack.brainWentIn(p.content, content);
     var msg = text !== content ? 'Prompt copied with Interactive Steps' : 'Prompt copied';
     if (note) msg += '. ' + note;
     // What the Brain added, against the note Copy whole Brain shows past BRAIN_LONG_TOKENS.
     else if (SBMemoryPack.estimateTokens(content) - SBMemoryPack.estimateTokens(p.content || '') > BRAIN_LONG_TOKENS) msg += '. Long Brain: check the paste';
     function copied(){
       // A copy is a use: the shared counter and the use log, as the """ menu does.
-      try { chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: p.id }); }
+      try { chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: p.id, brain: withBrain }); }
       catch(e) { console.error('[Fibonax] prompt use not recorded:', e); }
       if (p.organization_id && p.folder_id && teamLastUse) {
         markTeamUse('prompts', p.id);
@@ -2696,9 +2742,11 @@ function copyPrompt(pid){
     }
     // The copy can run a moment after the click while the worker reads the
     // Brain; a refused clipboard is said, never shown as a copy.
-    var write;
-    try { write = navigator.clipboard.writeText(text); } catch(_) { write = Promise.reject(new Error('clipboard')); }
-    write.then(copied, function(){ showToast('Could not copy. Try again'); });
+    ifUsesAllowed(withBrain ? ['prompt', 'brain'] : ['prompt'], function(){
+      var write;
+      try { write = navigator.clipboard.writeText(text); } catch(_) { write = Promise.reject(new Error('clipboard')); }
+      write.then(copied, function(){ showToast('Could not copy. Try again'); });
+    });
   });
 }
 
@@ -2860,18 +2908,23 @@ function closeBrain(){
 
 // Clipboard, then the row's name says so and a toast confirms. A failed copy
 // says so too: a paste that quietly brings back old text is worse.
+// Either way it is one Brain use.
 function copyBrainText(text, nameId, message){
-  navigator.clipboard.writeText(text).then(function(){
-    var nm = gi(nameId);
-    if (nm) {
-      var orig = nm.innerHTML;
-      nm.textContent = '✓ Copied!';
-      setTimeout(function(){ nm.innerHTML = orig; }, 1500);
-    }
-    showToast(message);
-  }, function(e){
-    console.error('[Fibonax] Could not copy:', e);
-    showToast('Could not copy. Try again');
+  ifUsesAllowed(['brain'], function(){
+    navigator.clipboard.writeText(text).then(function(){
+      try { chrome.runtime.sendMessage({ type: 'token_uses', kinds: ['brain'] }); }
+      catch(e) { console.error('[Fibonax] Brain use not recorded:', e); }
+      var nm = gi(nameId);
+      if (nm) {
+        var orig = nm.innerHTML;
+        nm.textContent = '✓ Copied!';
+        setTimeout(function(){ nm.innerHTML = orig; }, 1500);
+      }
+      showToast(message);
+    }, function(e){
+      console.error('[Fibonax] Could not copy:', e);
+      showToast('Could not copy. Try again');
+    });
   });
 }
 function copyBrain(id){

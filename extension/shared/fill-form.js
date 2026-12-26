@@ -502,6 +502,12 @@
   // Trace the values actually read by active calculations, through saved
   // values as well. Inactive conditional branches do not make optional data
   // mandatory. Each resolution owns its scope; the caller's values never mutate.
+  // The tokens that carry more than text to a place that takes formatting.
+  var FORMATTED_TOKEN_RE = /\{\s*(?:picture|amortization)\s*:/i;
+
+  /** Whether a body has a formatted copy of its own: a picture, or a table. */
+  function hasFormattedToken(body) { return FORMATTED_TOKEN_RE.test(String(body || '')); }
+
   function resolvedForm(E, src, fields, opts) {
     var values = {}, byKey = Object.create(null), required = Object.create(null), dependencies = Object.create(null);
     fields.forEach(function(f) {
@@ -605,23 +611,31 @@
       }
     }
 
-    // A text with pictures: the same finished text with each picture in its
-    // place, as `parts` for a preview to draw and as `formatted` for a surface
-    // that can paste or copy formatting. The preview leaves the pictures out.
+    // A text with pictures or a table (a loan's schedule): the same finished
+    // text with each one in its place, as `parts` for a preview to draw and as
+    // `formatted` for a surface that can paste or copy formatting. The preview
+    // leaves the pictures out and prints a table as lines of text.
     var parts = null;
-    if (!opts.formatted && E.sbPictureHtml && /\{\s*picture:/i.test(src)) {
-      var pics = [];
-      resolveOpts.picture = function(p) { pics.push(p); return '' + (pics.length - 1) + ''; };
+    if (!opts.formatted && E.sbPictureHtml && FORMATTED_TOKEN_RE.test(src)) {
+      var extras = [];
+      var hold = function(part) { extras.push(part); return '\uE000' + (extras.length - 1) + '\uE001'; };
+      resolveOpts.picture = function(p) { return hold({ picture: p }); };
+      resolveOpts.table = function(text, html) { return html === text ? text : hold({ text: text, html: html }); };
       var marked = finished(values);
       delete resolveOpts.picture;
-      if (pics.length) {
+      delete resolveOpts.table;
+      if (extras.length) {
         parts = [];
-        marked.split(/(\d+)/).forEach(function(piece, k) {
-          if (k % 2) parts.push({ picture: pics[+piece] });
+        marked.split(/\uE000(\d+)\uE001/).forEach(function(piece, k) {
+          if (k % 2) parts.push(extras[+piece]);
           else if (piece) parts.push({ text: piece });
         });
-        formatted = parts.map(function(part) {
-          return part.picture ? E.sbPictureHtml(part.picture) : E.sbEscapeHtml(part.text).replace(/\n/g, '<br>');
+        formatted = parts.map(function(part, k) {
+          if (part.picture) return E.sbPictureHtml(part.picture);
+          if (part.html) return part.html;
+          // A table ends its own line, so the break after it would print twice.
+          var text = k > 0 && parts[k - 1].html ? part.text.replace(/^\r?\n/, '') : part.text;
+          return E.sbEscapeHtml(text).replace(/\n/g, '<br>');
         }).join('');
       }
     }
@@ -888,8 +902,9 @@
       // or null. A surface that can paste formatting inserts this, with the
       // preview as its plain text. A plain text with pictures fills it too.
       formatted: resolved.formatted,
-      // The text with its pictures, in order: [{ text } | { picture }], or
-      // null when there is no picture. What a preview draws.
+      // The text with its pictures and tables, in order: [{ text } |
+      // { picture } | { text, html }], or null when there is neither. What a
+      // preview draws.
       parts: resolved.parts,
       // Where the caret lands in `preview` once the text is in a field on a
       // page ({cursor}), or -1 for the end as always. Only the page places a
@@ -1890,6 +1905,7 @@
     readFromPage: readFromPage,
     linkText: linkText,
     pictureText: pictureText,
+    hasFormattedToken: hasFormattedToken,
     pictureCount: pictureCount,
     formattedNote: formattedNote,
     layoutFragment: layoutFragment,

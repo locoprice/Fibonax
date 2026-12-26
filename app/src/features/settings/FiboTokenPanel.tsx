@@ -127,6 +127,7 @@ export function FiboTokenPanel() {
             </p>
           )}
           {status?.pro ? <p className="mt-1 text-xs text-ink-subtle">{FIBOTOKEN_TEXT.proNote}</p> : null}
+          {status?.leftToday ? <p className="mt-1 text-xs text-ink-subtle">{status.leftToday}</p> : null}
         </div>
 
         {waiting ? (
