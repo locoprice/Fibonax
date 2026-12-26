@@ -165,6 +165,7 @@ var snippets = DEFAULT_SNIPPETS.slice();
 var hasSession = false;
 var trigger  = '::';
 var triggerCfg = { snippetTrigger: '::', promptTrigger: '"""', snippetActivationKey: 'Tab', promptActivationKey: 'Tab', autoCapitalize: true, autoInsert: false, autoInsertSeconds: 2 };
+var lastDeleteTime = 0; // same guard for Backspace: keydown and the input event both report it
 var lastInputTime = 0; // debounce: prevents keydown + input event double-fire on desktop
 var isPasting = false; // guards against paste events feeding the trigger buffer
 
@@ -780,6 +781,52 @@ function addKey(k) {
   if (buf.length > MAX_BUF) buf = buf.slice(buf.length - MAX_BUF);
 }
 
+// The user is no longer typing a trigger: forget the half-typed one and the
+// pause that would have opened its menu.
+function _cancelPending() {
+  triggerPending = false;
+  triggerPendingMode = null;
+  triggerAffix = '';
+  if (triggerDebounceTimer) { clearTimeout(triggerDebounceTimer); triggerDebounceTimer = null; }
+}
+
+// Open the menu for a half-typed trigger once typing pauses.
+function _schedulePendingPicker() {
+  if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
+  var pendingMode = triggerPendingMode;
+  var pendingSeq = pendingMode === 'snippet'
+    ? (triggerCfg.snippetTrigger || '::')
+    : (triggerCfg.promptTrigger || '"""');
+  triggerDebounceTimer = setTimeout(function() {
+    if (!triggerPending) return;
+    var totalLen = pendingSeq.length + triggerAffix.length;
+    var filterStr = triggerAffix;
+    _cancelPending();
+    buf = '';
+    showTriggerPicker(activeEl, pendingMode, totalLen, filterStr);
+  }, TRIGGER_DEBOUNCE_MS);
+}
+
+// Backspace takes back what was typed: the buffer, the half-typed trigger and
+// any armed match all step back with the field, so the next trigger typed starts
+// clean instead of being swallowed by the one that was deleted.
+function _onBackspace() {
+  buf = buf.slice(0, -1);
+  _cancelArmed();
+  if (!triggerPending) return;
+  if (triggerAffix.length === 0) { _cancelPending(); return; }
+  triggerAffix = triggerAffix.slice(0, -1);
+  if (triggerAffix.length >= TRIGGER_MIN_CHARS) _schedulePendingPicker();
+  else if (triggerDebounceTimer) { clearTimeout(triggerDebounceTimer); triggerDebounceTimer = null; }
+}
+
+// Anything that moves or removes text in a way the buffer cannot follow.
+function _resetTyping() {
+  buf = '';
+  _cancelArmed();
+  _cancelPending();
+}
+
 function checkBuf() {
   // Not gated on snippets.length: the """ prompt picker (Base Prompts +
   // dashboard Prompt List) must open even when the user has no snippets. The
@@ -903,23 +950,20 @@ function checkBuf() {
       if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
       return;
     }
+    // Typing the other trigger instead drops the half-typed one.
+    var otherSeq = triggerCfg.promptTrigger || '"""';
+    if (triggerPendingMode === 'snippet' && buf.length >= otherSeq.length && buf.slice(-otherSeq.length) === otherSeq &&
+        !(buf.length > otherSeq.length && buf[buf.length - otherSeq.length - 1] === otherSeq[0])) {
+      _cancelPending();
+      buf = '';
+      _askLibraryRefresh();
+      showTriggerPicker(activeEl, 'prompt', otherSeq.length, '');
+      return;
+    }
     triggerAffix += lastChar;
     if (triggerDebounceTimer) clearTimeout(triggerDebounceTimer);
     // Only show picker after minimum chars AND a pause in typing
-    if (triggerAffix.length >= TRIGGER_MIN_CHARS) {
-      var _pendingMode = triggerPendingMode;
-      var _pendingSeq = _pendingMode === 'snippet' ? snippetSeq : (triggerCfg.promptTrigger || '"""');
-      triggerDebounceTimer = setTimeout(function() {
-        if (!triggerPending) return;
-        var totalLen = _pendingSeq.length + triggerAffix.length;
-        var filterStr = triggerAffix;
-        triggerPending = false;
-        triggerPendingMode = null;
-        triggerAffix = '';
-        buf = '';
-        showTriggerPicker(activeEl, _pendingMode, totalLen, filterStr);
-      }, TRIGGER_DEBOUNCE_MS);
-    }
+    if (triggerAffix.length >= TRIGGER_MIN_CHARS) _schedulePendingPicker();
     return;
   }
 }
@@ -4746,8 +4790,14 @@ function handleTriggerPickerKey(e) {
       return true;
     }
     // Nothing left in the query — close, but let the backspace through so
-    // the user can keep deleting their trigger sequence normally.
+    // the user can keep deleting their trigger sequence normally. What is left
+    // of the trigger goes back into the buffer (the keydown handler then drops
+    // the character this Backspace removes), so typing it again completes it.
+    var _seqLeft = triggerPickerMode === 'prompt'
+      ? (triggerCfg.promptTrigger || '"""')
+      : (triggerCfg.snippetTrigger || '::');
     closeTriggerPicker();
+    buf = _seqLeft;
     return false;
   }
   return false;
@@ -4860,10 +4910,15 @@ document.addEventListener('keydown', function(e) {
   }
 
   // Handle special keys
-  if (e.key === 'Backspace') { buf = buf.slice(0,-1); return; }
-  if (e.key === 'Delete')    { buf = ''; return; }
+  if (e.key === 'Backspace') {
+    // Ctrl/Alt/Cmd + Backspace removes a whole word: the buffer cannot follow it.
+    lastDeleteTime = Date.now();
+    if (e.ctrlKey || e.altKey || e.metaKey) _resetTyping(); else _onBackspace();
+    return;
+  }
+  if (e.key === 'Delete') { _resetTyping(); return; }
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter','Tab'].indexOf(e.key) > -1) {
-    buf = ''; return;
+    _resetTyping(); return;
   }
   if (e.key.length !== 1) return;
 
@@ -4921,8 +4976,15 @@ document.addEventListener('input', function(e) {
   if (!t) return;
   if (t.closest && (t.closest('#sb-overlay') || t.closest('#sb-celebrate'))) return;
 
-  // Only handle text insertions, not deletions or composition commits
+  // Deletions keep the buffer in step with the field. A desktop Backspace was
+  // already handled on keydown; a soft keyboard sends only this event.
   var iType = e.inputType || '';
+  if (iType.indexOf('delete') === 0) {
+    if (Date.now() - lastDeleteTime < 50) return;
+    if (iType === 'deleteContentBackward') _onBackspace(); else _resetTyping();
+    return;
+  }
+  // Only handle text insertions, not composition commits
   if (iType && iType.indexOf('insert') === -1) return;
 
   // Clear buffer on paste/drop to prevent partial trigger matches
