@@ -9,6 +9,7 @@ import {
   INTEREST_SPECS,
   interestNames,
   isValidInterest,
+  printsMessages,
   type FormulaDecimals,
   type InterestKind,
 } from '@/lib/formulaToken';
@@ -55,6 +56,23 @@ const COPY: Record<InterestKind, { description: string; numbers: string }> = {
     numbers:
       'Loan amount, years, rate % a year and how often the payments are made. Payments start on yearly: pick twice a year, quarterly or monthly instead. The payments are equal, and the last one is adjusted by a few cents so that nothing is owed at the end.',
   },
+  breakEven: {
+    description:
+      'Numbers filled in when the snippet expands. The working, the units to sell to cover every cost and the revenue they bring print on one line.',
+    numbers:
+      'Fixed costs, variable cost per unit and selling price per unit. Each one is a box you fill in. With Rounding on Whole number, the units are rounded up, so the costs are always covered.',
+  },
+};
+
+// What the window says about numbers that cannot give an answer.
+const DEFAULT_BAD_NUMBERS = 'An empty, zero or negative box prints no answer instead of a wrong one.';
+const BAD_NUMBERS: Partial<Record<InterestKind, string>> = {
+  geometric:
+    'An empty box, no periods or a rate of -100% or lower prints a short message in the text instead of a wrong answer. You can reword the messages in the text.',
+  amortization:
+    'An empty box, a zero or negative number, or a rate of 0 prints a short message saying what to fix.',
+  breakEven:
+    'An empty box, a negative number, or a selling price that is not higher than the variable cost prints a short message in the text instead of a wrong answer. You can reword the messages in the text.',
 };
 
 interface FormInterestDialogProps {
@@ -73,8 +91,8 @@ interface FormInterestDialogProps {
 }
 
 /**
- * Simple interest, compound interest or the present value of equal payments,
- * on numbers typed in when the snippet expands. It
+ * Simple interest, compound interest, the present value of equal payments or a
+ * break-even point, on numbers typed in when the snippet expands. It
  * adds the boxes itself and prints the working with the answers on one line.
  * What it writes comes from `buildInterestToken` in `@/lib/formulaToken`.
  */
@@ -156,7 +174,7 @@ export function FormInterestDialog({
 
   const note = valid
     ? ''
-    : kind === 'geometric' && inCondition
+    : printsMessages(kind) && inCondition
       ? 'This cannot go inside a show or hide rule. Put it outside.'
       : hasDuplicateNames(names)
       ? 'Two boxes share a name. See More options.'
@@ -181,11 +199,7 @@ export function FormInterestDialog({
         <span className={SECTION_LABEL}>Numbers</span>
         <p className="text-sm text-ink">{COPY[kind].numbers}</p>
         <p className={HINT}>
-          {kind === 'geometric'
-            ? 'An empty box, no periods or a rate of -100% or lower prints a short message in the text instead of a wrong answer. You can reword the messages in the text.'
-            : kind === 'amortization'
-              ? 'An empty box, a zero or negative number, or a rate of 0 prints a short message saying what to fix.'
-              : 'An empty, zero or negative box prints no answer instead of a wrong one.'}
+          {BAD_NUMBERS[kind] ?? DEFAULT_BAD_NUMBERS}
         </p>
       </div>
 

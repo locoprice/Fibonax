@@ -628,7 +628,27 @@ const GEOMETRIC =
   '{elseif: PERIODS <= 0}The number of payments must be more than 0.' +
   '{elseif: min(RATE, GROWTH) <= -100}A rate cannot be -100% or lower.' +
   '{else}Use numbers only.{endif}';
+// The line the Break-even point window writes: the same shape, with the units
+// and the revenue in one answer. The second is its Whole number rounding.
+const breakEven = (units, revenue) =>
+  '{formtext: name=F; type=number} / ({formtext: name=P; type=number} - {formtext: name=V; type=number}) = ' +
+  '{if: F = ""}Fill in all three numbers.{elseif: V = ""}Fill in all three numbers.' +
+  '{elseif: P = ""}Fill in all three numbers.{elseif: min(F, V, P) < 0}Costs and prices cannot be negative.' +
+  '{elseif: min(F + 1, P - V) > 0}{=' + units + '} ({=' + units + '} × {P} = {=' + revenue + '})' +
+  '{elseif: min(F + 1, V - P + 1) > 0}The selling price must be higher than the variable cost.' +
+  '{else}Use numbers only.{endif}';
+const BREAK_EVEN = breakEven('F / (P - V)', 'F / (P - V) * P');
+const BREAK_EVEN_UP = 'ceil(round(F / (P - V) * 1000000) / 1000000)';
+const BREAK_EVEN_WHOLE = breakEven(BREAK_EVEN_UP, BREAK_EVEN_UP + ' * P');
 const expansionCases = [
+  [BREAK_EVEN, { F: '10000', V: '30', P: '50' }],
+  [BREAK_EVEN, { F: '1.200,50', V: '0', P: '9,99' }],
+  [BREAK_EVEN, { F: '10000', V: '50', P: '50' }],
+  [BREAK_EVEN, { F: '10000', V: '60', P: '50' }],
+  [BREAK_EVEN, { F: '-1', V: '30', P: '50' }],
+  [BREAK_EVEN, { F: '10000', V: '', P: '50' }],
+  [BREAK_EVEN, { F: '10000', V: 'abc', P: '50' }],
+  [BREAK_EVEN_WHOLE, { F: '1000', V: '20', P: '50' }],
   [PRESENT_VALUE, { PAYMENT: '100', RATE: '5', PERIODS: '10' }],
   [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '10', GROWTH: '3' }],
   [GEOMETRIC, { PAYMENT: '100', RATE: '5', PERIODS: '10', GROWTH: '5' }],
