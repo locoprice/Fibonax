@@ -2085,9 +2085,9 @@ body.cm-locked{overflow:hidden}
           <noscript>Enable JavaScript to see the live countdown. The deadline above remains valid.</noscript>
         </div>
         <div class="pa-policy">
-          <h3>What changes on January 1, 2027?</h3>
+          <h3><span data-before-packs-open>What changes on January 1, 2027?</span><span data-after-packs-open hidden>How pricing works</span></h3>
           <div>
-            <p data-pa-expired="Founding Members keep the free daily allowance for life. Every account gets a free allowance each day; beyond it, buy FiboTokens once or choose the unlimited monthly plan."><strong>Your free daily allowance stays free, for life.</strong> Daily free allowances and FiboToken packs start on January 1, 2027, and Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.</p>
+            <p data-pa-expired="Founding Members keep the free daily allowance for life. Every account gets a free allowance each day; beyond it, buy FiboTokens once or choose the unlimited monthly plan."><strong>Your free daily allowance stays free, for life.</strong> <span data-before-packs-open>Daily free allowances and FiboToken packs start on January 1, 2027. </span>Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.</p>
             <p class="pa-terms"><strong>See the pricing page for allowances and rates.</strong></p>
             <div class="pa-rate"><button type="button" class="rate-pill" data-rate-open aria-haspopup="dialog"><span class="rate-pill-sum">1 FiboToken = <span class="rate-pill-value" data-rate="rate">€0.01</span></span><span class="rate-pill-chip"><span aria-hidden="true">↕</span> Variable rate</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span class="rate-sr">Show the exchange rate details</span></button></div>
           </div>
@@ -2743,7 +2743,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.179.5';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.180.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
@@ -2769,10 +2769,13 @@ body.cm-locked{overflow:hidden}
   var opener=null;
 
   // Packs have a first day on sale. From that day in Italy (UTC+01:00 in
-  // winter) the line announcing it goes.
+  // winter) the pre-launch notices swap over.
   var packs=document.getElementById('rd-packs');
   var day=packs&&packs.querySelector('[data-iso]');
-  if(day&&Date.now()>=Date.parse(day.getAttribute('data-iso')+'T00:00:00+01:00'))packs.hidden=true;
+  var packsOpen=!!(day&&Date.now()>=Date.parse(day.getAttribute('data-iso')+'T00:00:00+01:00'));
+  if(packsOpen)packs.hidden=true;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-before-packs-open]'),function(el){el.hidden=packsOpen;});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-after-packs-open]'),function(el){el.hidden=!packsOpen;});
 
   function isOpen(){return backdrop.classList.contains('rd-open');}
   function setOpen(open){

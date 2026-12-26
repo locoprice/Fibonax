@@ -120,6 +120,18 @@ body.sb-opening .home-hero,body.sb-opening .home-body{animation:sb-open-rise .5s
 .sb-pro-badge svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .sb-profile-plan{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12.5px;font-weight:600;color:var(--text2)}
 .sb-profile-plan[hidden]{display:none}
+/* Pro upgrade and Manage billing inside My Account (same actions as Plan & billing). */
+.sb-billing{padding:12px 22px;border-bottom:1px solid var(--bg-alt);display:grid;gap:8px}
+.sb-billing[hidden]{display:none}
+.sb-pro-btn,.sb-portal-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;
+  padding:10px 16px;border-radius:12px;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.sb-pro-btn{border:1px solid var(--primary);background:linear-gradient(var(--primary),var(--primary-dk));color:#fff;
+  box-shadow:0 2px 6px rgba(27,79,216,.24)}
+.sb-pro-btn span{font-size:12.5px;font-weight:500;opacity:.9}
+.sb-portal-btn{border:1px solid var(--border);background:var(--bg);color:var(--text)}
+.sb-pro-btn:disabled,.sb-portal-btn:disabled{opacity:.6;cursor:default}
+.sb-pro-btn[hidden],.sb-portal-btn[hidden]{display:none}
 /* FiboTokens in My Account: the balance, then the three packs, each a button
    to Stripe's payment page (the dashboard's FiboTokenPanel in the phone's frame). */
 .sb-tokens{padding:14px 22px 16px;border-bottom:1px solid var(--bg-alt)}
@@ -2670,6 +2682,10 @@ svg.brain-type-icon{stroke-width:1.8}
         <div class="sb-profile-email" id="sb-profile-email"></div>
         <div class="sb-profile-plan" id="sb-profile-plan" hidden><span class="sb-pro-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.94 15.5a2 2 0 0 0-1.44-1.44l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></svg>Pro</span><span id="sb-profile-plan-until"></span></div>
       </div>
+    </div>
+    <div class="sb-billing" id="sb-billing" hidden>
+      <button type="button" class="sb-pro-btn" id="sb-pro-upgrade" hidden>Upgrade to Pro <span>€9.90/month</span></button>
+      <button type="button" class="sb-portal-btn" id="sb-billing-manage" hidden>Manage billing</button>
     </div>
     <div class="sb-tokens" id="sb-tokens">
       <div class="sb-tokens-bal"><span class="sb-tokens-lbl">Your FiboTokens</span><span class="sb-tokens-num" id="sb-tokens-num" aria-live="polite">…<small>FiboTokens</small></span></div>
@@ -6962,10 +6978,9 @@ svg.brain-type-icon{stroke-width:1.8}
 
   /**
    * The words of the window shown when a use cannot go ahead
-   * (SBFillFormUI.usesDialog). `phone`: Pro is bought on the dashboard, which
-   * a phone cannot open, so the second button only closes the window.
+   * (SBFillFormUI.usesDialog). Keep the optional `phone` parameter for callers.
    */
-  function notice(blocked, phone) {
+  function notice(blocked, _phone) {
     var many = LABEL[blocked.kind];
     var none = blocked.balance === 0;
     return {
@@ -6973,10 +6988,9 @@ svg.brain-type-icon{stroke-width:1.8}
       text: (none
         ? 'You have used your ' + blocked.free + ' free ' + many + ' for today, and you have no FiboTokens left.'
         : 'This needs ' + blocked.needed + ' FiboTokens and you have ' + blocked.balance + '.') +
-        ' Your free uses come back tomorrow. To keep going now, buy FiboTokens' +
-        (phone ? '. Pro has no limit: get it on a computer at app.fibonax.com.' : ' or get Pro, which has no limit.'),
+        ' Your free uses come back tomorrow. To keep going now, buy FiboTokens or get Pro, which has no limit.',
       buy: 'Buy FiboTokens',
-      pro: phone ? 'Not now' : 'Get Pro'
+      pro: 'Get Pro'
     };
   }
 
@@ -18432,7 +18446,7 @@ var PRO_SOON_LABEL='Available to Pro users soon';
 /* Once payments are live a locked feature says where to upgrade instead.
    Keep in step with BILLING_OPEN in app/src/lib/billing.ts. */
 var BILLING_OPEN=true;
-var PRO_UPGRADE_LABEL='Upgrade to Pro at app.fibonax.com';
+var PRO_UPGRADE_LABEL='Upgrade to Pro in My Account';
 function proLockLabel(){return BILLING_OPEN?PRO_UPGRADE_LABEL:PRO_SOON_LABEL;}
 var ASK_AVAILABLE=true;
 function askOn(){return ASK_AVAILABLE&&isProAccount();}
@@ -18823,7 +18837,7 @@ function ifUsesAllowed(kinds,go){
     go:go,
     late:function(){showToast('Ready. Tap again to go on');},
     stop:function(notice){
-      window.SBFillFormUI.usesDialog({notice:notice,onBuy:openProfileSheet,onPro:function(){}});
+      window.SBFillFormUI.usesDialog({notice:notice,onBuy:openProfileSheet,onPro:openProfileSheet});
     }
   });
 }
@@ -20018,6 +20032,7 @@ function openProfileSheet(){
   document.getElementById('sb-profile-email').textContent=email;
   paintAvatar(document.getElementById('sb-profile-avatar'),profileInitials(name,email));
   applyProMarks();
+  renderBillingActions();
   renderTokenPacks();
   loadTokenBalance();
   var sh=document.getElementById('sb-profile-sheet');
@@ -20025,6 +20040,21 @@ function openProfileSheet(){
   sh.setAttribute('aria-hidden','false');
   void sh.offsetWidth;
   sh.classList.add('sb-open');
+}
+function hasStripeCustomer(){
+  var m=SESSION&&SESSION.user&&SESSION.user.app_metadata;
+  return Boolean(m&&typeof m.stripe_customer_id==='string'&&m.stripe_customer_id.length>0);
+}
+function renderBillingActions(){
+  var box=document.getElementById('sb-billing');
+  var up=document.getElementById('sb-pro-upgrade');
+  var mg=document.getElementById('sb-billing-manage');
+  if(!box||!up||!mg)return;
+  var showUp=BILLING_OPEN&&!isProAccount();
+  var showMg=BILLING_OPEN&&hasStripeCustomer();
+  up.hidden=!showUp;
+  mg.hidden=!showMg;
+  box.hidden=!(showUp||showMg);
 }
 /* FiboToken packs: the phone's copy of FIBOTOKEN_PACKS and FOUNDING_DEADLINE in
    app/src/lib/fiboTokenPacks.ts (src/__tests__/fiboTokenPacks.test.ts keeps the
@@ -20037,6 +20067,8 @@ var FIBOTOKEN_PACKS=[
 ];
 var FOUNDING_DEADLINE='2027-02-28T23:59:59+01:00';
 var _packBusy=false;
+var _lastTokenBalance=null;
+var PACK_RETURN_BALANCE_KEY='sb_pack_return_balance';
 function packsOpen(){
   return BILLING_OPEN&&Date.now()>=Date.parse(window.FIBOTOKEN_RATE.packsFrom+'T00:00:00+01:00');
 }
@@ -20076,29 +20108,67 @@ function renderTokenPacks(){
 function loadTokenBalance(){
   var num=document.getElementById('sb-tokens-num');
   var zone='';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
-  fetch(SUPA+'/rest/v1/rpc/fibotoken_status',{method:'POST',
+  return fetch(SUPA+'/rest/v1/rpc/fibotoken_status',{method:'POST',
     headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({p_time_zone:zone||null})})
     .then(function(r){if(handle401(r))throw new Error('signed out');if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
     .then(function(s){
       if(!s||typeof s.balance!=='number')throw new Error('no balance');
-      num.firstChild.nodeValue=tokenNum(Math.max(0,Math.trunc(s.balance)));
+      var bal=Math.max(0,Math.trunc(s.balance));
+      _lastTokenBalance=bal;
+      num.firstChild.nodeValue=tokenNum(bal);
       document.getElementById('sb-tokens-pro').hidden=s.pro!==true;
       var left=document.getElementById('sb-tokens-left'), line=SBTokenUse.leftLine(s);
       left.textContent=line;left.hidden=!line;
+      return bal;
     })
     .catch(function(err){
       console.error('fibotoken_status failed: '+err.message);
       num.firstChild.nodeValue='–';
       showToast('Could not load your FiboTokens. Try again.');
+      return null;
     });
 }
+function billingErrMsg(code){
+  if(code==='already_subscribed')return 'You already have Pro. Use Manage billing to change it.';
+  if(code==='payment_past_due')return 'Your last Pro payment did not go through. Use Manage billing to update your card.';
+  if(code==='payments_unavailable')return 'Payments are not available right now. Try again later.';
+  if(code==='no_customer')return 'There is nothing to manage yet.';
+  return 'Could not open the payment page. Nothing was charged. Try again.';
+}
 function buyPack(plan,btn){
-  if(_packBusy||!packsOpen())return;
+  if(_packBusy)return;
+  if(plan==='pro'?!BILLING_OPEN:!packsOpen())return;
   _packBusy=true;
-  var tk=btn.querySelector('.sb-pack-tokens'), was=tk.innerHTML;
-  tk.textContent='Opening…';
+  var label=btn.querySelector('.sb-pack-tokens')||btn;
+  var was=label.innerHTML;
+  btn.disabled=true;
+  label.textContent='Opening…';
   fetch(SUPA+'/functions/v1/start-payment',{method:'POST',
     headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({plan:plan,from:'mobile'})})
+    .then(function(r){
+      if(handle401(r))throw new Error('signed out');
+      return r.json().catch(function(){return {};}).then(function(d){
+        if(!r.ok||typeof d.url!=='string'||d.url.indexOf('https://')!==0)throw new Error(d.error||('HTTP '+r.status));
+        if(plan!=='pro'&&_lastTokenBalance!==null){
+          try{sessionStorage.setItem(PACK_RETURN_BALANCE_KEY,String(_lastTokenBalance));}catch(e){}
+        }
+        location.assign(d.url);
+      });
+    })
+    .catch(function(err){
+      console.error('start-payment '+plan+' failed: '+err.message);
+      _packBusy=false;btn.disabled=false;label.innerHTML=was;
+      showToast(billingErrMsg(err.message));
+    });
+}
+function openBillingPortal(btn){
+  if(_packBusy||!BILLING_OPEN||!hasStripeCustomer())return;
+  _packBusy=true;
+  var was=btn.textContent;
+  btn.disabled=true;
+  btn.textContent='Opening…';
+  fetch(SUPA+'/functions/v1/billing-portal',{method:'POST',
+    headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({from:'mobile'})})
     .then(function(r){
       if(handle401(r))throw new Error('signed out');
       return r.json().catch(function(){return {};}).then(function(d){
@@ -20107,30 +20177,76 @@ function buyPack(plan,btn){
       });
     })
     .catch(function(err){
-      console.error('start-payment '+plan+' failed: '+err.message);
-      _packBusy=false;tk.innerHTML=was;
-      showToast(err.message==='payments_unavailable'
-        ?'Payments are not available right now. Try again later.'
-        :'Could not open the payment page. Nothing was charged. Try again.');
+      console.error('billing-portal failed: '+err.message);
+      _packBusy=false;btn.disabled=false;btn.textContent=was;
+      showToast(billingErrMsg(err.message));
     });
 }
-/* Back from Stripe: /mobile/?billing=done&plan=pack… or ?billing=cancelled.
+document.getElementById('sb-pro-upgrade').addEventListener('click',function(){buyPack('pro',this);});
+document.getElementById('sb-billing-manage').addEventListener('click',function(){openBillingPortal(this);});
+/* Back from Stripe: /mobile/?billing=done&plan=pack…|pro or ?billing=cancelled.
    Kept before the sign-in check and taken off the address; said once signed in. */
 var _billingReturn=(function(){
   var q;try{q=new URLSearchParams(location.search);}catch(e){return null;}
   var b=q.get('billing');
   if(b!=='done'&&b!=='cancelled')return null;
+  var plan=q.get('plan')||'';
   q.delete('billing');q.delete('plan');
   var rest=q.toString();
   try{history.replaceState(history.state,'',location.pathname+(rest?'?'+rest:'')+location.hash);}catch(e){}
-  return b;
+  return {outcome:b,plan:plan};
 })();
+function pollBillingReturn(tries,check){
+  var left=tries;
+  function step(){
+    Promise.resolve(check()).then(function(done){
+      if(done||--left<=0)return;
+      setTimeout(step,2000);
+    });
+  }
+  step();
+}
 function sayBillingReturn(){
   if(!_billingReturn)return;
-  showToast(_billingReturn==='done'
-    ?'Payment received. Your FiboTokens are added within a minute.'
-    :'No payment was taken.');
+  var ret=_billingReturn;
   _billingReturn=null;
+  if(ret.outcome!=='done'){
+    showToast('No payment was taken.');
+    return;
+  }
+  if(ret.plan==='pro'){
+    showToast('Payment received. Switching on Pro…');
+    pollBillingReturn(8,function(){
+      return Promise.resolve(refreshAccountDetails(true)).then(function(){
+        if(!isProAccount())return false;
+        showToast('You are on Pro. Thank you!');
+        syncTokenUse();
+        loadTokenBalance();
+        return true;
+      });
+    });
+    return;
+  }
+  var saved=null;
+  try{
+    var raw=sessionStorage.getItem(PACK_RETURN_BALANCE_KEY);
+    sessionStorage.removeItem(PACK_RETURN_BALANCE_KEY);
+    if(raw!==null&&isFinite(Number(raw)))saved=Math.trunc(Number(raw));
+  }catch(e){}
+  showToast('Payment received. Your FiboTokens are added within a minute.');
+  var baseline=saved;
+  pollBillingReturn(8,function(){
+    return loadTokenBalance().then(function(bal){
+      if(bal===null)return false;
+      if(baseline===null){baseline=bal;return false;}
+      if(bal>baseline){
+        showToast('Your FiboTokens have been added. Thank you!');
+        syncTokenUse();
+        return true;
+      }
+      return false;
+    });
+  });
 }
 function closeProfileSheet(){
   var sh=document.getElementById('sb-profile-sheet');
@@ -21689,17 +21805,18 @@ function loadMyDetails(){
    owns the stored session), and redraw every place that shows it. Fail-open:
    on any error the snapshot stays. Throttled to 30s like the liveness check. */
 var _profileLastCheck=0;
-function refreshAccountDetails(){
-  if(!ACCESS_TOKEN)return;
+function refreshAccountDetails(force){
+  if(!ACCESS_TOKEN)return Promise.resolve();
   var now=Date.now();
-  if(now-_profileLastCheck<30000)return;
+  if(!force&&now-_profileLastCheck<30000)return Promise.resolve();
   _profileLastCheck=now;
-  fetch(SUPA+'/auth/v1/user',{headers:authHeaders()})
+  return fetch(SUPA+'/auth/v1/user',{headers:authHeaders()})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(u){
-      if(!u||!u.user_metadata||!SESSION||!SESSION.user)return;
-      SESSION.user.user_metadata=u.user_metadata;
-      applyHeroName();applyCompanyBrand();applyHomeHeader();applyOccasions();loadMyDetails();
+      if(!u||!SESSION||!SESSION.user)return;
+      if(u.user_metadata)SESSION.user.user_metadata=u.user_metadata;
+      if(u.app_metadata)SESSION.user.app_metadata=u.app_metadata;
+      applyHeroName();applyCompanyBrand();applyHomeHeader();applyOccasions();loadMyDetails();renderBillingActions();
     })
     .catch(function(){});
 }

@@ -23,7 +23,7 @@ AI prompt library and text expander. Free team sharing and dynamic snippets with
 ## Full Description (paste into "Detailed description")
 
 ```
-Fibonax is a free AI productivity extension that turns your best text into a shortcut. Store snippets, AI prompts, and calculation templates in one shared library, then expand any of them with a short trigger inside any text field on any website: Gmail, Outlook, Slack, Notion, WhatsApp Web, ChatGPT, Claude, your CRM, or your booking platform.
+Fibonax is an AI productivity extension with a free daily allowance and free team sharing that turns your best text into a shortcut. Store snippets, AI prompts, and calculation templates in one shared library, then expand any of them with a short trigger inside any text field on any website: Gmail, Outlook, Slack, Notion, WhatsApp Web, ChatGPT, Claude, your CRM, or your booking platform. Start free every day (15 snippets, 10 prompts, and 5 Brains), and add one-time FiboTokens or the unlimited Pro monthly plan only when you need more.
 
 Teams lose hours every week retyping the same quotes, replies, and AI prompts, then lose consistency when everyone keeps a private copy. Fibonax gives your whole team one source of truth and makes it available exactly where the typing happens.
 
@@ -174,7 +174,7 @@ Rules applied:
 
 | Claim in the copy | Implementation | Verdict |
 |---|---|---|
-| Free team sharing, no per-seat pricing | No billing surface exists in the product; landing page states "No credit card required" | ✅ Accurate today |
+| Free team sharing, no per-seat pricing | Shared folders are included on Free, Pay as you go, and Pro; no per-seat fee for sharing | ✅ Accurate today (revised 2026-12-26 for FiboTokens/Pro launch) |
 | Whole team or specific teammates, View / Edit / Owner | `FolderShareModal.tsx`, `PermissionLevel = view \| edit \| owner` | ✅ |
 | Folder is the permission boundary | `folderShares.ts`; snippets, prompts, formulas inherit folder access | ✅ |
 | Enforced server side | Phase B RLS (`app.can_read_folder` / `can_write_folder`), extension reads `accessible_snippets()` | ✅ |

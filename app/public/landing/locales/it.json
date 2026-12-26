@@ -1092,8 +1092,8 @@
       "count": 1
     },
     {
-      "find": "What changes on January 1, 2027?",
-      "replace": "Cosa cambia dal 1° gennaio 2027?",
+      "find": "<span data-before-packs-open>What changes on January 1, 2027?</span><span data-after-packs-open hidden>How pricing works</span>",
+      "replace": "<span data-before-packs-open>Cosa cambia dal 1° gennaio 2027?</span><span data-after-packs-open hidden>Come funzionano i prezzi</span>",
       "count": 1
     },
     {
@@ -1102,8 +1102,8 @@
       "count": 1
     },
     {
-      "find": "<strong>Your free daily allowance stays free, for life.</strong> Daily free allowances and FiboToken packs start on January 1, 2027, and Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.",
-      "replace": "<strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027, mentre l'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
+      "find": "<strong>Your free daily allowance stays free, for life.</strong> <span data-before-packs-open>Daily free allowances and FiboToken packs start on January 1, 2027. </span>Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.",
+      "replace": "<strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> <span data-before-packs-open>Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027. </span>L'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
       "count": 1
     },
     {
@@ -1604,8 +1604,8 @@
       "count": 2
     },
     {
-      "find": "Packs open on January 1, 2027. Founding Members get <span",
-      "replace": "I pacchetti aprono il 1º gennaio 2027. I Founding Member hanno il <span",
+      "find": "<span data-before-packs-open>Packs open on January 1, 2027. </span>Founding Members get <span",
+      "replace": "<span data-before-packs-open>I pacchetti aprono il 1º gennaio 2027. </span>I Founding Member hanno il <span",
       "count": 1
     },
     {
@@ -1744,8 +1744,8 @@
       "count": 1
     },
     {
-      "find": "All prices include VAT. The monthly plan is open now. Packs open on January 1, 2027. The free allowance applies today.",
-      "replace": "Tutti i prezzi sono IVA inclusa. Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. La quota gratuita vale da oggi.",
+      "find": "All prices include VAT. <span data-before-packs-open>The monthly plan is open now. Packs open on January 1, 2027. </span><span data-after-packs-open hidden>FiboToken packs and the monthly plan are open now. </span>The free allowance applies today.",
+      "replace": "Tutti i prezzi sono IVA inclusa. <span data-before-packs-open>Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. </span><span data-after-packs-open hidden>I pacchetti di FiboToken e il piano mensile sono aperti adesso. </span>La quota gratuita vale da oggi.",
       "count": 1
     },
     {
@@ -2099,8 +2099,8 @@
       "count": 1
     },
     {
-      "find": "Balance and history in your account",
-      "replace": "Saldo e cronologia nel tuo account",
+      "find": "Balance and daily uses left in your account",
+      "replace": "Saldo e usi gratuiti rimasti oggi nel tuo account",
       "count": 1
     },
     {
@@ -2234,8 +2234,8 @@
       "count": 1
     },
     {
-      "find": "Your balance and every use are listed in your account, so you always know what you have left and what it went on.",
-      "replace": "Saldo e ogni uso sono elencati nel tuo account, così sai sempre quanto ti resta e per cosa è andato.",
+      "find": "Your balance and today’s free uses left are shown in your account, so you always know where you stand.",
+      "replace": "Il tuo saldo e gli usi gratuiti rimasti oggi sono mostrati nel tuo account, così sai sempre a che punto sei.",
       "count": 1
     },
     {

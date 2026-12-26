@@ -47,6 +47,7 @@ export const BILLING_TEXT = {
   proLate:
     'Payment received. Pro can take a minute to show. Reload this page if it is not on yet.',
   alreadySubscribed: 'You already have Pro. Use Manage billing to change it.',
+  paymentPastDue: 'Your last Pro payment did not go through. Use Manage billing to update your card.',
   unavailable: 'Payments are not available right now. Try again later.',
   failed: 'Could not open the payment page. Nothing was charged. Try again.',
   noCustomer: 'There is nothing to manage yet.',
@@ -105,6 +106,7 @@ export function readBillingReturn(params: URLSearchParams): BillingReturn | null
 /** The sentence for a Stripe error code from start-payment or billing-portal. */
 export function billingErrorMessage(code: string): string {
   if (code === 'already_subscribed') return BILLING_TEXT.alreadySubscribed;
+  if (code === 'payment_past_due') return BILLING_TEXT.paymentPastDue;
   if (code === 'payments_unavailable') return BILLING_TEXT.unavailable;
   if (code === 'no_customer') return BILLING_TEXT.noCustomer;
   return BILLING_TEXT.failed;

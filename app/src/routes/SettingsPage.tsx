@@ -48,12 +48,25 @@ export function SettingsPage() {
   const profile = useSettingsStore((s) => s.profile);
   const error = useSettingsStore((s) => s.error);
   const load = useSettingsStore((s) => s.load);
-  // ?tab=security opens straight on that section (the password reset link lands there).
-  const [params] = useSearchParams();
+  // ?tab=security or ?tab=billing opens straight on that section.
+  const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
   const [section, setSection] = useState<SectionKey>(
     () => SECTION_OPTIONS.find((o) => o.value === requested)?.value ?? 'account',
   );
+
+  useEffect(() => {
+    const match = SECTION_OPTIONS.find((o) => o.value === requested)?.value ?? 'account';
+    setSection(match);
+  }, [requested]);
+
+  function selectSection(next: SectionKey) {
+    setSection(next);
+    const updated = new URLSearchParams(params);
+    if (next === 'account') updated.delete('tab');
+    else updated.set('tab', next);
+    setParams(updated, { replace: true });
+  }
 
   useEffect(() => {
     if (!profile) {
@@ -72,7 +85,7 @@ export function SettingsPage() {
             className="shrink-0 [&>button]:whitespace-nowrap"
             options={SECTION_OPTIONS}
             value={section}
-            onChange={setSection}
+            onChange={selectSection}
           />
         }
       />

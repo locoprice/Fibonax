@@ -2085,9 +2085,9 @@ body.cm-locked{overflow:hidden}
           <noscript>Attiva JavaScript per vedere il conto alla rovescia. La scadenza indicata resta valida.</noscript>
         </div>
         <div class="pa-policy">
-          <h3>Cosa cambia dal 1° gennaio 2027?</h3>
+          <h3><span data-before-packs-open>Cosa cambia dal 1° gennaio 2027?</span><span data-after-packs-open hidden>Come funzionano i prezzi</span></h3>
           <div>
-            <p data-pa-expired="I Founding Member tengono la quota giornaliera gratuita a vita. Ogni account ha una quota gratuita ogni giorno; oltre quella, acquista FiboToken una sola volta o scegli il piano mensile illimitato."><strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027, mentre l'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.</p>
+            <p data-pa-expired="I Founding Member tengono la quota giornaliera gratuita a vita. Ogni account ha una quota gratuita ogni giorno; oltre quella, acquista FiboToken una sola volta o scegli il piano mensile illimitato."><strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> <span data-before-packs-open>Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027. </span>L'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.</p>
             <p class="pa-terms"><strong>Consulta la pagina dei prezzi per quote e tariffe.</strong></p>
             <div class="pa-rate"><button type="button" class="rate-pill" data-rate-open aria-haspopup="dialog"><span class="rate-pill-sum">1 FiboToken = <span class="rate-pill-value" data-rate="rate">€0,01</span></span><span class="rate-pill-chip"><span aria-hidden="true">↕</span> Tasso variabile</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span class="rate-sr">Mostra i dettagli del tasso di cambio</span></button></div>
           </div>
@@ -2743,7 +2743,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.179.5';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.180.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.
@@ -2769,10 +2769,13 @@ body.cm-locked{overflow:hidden}
   var opener=null;
 
   // Packs have a first day on sale. From that day in Italy (UTC+01:00 in
-  // winter) the line announcing it goes.
+  // winter) the pre-launch notices swap over.
   var packs=document.getElementById('rd-packs');
   var day=packs&&packs.querySelector('[data-iso]');
-  if(day&&Date.now()>=Date.parse(day.getAttribute('data-iso')+'T00:00:00+01:00'))packs.hidden=true;
+  var packsOpen=!!(day&&Date.now()>=Date.parse(day.getAttribute('data-iso')+'T00:00:00+01:00'));
+  if(packsOpen)packs.hidden=true;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-before-packs-open]'),function(el){el.hidden=packsOpen;});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-after-packs-open]'),function(el){el.hidden=!packsOpen;});
 
   function isOpen(){return backdrop.classList.contains('rd-open');}
   function setOpen(open){

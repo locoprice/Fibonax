@@ -137,7 +137,7 @@ export function PlanBillingPanel() {
           </div>
         ) : null}
 
-        {BILLING_OPEN && (view.isPro || view.hasCustomer) ? (
+        {BILLING_OPEN && view.hasCustomer ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <p className="min-w-0 text-sm text-ink-muted">{BILLING_TEXT.manageHelp}</p>
             <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void go('portal')}>

@@ -172,10 +172,9 @@
 
   /**
    * The words of the window shown when a use cannot go ahead
-   * (SBFillFormUI.usesDialog). `phone`: Pro is bought on the dashboard, which
-   * a phone cannot open, so the second button only closes the window.
+   * (SBFillFormUI.usesDialog). Keep the optional `phone` parameter for callers.
    */
-  function notice(blocked, phone) {
+  function notice(blocked, _phone) {
     var many = LABEL[blocked.kind];
     var none = blocked.balance === 0;
     return {
@@ -183,10 +182,9 @@
       text: (none
         ? 'You have used your ' + blocked.free + ' free ' + many + ' for today, and you have no FiboTokens left.'
         : 'This needs ' + blocked.needed + ' FiboTokens and you have ' + blocked.balance + '.') +
-        ' Your free uses come back tomorrow. To keep going now, buy FiboTokens' +
-        (phone ? '. Pro has no limit: get it on a computer at app.fibonax.com.' : ' or get Pro, which has no limit.'),
+        ' Your free uses come back tomorrow. To keep going now, buy FiboTokens or get Pro, which has no limit.',
       buy: 'Buy FiboTokens',
-      pro: phone ? 'Not now' : 'Get Pro'
+      pro: 'Get Pro'
     };
   }
 

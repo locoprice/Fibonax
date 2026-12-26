@@ -251,7 +251,7 @@ describe('asking before a use', () => {
     expect(await ask(w)).toBe('late');
   });
 
-  it('uses the same plain words everywhere, and the phone sends no one to a page it cannot open', () => {
+  it('uses the same plain words everywhere, including on the phone where My Account offers Get Pro', () => {
     const blocked = { ok: false, kind: 'brain' as const, free: 5, balance: 0, needed: 1 };
     expect(uses.notice(blocked)).toEqual({
       title: 'Today’s free Brains are used up',
@@ -259,7 +259,7 @@ describe('asking before a use', () => {
       buy: 'Buy FiboTokens',
       pro: 'Get Pro',
     });
-    expect(uses.notice(blocked, true).pro).toBe('Not now');
+    expect(uses.notice(blocked, true).pro).toBe('Get Pro');
     expect(uses.notice({ ...blocked, balance: 1, needed: 3 }).title).toBe('Not enough FiboTokens');
   });
 });

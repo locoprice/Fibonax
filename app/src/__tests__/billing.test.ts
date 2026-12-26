@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   allLookupKeys,
+  chargeInvoiceId,
   formEncode,
   invoiceSubscription,
   isFoundingMember,
@@ -9,12 +10,14 @@ import {
   LIVE_SUBSCRIPTION_STATUSES,
   packAmountsCents,
   packTokens,
+  PAST_DUE_SUBSCRIPTION_STATUSES,
   priceLookupKey,
   proUntilFromInvoice,
   PRO_GRACE_DAYS,
   refundTokens,
   returnUrl,
   RETURN_PAGES,
+  validatePaidPackSession,
   verifyStripeSignature,
 } from '../../../services/supabase/functions/_shared/billing';
 
@@ -161,5 +164,84 @@ describe('subscriptions cancelled when an account is deleted', () => {
     for (const status of ['canceled', 'incomplete_expired', 'incomplete']) {
       expect(LIVE_SUBSCRIPTION_STATUSES).not.toContain(status);
     }
+  });
+});
+
+describe('PAST_DUE_SUBSCRIPTION_STATUSES', () => {
+  it('includes past_due and unpaid and excludes active', () => {
+    expect(PAST_DUE_SUBSCRIPTION_STATUSES).toContain('past_due');
+    expect(PAST_DUE_SUBSCRIPTION_STATUSES).toContain('unpaid');
+    expect(PAST_DUE_SUBSCRIPTION_STATUSES).not.toContain('active');
+  });
+});
+
+describe('chargeInvoiceId', () => {
+  it('reads string id, expanded object id, and returns null when absent', () => {
+    expect(chargeInvoiceId({ invoice: 'in_1' })).toBe('in_1');
+    expect(chargeInvoiceId({ invoice: { id: 'in_2' } })).toBe('in_2');
+    expect(chargeInvoiceId({ invoice: null })).toBeNull();
+    expect(chargeInvoiceId({})).toBeNull();
+    expect(chargeInvoiceId(null)).toBeNull();
+  });
+});
+
+describe('validatePaidPackSession', () => {
+  const validSession = (overrides: Record<string, unknown> = {}, itemOverrides: Record<string, unknown> = {}, priceOverrides: Record<string, unknown> = {}) => ({
+    currency: 'eur',
+    amount_total: 2500,
+    line_items: {
+      data: [
+        {
+          quantity: 1,
+          price: {
+            lookup_key: 'fibotoken_pack25',
+            unit_amount: 2500,
+            ...priceOverrides,
+          },
+          ...itemOverrides,
+        },
+      ],
+    },
+    ...overrides,
+  });
+
+  it('accepts standard, founding, and EU B2B reverse-charge totals', () => {
+    expect(validatePaidPackSession(validSession(), 'pack25')).toEqual({ ok: true });
+    expect(
+      validatePaidPackSession(
+        validSession({ amount_total: 2000 }, {}, { lookup_key: 'fibotoken_pack25_founding', unit_amount: 2000 }),
+        'pack25',
+      ),
+    ).toEqual({ ok: true });
+    expect(validatePaidPackSession(validSession({ amount_total: 2049 }), 'pack25')).toEqual({ ok: true });
+  });
+
+  it('rejects non-pack plans, wrong currency, line items, quantity, lookup key, unit amount, and total bounds', () => {
+    expect(validatePaidPackSession(validSession(), 'pro').ok).toBe(false);
+    expect(validatePaidPackSession(validSession({ currency: 'usd' }), 'pack25').ok).toBe(false);
+    expect(validatePaidPackSession(validSession({ line_items: { data: [] } }), 'pack25').ok).toBe(false);
+    expect(
+      validatePaidPackSession(
+        validSession({
+          line_items: {
+            data: [
+              { quantity: 1, price: { lookup_key: 'fibotoken_pack25', unit_amount: 2500 } },
+              { quantity: 1, price: { lookup_key: 'fibotoken_pack25', unit_amount: 2500 } },
+            ],
+          },
+        }),
+        'pack25',
+      ).ok,
+    ).toBe(false);
+    expect(validatePaidPackSession(validSession({}, { quantity: 2 }), 'pack25').ok).toBe(false);
+    expect(
+      validatePaidPackSession(validSession({}, {}, { lookup_key: 'fibotoken_pack50' }), 'pack25').ok,
+    ).toBe(false);
+    expect(
+      validatePaidPackSession(validSession({}, {}, { unit_amount: 1999 }), 'pack25').ok,
+    ).toBe(false);
+    expect(validatePaidPackSession(validSession({ amount_total: 0 }), 'pack25').ok).toBe(false);
+    expect(validatePaidPackSession(validSession({ amount_total: -100 }), 'pack25').ok).toBe(false);
+    expect(validatePaidPackSession(validSession({ amount_total: 2501 }), 'pack25').ok).toBe(false);
   });
 });

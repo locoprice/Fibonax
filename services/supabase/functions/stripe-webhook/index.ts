@@ -10,33 +10,39 @@
 //   checkout.session.completed             a pack paid by card: credit its FiboTokens
 //   checkout.session.async_payment_succeeded  a pack paid by a slower method
 //   invoice.paid                           Pro paid for a month: extend Pro
-//   refund.created, refund.updated         a pack refunded: take its share back
+//   refund.created, refund.updated         a pack refunded: take its share back; a full Pro refund: revoke Pro
+//   charge.dispute.created                 a disputed pack: take its share back; a disputed Pro charge: revoke Pro
 // Any other event answers 200 and is ignored.
 //
 // Rules:
 // 1. Credited once. A purchase goes through fibotoken_credit keyed on the
-//    PaymentIntent id, a refund on the Refund id (20261118120000_fibotokens.sql),
-//    so Stripe's retries and repeated events change nothing.
+//    PaymentIntent id, a refund on the Refund id, a dispute on the Dispute id
+//    (20261118120000_fibotokens.sql), so Stripe's retries and repeated events
+//    change nothing.
 // 2. What a pack gives is read from billing.ts by the plan the payment page wrote,
-//    never from a number in the event.
-// 3. Pro only moves later (billing_extend_pro, 20261211120000_billing_stripe.sql).
-//    A cancelled subscription is not written: Pro lapses when pro_until passes.
-// 4. A failure to write answers 500, so Stripe tries again later.
+//    never from a number in the event, and verified against the expanded Price.
+// 3. Pro only moves later on paid invoices (billing_extend_pro,
+//    20261211120000_billing_stripe.sql). A cancelled subscription is not written:
+//    Pro lapses when pro_until passes. A full refund or dispute revokes Pro
+//    immediately (billing_revoke_pro, 20261226120000_billing_revoke_pro.sql).
+// 4. A failure to write or validate a paid session answers 500, so Stripe
+//    alerts the owners and tries again later.
 //
 // Environment secrets:
 //   STRIPE_WEBHOOK_SECRET   whsec_… shown by Stripe for this endpoint
-//   STRIPE_SECRET_KEY       to read a subscription or a PaymentIntent
+//   STRIPE_SECRET_KEY       to read a subscription, invoice, charge or PaymentIntent
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   injected
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 import {
+  chargeInvoiceId,
   idOf,
   invoiceSubscription,
   metadataUserId,
-  packAmountsCents,
   packTokens,
   proUntilFromInvoice,
   refundTokens,
+  validatePaidPackSession,
   verifyStripeSignature,
 } from '../_shared/billing.ts';
 import { stripe } from '../_shared/stripe.ts';
@@ -78,12 +84,66 @@ async function credit(user: string, tokens: number, reason: 'purchase' | 'refund
   return { status: 200, note: (data as { applied?: boolean } | null)?.applied ? reason : `${reason}_already_done` };
 }
 
+async function revokePro(userId: string, ref: string, reason: string): Promise<Outcome> {
+  const { error } = await db.rpc('billing_revoke_pro', { p_user: userId });
+  if (error?.message?.includes('no such account')) {
+    console.error(`stripe-webhook: ${reason} ${ref} names an account that no longer exists (${userId})`);
+    return { status: 200, note: 'account_gone' };
+  }
+  if (error) {
+    console.error(`stripe-webhook: billing_revoke_pro ${reason} ${ref} for ${userId} failed: ${error.message}`);
+    return { status: 500, note: 'pro_revoke_failed' };
+  }
+  return { status: 200, note: reason };
+}
+
+async function invoiceIdForPayment(charge: Obj | null, paymentIntent: string | null): Promise<string | null> {
+  const legacyInvoice = chargeInvoiceId(charge);
+  if (legacyInvoice) return legacyInvoice;
+  if (!paymentIntent) return null;
+  // Stripe 2025-03-31.basil+ (including 2026-08-26.dahlia) maps PaymentIntents to
+  // Invoices through /v1/invoice_payments instead of charge.invoice.
+  const list = await stripe.get<{ data?: Obj[] }>('/invoice_payments', {
+    payment: { type: 'payment_intent', payment_intent: paymentIntent },
+    limit: 1,
+  });
+  return idOf(list.data?.[0]?.invoice);
+}
+
+async function proUserFromPayment(
+  chargeId: string | null,
+  paymentIntent: string | null,
+): Promise<{ userId: string | null; amount: number }> {
+  let charge: Obj | null = null;
+  let amount = 0;
+  let pi = paymentIntent;
+  if (!pi && chargeId) {
+    charge = await stripe.get<Obj>(`/charges/${encodeURIComponent(chargeId)}`);
+    amount = typeof charge.amount === 'number' ? charge.amount : 0;
+    pi = idOf(charge.payment_intent);
+  }
+  const invoiceId = await invoiceIdForPayment(charge, pi);
+  if (!invoiceId) return { userId: null, amount };
+  const invoice = await stripe.get<Obj>(`/invoices/${encodeURIComponent(invoiceId)}`);
+  if (amount === 0 && typeof invoice.amount_paid === 'number') amount = invoice.amount_paid;
+  let { subscription, userId } = invoiceSubscription(invoice);
+  if (!subscription) return { userId: null, amount };
+  if (!userId) {
+    const sub = await stripe.get<Obj>(`/subscriptions/${encodeURIComponent(subscription)}`);
+    userId = metadataUserId(sub.metadata);
+  }
+  return { userId, amount };
+}
+
 async function packPaid(eventSession: Obj): Promise<Outcome> {
   const sessionId = idOf(eventSession.id);
   if (!sessionId) return { status: 200, note: 'unreadable_session' };
   // The event only says which session to look at: what is credited is read
-  // from Stripe now, so a late or repeated event cannot carry old state.
-  const session = await stripe.get<Obj>(`/checkout/sessions/${encodeURIComponent(sessionId)}`);
+  // from Stripe now, with line item prices expanded, so tax-inclusive EU B2B
+  // reverse charge is handled safely and stale event payloads are never trusted.
+  const session = await stripe.get<Obj>(`/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+    expand: ['line_items.data.price'],
+  });
   if (session.mode !== 'payment') return { status: 200, note: 'not_a_pack' };
   if (session.payment_status !== 'paid') return { status: 200, note: 'not_paid_yet' };
   const meta = (session.metadata ?? {}) as Obj;
@@ -92,11 +152,14 @@ async function packPaid(eventSession: Obj): Promise<Outcome> {
   const paymentIntent = idOf(session.payment_intent);
   if (!user || tokens === 0 || !paymentIntent) {
     console.error(`stripe-webhook: paid session ${sessionId} names no account, pack or payment`);
-    return { status: 200, note: 'unreadable_session' };
+    return { status: 500, note: 'unreadable_session' };
   }
-  if (!packAmountsCents(meta.plan).includes(Number(session.amount_total))) {
-    console.error(`stripe-webhook: session ${sessionId} paid ${String(session.amount_total)}, not a ${String(meta.plan)} price; nothing credited`);
-    return { status: 200, note: 'amount_mismatch' };
+  const valid = validatePaidPackSession(session, meta.plan);
+  if (!valid.ok) {
+    console.error(
+      `stripe-webhook: paid session ${sessionId} (${String(meta.plan)}) failed validation: ${valid.reason}, total=${String(session.amount_total)}, currency=${String(session.currency)}`,
+    );
+    return { status: 500, note: valid.reason };
   }
   return credit(user, tokens, 'purchase', paymentIntent, `Stripe ${String(meta.plan)} ${sessionId}`);
 }
@@ -129,18 +192,60 @@ async function proPaid(eventInvoice: Obj): Promise<Outcome> {
   return { status: 200, note: 'pro' };
 }
 
-async function packRefunded(refund: Obj): Promise<Outcome> {
+async function handleRefund(refund: Obj): Promise<Outcome> {
   if (refund.status !== 'succeeded') return { status: 200, note: 'refund_not_final' };
   const paymentIntent = idOf(refund.payment_intent);
+  const chargeId = idOf(refund.charge);
   const refundId = idOf(refund.id);
-  if (!paymentIntent || !refundId) return { status: 200, note: 'not_a_pack' };
-  const intent = await stripe.get<Obj>(`/payment_intents/${encodeURIComponent(paymentIntent)}`);
-  const meta = (intent.metadata ?? {}) as Obj;
-  const user = metadataUserId(meta);
-  const paid = typeof intent.amount_received === 'number' ? intent.amount_received : 0;
-  const tokens = refundTokens(packTokens(meta.plan), Number(refund.amount), paid);
-  if (!user || tokens === 0) return { status: 200, note: 'not_a_pack' };
-  return credit(user, tokens, 'refund', refundId, `Stripe refund of ${paymentIntent}`);
+  if (!refundId) return { status: 200, note: 'unreadable_refund' };
+
+  if (paymentIntent) {
+    const intent = await stripe.get<Obj>(`/payment_intents/${encodeURIComponent(paymentIntent)}`);
+    const meta = (intent.metadata ?? {}) as Obj;
+    const user = metadataUserId(meta);
+    const paid = typeof intent.amount_received === 'number' ? intent.amount_received : 0;
+    const tokens = refundTokens(packTokens(meta.plan), Number(refund.amount), paid);
+    if (user && tokens > 0) {
+      return credit(user, tokens, 'refund', refundId, `Stripe refund of ${paymentIntent}`);
+    }
+  }
+
+  if (chargeId || paymentIntent) {
+    const { userId, amount } = await proUserFromPayment(chargeId, paymentIntent);
+    if (userId && amount > 0 && Number(refund.amount) >= amount) {
+      return revokePro(userId, refundId, 'pro_refunded');
+    }
+  }
+
+  return { status: 200, note: 'not_handled_refund' };
+}
+
+async function handleDispute(dispute: Obj): Promise<Outcome> {
+  const disputeId = idOf(dispute.id);
+  const paymentIntent = idOf(dispute.payment_intent);
+  const chargeId = idOf(dispute.charge);
+  if (!disputeId) return { status: 200, note: 'unreadable_dispute' };
+
+  if (paymentIntent) {
+    const intent = await stripe.get<Obj>(`/payment_intents/${encodeURIComponent(paymentIntent)}`);
+    const meta = (intent.metadata ?? {}) as Obj;
+    const user = metadataUserId(meta);
+    const paid = typeof intent.amount_received === 'number' ? intent.amount_received : 0;
+    const disputed = typeof dispute.amount === 'number' ? dispute.amount : paid;
+    const tokens = refundTokens(packTokens(meta.plan), disputed, paid);
+    if (user && tokens > 0) {
+      return credit(user, tokens, 'refund', disputeId, `Stripe dispute of ${paymentIntent}`);
+    }
+  }
+
+  if (chargeId || paymentIntent) {
+    const { userId } = await proUserFromPayment(chargeId, paymentIntent);
+    if (userId) {
+      return revokePro(userId, disputeId, 'pro_disputed');
+    }
+  }
+
+  return { status: 200, note: 'not_handled_dispute' };
 }
 
 Deno.serve(async (req: Request) => {
@@ -176,7 +281,9 @@ Deno.serve(async (req: Request) => {
         return reply(await proPaid(object));
       case 'refund.created':
       case 'refund.updated':
-        return reply(await packRefunded(object));
+        return reply(await handleRefund(object));
+      case 'charge.dispute.created':
+        return reply(await handleDispute(object));
       default:
         return reply({ status: 200, note: 'ignored' });
     }

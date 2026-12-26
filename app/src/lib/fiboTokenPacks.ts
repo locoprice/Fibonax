@@ -43,6 +43,7 @@ export const FIBOTOKEN_TEXT = {
   footer: 'Prices include VAT. FiboTokens never expire.',
   opening: 'Opening…',
   waiting: 'Payment received. Your FiboTokens are added within a minute.',
+  added: 'Your FiboTokens have been added. Thank you!',
   failed: 'Could not open the payment page. Nothing was charged. Try again.',
   unavailable: 'Payments are not available right now. Try again later.',
 } as const;
