@@ -451,6 +451,14 @@ No crown, no gold: the brand azure carries the meaning, and the word Pro says it
 | Founding Member | Founding price, the full price struck through in 12 px `ink-subtle`, and a "Founding Member price" line in `primary` |
 | Notes | "FiboToken packs go on sale on …" until `packsFrom`; footer "Prices include VAT. FiboTokens never expire." in 12 px `ink-subtle` |
 | Phone | Same order inside My Account: balance row (22 px number), three 48 px pack rows (`--border`, 12 px radius, `--primary-lt` on press), founding line, notes |
+| Free uses left | "Free uses left today: 12 snippets, 10 prompts, 5 Brains." under the balance, 12 px `ink-subtle`. Hidden on Pro and until counting starts |
+
+### Free uses used up (2026-12)
+
+Shown when a use needs a FiboToken and there is none. The words come from `notice()` in `extension/shared/token-use.js` on every surface.
+
+- **Extension and phone:** the frame of the unfinished-text warning (`#ff-unf`, `openWindow()` in `extension/shared/fill-form-ui.js`) with the class `ff-uses`: a coins icon in `azure` on `azure-bg` instead of the amber warning, because nothing is wrong. **Buy FiboTokens** is the primary button and holds the focus. The second button is **Get Pro**, or **Not now** on the phone, where Pro cannot be bought. Below 480 px the buttons stack, full width.
+- **Dashboard:** a `primary-light` band above the footer of the prompt's Use window, `role="alert"`: title 14 px semibold `ink`, text 14 px `ink-muted`, the same two actions, 44 px tall.
 
 ## Surface-specific rules (v1.1)
 

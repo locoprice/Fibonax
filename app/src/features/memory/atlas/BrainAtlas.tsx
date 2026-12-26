@@ -379,7 +379,7 @@ export function BrainAtlas({ brains, itemsLoading }: BrainAtlasProps): ReactElem
             <Button
               variant="ghost"
               size="sm"
-              className={cn('absolute right-3 top-3 bg-card', FOCUS_RING)}
+              className={cn('absolute right-3 top-3 border border-line/80 bg-card/85 backdrop-blur-sm', FOCUS_RING)}
               aria-label={running ? 'Pause the orbits' : 'Play the orbits'}
               onClick={() => setRunning((on) => !on)}
             >
@@ -393,7 +393,7 @@ export function BrainAtlas({ brains, itemsLoading }: BrainAtlasProps): ReactElem
         )}
         {tip && tipName !== undefined ? (
           <div
-            className="pointer-events-none absolute z-10 flex max-w-[232px] -translate-x-1/2 -translate-y-[calc(100%+14px)] items-baseline gap-1.5 rounded-[6px] border border-line bg-card px-2 py-1 text-[11px] text-ink"
+            className="pointer-events-none absolute z-10 flex max-w-[232px] -translate-x-1/2 -translate-y-[calc(100%+14px)] items-baseline gap-1.5 rounded-[8px] border border-line bg-card/90 px-2.5 py-1 text-[11px] text-ink shadow-sm backdrop-blur-md"
             style={{ left: `clamp(120px, ${tip.x}px, calc(100% - 120px))`, top: tip.y }}
           >
             <span className="min-w-0 truncate" translate="no">

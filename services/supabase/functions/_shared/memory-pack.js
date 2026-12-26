@@ -291,6 +291,16 @@
   }
 
   /**
+   * Did a Brain go into this finished prompt? `written` is the prompt with its
+   * tokens, `finished` what resolvePromptBrains made of it. A Brain handed out
+   * is a Brain use; one left out is not.
+   */
+  function brainWentIn(written, finished) {
+    return promptBrainRefs(written).length > 0 &&
+      /^Source material(?: from "[^\n]*")?\. Base your answer on it, and say so/m.test(String(finished == null ? '' : finished));
+  }
+
+  /**
    * The prompt with every Brain token replaced. `lookup` maps a Brain id to
    * { name, items: [{name, body}] } when the Brain was read, or to
    * { name, reason } when it was not. An id the lookup does not know gets
@@ -726,6 +736,7 @@
     promptBrainRefs: promptBrainRefs,
     formatBrainBlock: formatBrainBlock,
     brainLeadLine: brainLeadLine,
+    brainWentIn: brainWentIn,
     brainUnavailableLine: brainUnavailableLine,
     resolvePromptBrains: resolvePromptBrains,
     promptBrainGaps: promptBrainGaps,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Check, Copy, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +13,7 @@ import {
   type ResolvedPrompt,
 } from '@/lib/promptBrain';
 import { applyInteractiveSteps, loadInteractiveSteps } from '@/lib/interactiveSteps';
+import { ifUsesAllowed, recordUses, startTokenUse, type UseKind, type UsesNotice } from '@/lib/tokenUse';
 import { UsageDescription } from '@/components/shared/UsageDescription';
 
 /** Why a Brain the prompt names is not in the text, in plain words. */
@@ -40,6 +42,9 @@ export function PromptPreviewModal() {
   // (lib/interactiveSteps). Read again on every open so the latest choice shows.
   const [stepsOn, setStepsOn] = useState(false);
   const timerRef = useRef<number | null>(null);
+  // One opening of the Use window is one use, however often Copy is clicked.
+  const countedRef = useRef(false);
+  const [usesNotice, setUsesNotice] = useState<UsesNotice | null>(null);
 
   const prompt = promptPreviewId
     ? (prompts.find((p) => p.id === promptPreviewId) ?? null)
@@ -112,6 +117,15 @@ export function PromptPreviewModal() {
   }, [isOpen]);
 
   useEffect(() => {
+    void startTokenUse();
+  }, []);
+
+  useEffect(() => {
+    countedRef.current = false;
+    setUsesNotice(null);
+  }, [promptPreviewId]);
+
+  useEffect(() => {
     setCopied(false);
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -125,10 +139,25 @@ export function PromptPreviewModal() {
     }
   }
 
-  async function handleCopy() {
+  // A draft is still being written, so copying it is not a use.
+  function handleCopy() {
     if (!canCopy) return;
+    if (isDraftMode || countedRef.current) {
+      void copyOutput([]);
+      return;
+    }
+    const kinds: UseKind[] = refs.length > unavailable.length ? ['prompt', 'brain'] : ['prompt'];
+    ifUsesAllowed(kinds, () => void copyOutput(kinds), setUsesNotice);
+  }
+
+  async function copyOutput(kinds: UseKind[]) {
     try {
       await navigator.clipboard.writeText(output);
+      setUsesNotice(null);
+      if (kinds.length > 0) {
+        countedRef.current = true;
+        void recordUses(kinds);
+      }
       setCopied(true);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => setCopied(false), 1800);
@@ -183,6 +212,27 @@ export function PromptPreviewModal() {
             </p>
           )}
         </div>
+
+        {usesNotice && (
+          <div role="alert" className="-mb-4 border-t border-line bg-primary-light px-6 py-4">
+            <p className="text-sm font-semibold text-ink">{usesNotice.title}</p>
+            <p className="mt-1 text-sm text-ink-muted">{usesNotice.text}</p>
+            <Link
+              to="/settings?tab=billing"
+              onClick={() => handleOpenChange(false)}
+              className="mt-3 inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              {usesNotice.buy}
+            </Link>
+            <Link
+              to="/settings?tab=billing"
+              onClick={() => handleOpenChange(false)}
+              className="ml-2 inline-flex min-h-11 items-center rounded-[10px] px-4 text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {usesNotice.pro}
+            </Link>
+          </div>
+        )}
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">

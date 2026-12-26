@@ -909,11 +909,11 @@ function runFormInsertionCases() {
     }
   }
   runSpanCases();
-  // selectTriggerItem feeds the picker's own tally into the same deletion, so it
+  // _insertPicked feeds the picker's own tally into the same deletion, so it
   // must correct it too — an untested call site is how the residue came back.
-  const pickerFn = CONTENT_SRC.slice(CONTENT_SRC.indexOf('function selectTriggerItem('));
+  const pickerFn = CONTENT_SRC.slice(CONTENT_SRC.indexOf('function _insertPicked('));
   if (!pickerFn.slice(0, pickerFn.indexOf('\nfunction ')).includes('_fieldTriggerSpan(el, dLen)')) {
-    fail('selectTriggerItem no longer corrects the picker delete span against the field.\n' +
+    fail('_insertPicked no longer corrects the picker delete span against the field.\n' +
       '  Confirming from the suggestion menu would clip the wrong characters and\n' +
       '  leave part of the trigger in the message.');
   }

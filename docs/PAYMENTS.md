@@ -81,5 +81,6 @@ The live Stripe account opened in December 2026. Live: the same 4 products and 7
 ## Still open
 
 - FiboToken Buy window: built 2026-12 (dashboard `features/settings/FiboTokenPanel.tsx` beside Your plan; phone My Account). Balance from `fibotoken_status`, packs through `start-payment`, buttons enabled from `packsFrom` (2027-01-01 Italian time) in `app/src/config/fiboTokenRate.json`. The popup shows no plan or balance and has no Buy window. The phone needs `start-payment` redeployed with `RETURN_PAGES.mobile` = `https://app.fibonax.com/mobile/` (was `fibonax.com/mobile/`, a different address from the phone page's sign-in).
-- Every surface calling `fibotoken_spend` (counting on uses from January 1).
+- ~~Every surface calling `fibotoken_spend`.~~ Built 2026-12. `extension/shared/token-use.js` decides from the last count the device knows, queues the use and sends it in the background; the server stays the judge. One prompt is one prompt use, and the Brain text handed out with it, or in one Context insert, is one Brain use. The built-in prompts are not counted. An insert that is undone is not counted. `scripts/sync-token-use.js --check` pins every way out to asking and counting. The extension needs a Chrome Web Store release before January 1: a version without this code does not count.
+- Asking people on an old extension version to update before expanding (Valentina, 2026-11-18): not built.
 - Refer a friend (`20261118130000_referrals.sql`) can be applied once Pro is paid through Stripe.
