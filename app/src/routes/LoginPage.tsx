@@ -253,9 +253,18 @@ export function LoginPage() {
           {/* ── Choose a method: email link or password ────────────────── */}
           {(view === 'email' || view === 'password') && (
             <div className="space-y-5">
-              <h1 className="text-[26px] font-bold tracking-tight text-ink">
-                Welcome back
-              </h1>
+              <div className="space-y-1.5">
+                <h1 className="text-[26px] font-bold tracking-tight text-ink">
+                  Welcome back
+                </h1>
+                {/* The phone page sends signed-out visitors here with ?next=/mobile/:
+                    say where they are going, so the sign-in does not feel like a wall. */}
+                {safeNextPath(next).startsWith('/mobile') && (
+                  <p className="text-sm text-ink-muted">
+                    Sign in to use Fibonax on your phone. There is no app to download.
+                  </p>
+                )}
+              </div>
 
               <AuthMethodTabs value={view} onChange={goTo} disabled={loading} />
 
