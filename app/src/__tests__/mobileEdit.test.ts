@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { brainToken } from '@/lib/promptBrain';
 import { assembleBlocks, type AssemblableBlock } from '@/lib/promptUtils';
+import { loadStepsModule } from './phoneSteps';
 
 // The phone's edit window keeps its own copy of two rules, because the page
 // cannot load the dashboard's code: how a prompt's text is built from its
@@ -13,7 +14,7 @@ const html = readFileSync(resolve(process.cwd(), 'public/mobile/index.html'), 'u
 const source = html.slice(html.indexOf('var EDIT_TOKEN='), html.indexOf('function renderEditFolderRow('));
 const api = runInNewContext(
   source + ';({editAssembleBlocks, editRemovedChips, editWithout, editChipLabel, editPromptBlocks})',
-  { SBMemoryPack: { brainToken }, document: {} },
+  { SBMemoryPack: { brainToken }, SBInteractiveSteps: loadStepsModule(), document: {} },
 ) as {
   editAssembleBlocks: (blocks: AssemblableBlock[], ask: boolean, temperature?: number | string | null) => string;
   editRemovedChips: (before: string, after: string) => string[];
@@ -47,6 +48,18 @@ describe('phone edit window', () => {
     // A numeric column can arrive as text.
     expect(api.editAssembleBlocks(blocks, false, '0.9')).toBe(assembleBlocks(blocks, { temperature: 0.9 }));
     expect(api.editAssembleBlocks([{ type: 'role', content: ' ', enabled: true }], true, 0.5)).toBe('');
+  });
+
+  it("writes the prompt's own Interactive Steps as the dashboard does", () => {
+    const lists = [[], [{ text: ' Draft\n it ', then: 'choose' }, { text: '', then: 'go' }, { text: 'Tidy it', then: 'go' }]] as const;
+    for (const on of [true, false]) {
+      for (const list of lists) {
+        const stepped = blocks.map((b) => (b.type === 'objective' ? { ...b, steps: { on, list: [...list] } } : b));
+        expect(api.editAssembleBlocks(stepped, true, 0.5)).toBe(
+          assembleBlocks(stepped, { askUserQuestions: true, temperature: 0.5, interactiveSteps: true }),
+        );
+      }
+    }
   });
 
   it('leaves a prompt with a part it does not know to the dashboard', () => {

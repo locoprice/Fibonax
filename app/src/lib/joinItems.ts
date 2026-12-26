@@ -1,5 +1,7 @@
 import { uniqueToken } from '@/lib/aiDraft';
+import { stepsOf } from '@/lib/interactiveSteps';
 import { questionsOf, withQuestions } from '@/lib/promptQuestions';
+import { withSteps } from '@/lib/promptSteps';
 import { rowBodies } from '@/lib/snippetBodies';
 import type { Prompt, PromptBlock, PromptBlockType, Snippet } from '@/types/database';
 import type { SnippetFormValues } from '@/types/schemas';
@@ -80,7 +82,8 @@ function textOf(p: Prompt, type: PromptBlockType): string {
  * prompt's. Context, examples and constraints are each kept once, in order, and
  * the first Brain a Context block carries stays on it. "Ask questions first"
  * is on when any of them asked, with the own questions of those that did, each
- * once, and the temperature is the first one set.
+ * once, and the temperature is the first one set. Interactive Steps works the
+ * same way: on when any of them had it on, with those prompts' steps in order.
  */
 export function joinPrompts(parts: readonly Prompt[]): PromptSeed {
   const first = parts[0];
@@ -121,9 +124,14 @@ export function joinPrompts(parts: readonly Prompt[]): PromptSeed {
   const asking = parts.filter((p) => p.ask_user_questions);
   const questions = [...new Set(asking.flatMap((p) => questionsOf(p.blocks)))];
 
+  const stepped = parts.map((p) => stepsOf(p.blocks)).filter((s) => s.on);
+
   return {
     name: joinedName(parts.map((p) => p.name)),
-    blocks: withQuestions(blocks, questions),
+    blocks: withSteps(withQuestions(blocks, questions), {
+      on: stepped.length > 0,
+      list: stepped.flatMap((s) => s.list),
+    }),
     folder_id: first && first.organization_id === null ? first.folder_id : null,
     ask_user_questions: asking.length > 0,
     temperature: parts.map((p) => p.temperature).find((t) => t !== null) ?? null,

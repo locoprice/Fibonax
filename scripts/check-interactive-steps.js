@@ -60,6 +60,15 @@ check('an empty prompt stays empty', S.apply('', true), '');
 check('a blank prompt stays blank', S.apply('  \n', true), '  \n');
 check('missing text hands out nothing', S.apply(undefined, true), '');
 check('the block is never added twice', S.apply(WITH_BLOCK, true), WITH_BLOCK);
+const objective = (steps) => [{ type: 'role' }, { type: 'objective', steps }];
+const OWN = [{ text: ' Draft\n it ', then: 'choose' }, { text: ' ', then: 'go' }, { text: 'Trim it', then: 'later' }, { text: 'Check it', then: 'go' }];
+const OWN_SECTION = S.promptSection(objective({ on: true, list: OWN }));
+check('a prompt with its switch off writes no steps', S.promptSection(objective({ on: false, list: OWN })), '');
+check('a prompt with no steps of its own gets the standard block', S.promptSection(objective({ on: true, list: [] })), S.BLOCK);
+check('own steps are numbered in order',
+  OWN_SECTION.split('\n').filter((l) => /^\d/.test(l)), ['1. Draft it', '2. Trim it', '3. Check it']);
+check('own steps keep the setting for every prompt from adding a second block',
+  S.apply(PROMPT + '\n\n' + OWN_SECTION, true), PROMPT + '\n\n' + OWN_SECTION);
 check('only an explicit on counts',
   [true, 'true', false, 'false', undefined, null, 1, 'yes'].map(S.isOn),
   [true, true, false, false, false, false, false, false]);
@@ -305,9 +314,25 @@ async function main() {
     ['blank', '  \n', true],
     ['already carries the block', WITH_BLOCK, true],
     ['block after leading space', '  ' + WITH_BLOCK, true],
+    ['already carries steps of its own', PROMPT + '\n\n' + OWN_SECTION, true],
   ].forEach(([name, text, on]) => {
     check('dashboard: same text when ' + name, ts.applyInteractiveSteps(text, on), S.apply(text, on));
   });
+
+  [
+    ['no blocks', []],
+    ['no steps', objective(undefined)],
+    ['a stray value', objective('yes')],
+    ['stray entries', objective({ on: true, list: [null, 'x', { text: 3 }, { text: 'A' }] })],
+    ['switch off', objective({ on: false, list: OWN })],
+    ['an empty list', objective({ on: true, list: [] })],
+    ['own steps', objective({ on: true, list: OWN })],
+    ['a last step that stops', objective({ on: true, list: [{ text: 'A', then: 'go' }, { text: 'B', then: 'wait' }] })],
+  ].forEach(([name, blocks]) => {
+    check('dashboard: same steps section with ' + name, ts.promptStepsSection(blocks), S.promptSection(blocks));
+  });
+  check('mobile: the edit window rebuilds a prompt with its own steps',
+    fnSource(MOBILE_HTML, 'function editAssembleBlocks(', '').indexOf('SBInteractiveSteps.promptSection(blocks)') !== -1, true);
 
   const result = syncMobile(process.argv.includes('--write'));
   if (result === 'ok') console.log('  ok  mobile carries the current module');

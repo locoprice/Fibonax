@@ -1,7 +1,8 @@
 import { brainToken } from '@/lib/promptBrain';
+import { promptStepsSection } from '@/lib/interactiveSteps';
 import { questionsOf } from '@/lib/promptQuestions';
 import { temperatureSection } from '@/lib/promptTemperature';
-import type { PromptBlock, PromptBrainRef } from '@/types/database';
+import type { PromptBlock, PromptBrainRef, PromptSteps } from '@/types/database';
 
 /**
  * Closing section for a prompt with "Ask User Questions" on. It comes last so
@@ -33,6 +34,8 @@ export interface AssembleOptions {
   askUserQuestions?: boolean;
   /** The prompt's temperature (lib/promptTemperature.ts); null or missing adds nothing. */
   temperature?: number | null;
+  /** Add the prompt's own Interactive Steps when its switch is on (promptStepsSection). */
+  interactiveSteps?: boolean;
 }
 
 /** A block as the assembler reads it: a stored or edited block, Brain included. */
@@ -42,6 +45,7 @@ export interface AssemblableBlock {
   enabled: boolean;
   brain?: PromptBrainRef | null;
   questions?: string[];
+  steps?: PromptSteps;
 }
 
 /**
@@ -76,9 +80,14 @@ export function assembleBlocks(
   // An empty prompt stays empty: with no task written there is nothing to ask
   // about, and the editor's empty-draft states depend on ''.
   if (!assembled) return assembled;
-  // The answer style follows the task, and the questions stay last.
+  // The answer style follows the task, then the questions, then the steps they come before.
   const style = temperatureSection(options.temperature);
-  return [assembled, style, options.askUserQuestions ? askQuestionsSection(questionsOf(blocks)) : '']
+  return [
+    assembled,
+    style,
+    options.askUserQuestions ? askQuestionsSection(questionsOf(blocks)) : '',
+    options.interactiveSteps ? promptStepsSection(blocks) : '',
+  ]
     .filter((part) => part !== '')
     .join('\n\n');
 }
@@ -92,6 +101,8 @@ export interface StoredPromptBlock {
   brain?: PromptBrainRef | null;
   /** The person's own questions on the Objective block (lib/promptQuestions.ts), kept too. */
   questions?: string[];
+  /** The prompt's Interactive Steps on the Objective block (lib/interactiveSteps.ts), kept too. */
+  steps?: PromptSteps;
 }
 
 /**

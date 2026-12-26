@@ -38,8 +38,8 @@ export function PromptPreviewModal() {
   const prompts = usePromptStore((s) => s.prompts);
 
   const [copied, setCopied] = useState(false);
-  // Interactive Steps is switched in the prompt editor and kept by the browser
-  // (lib/interactiveSteps). Read again on every open so the latest choice shows.
+  // Interactive Steps for every prompt is switched in the prompt editor and kept
+  // by the browser (lib/interactiveSteps). Read again on every open so the latest choice shows.
   const [stepsOn, setStepsOn] = useState(false);
   const timerRef = useRef<number | null>(null);
   // One opening of the Use window is one use, however often Copy is clicked.
@@ -57,7 +57,11 @@ export function PromptPreviewModal() {
     ? (promptDraftContent ?? '')
     : prompt
       ? (prompt.blocks && prompt.blocks.length > 0
-          ? assembleBlocks(prompt.blocks, { askUserQuestions: prompt.ask_user_questions, temperature: prompt.temperature })
+          ? assembleBlocks(prompt.blocks, {
+              askUserQuestions: prompt.ask_user_questions,
+              temperature: prompt.temperature,
+              interactiveSteps: true,
+            })
           : prompt.content)
       : '';
 

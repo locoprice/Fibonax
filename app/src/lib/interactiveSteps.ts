@@ -1,6 +1,14 @@
+import type { PromptStep, PromptSteps } from '@/types/database';
+
 /**
- * "Interactive Steps": a device setting that starts a copied prompt with
- * instructions to work one step at a time and wait between steps.
+ * "Interactive Steps": the AI works one step at a time and waits in between.
+ * It is switched on in two places:
+ *
+ * - for one prompt, in the prompt editor, with steps of the person's own when
+ *   they want them. It is kept on the Objective block (`steps`) and written into
+ *   the prompt's text (promptStepsSection), so every surface hands it out.
+ * - for every prompt handed out by this browser, a device setting that puts
+ *   INTERACTIVE_STEPS_BLOCK before a prompt that has no steps of its own.
  *
  * The extension and mobile run extension/shared/interactive-steps.js. The
  * dashboard cannot load extension code, so this is its copy, and
@@ -27,14 +35,62 @@ export const INTERACTIVE_STEPS_BLOCK = [
   '</INTERACTIVE_STEPS>',
 ].join('\n');
 
+const THEN: Record<PromptStep['then'], string> = {
+  wait: 'Then stop and wait for my answer.',
+  choose: 'Give me 3 different versions of it, then stop and wait for me to choose one.',
+  go: 'Then go straight on to the next step.',
+};
+const THEN_LAST_GO = 'Then finish.';
+
+function readStep(raw: unknown): PromptStep | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { text, then } = raw as { text?: unknown; then?: unknown };
+  if (typeof text !== 'string') return null;
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line === '' ? null : { text: line, then: then === 'choose' || then === 'go' ? then : 'wait' };
+}
+
+/** The steps these blocks carry, cleaned: each on one line, blank ones left out. */
+export function stepsOf(blocks: readonly { type: string; steps?: unknown }[] | null): PromptSteps {
+  const stored = blocks?.find((b) => b.type === 'objective')?.steps;
+  if (typeof stored !== 'object' || stored === null) return { on: false, list: [] };
+  const { on, list } = stored as { on?: unknown; list?: unknown };
+  return {
+    on: on === true,
+    list: Array.isArray(list)
+      ? (list as unknown[]).map(readStep).filter((s): s is PromptStep => s !== null)
+      : [],
+  };
+}
+
+/** What a prompt's own switch writes into its text: '' while it is off. */
+export function promptStepsSection(blocks: readonly { type: string; steps?: unknown }[]): string {
+  const { on, list } = stepsOf(blocks);
+  if (!on) return '';
+  if (list.length === 0) return INTERACTIVE_STEPS_BLOCK;
+  return [
+    OPEN,
+    'Work through this task with me in these steps, in this order:',
+    ...list.flatMap((step, i) => [
+      `${i + 1}. ${step.text}`,
+      `   ${i === list.length - 1 && step.then === 'go' ? THEN_LAST_GO : THEN[step.then]}`,
+    ]),
+    'Show the result of each step. When a step tells you to stop, end your reply there.',
+    'Apply any change I ask for before you go on.',
+    'After the last step, give me the complete final result in one piece.',
+    'If this prompt also asks you to ask me clarifying questions, ask them before the first step.',
+    '</INTERACTIVE_STEPS>',
+  ].join('\n');
+}
+
 /**
  * The text a prompt hands out: the block, a blank line, then the prompt. An
- * empty prompt stays empty, and a prompt that already opens with the block is
- * left alone, so the same text never carries it twice.
+ * empty prompt stays empty, and a prompt that already carries a block, its own
+ * included, is left alone, so no text ever has two.
  */
 export function applyInteractiveSteps(text: string, on: boolean): string {
   if (!on || !text.trim()) return text;
-  if (text.replace(/^\s+/, '').startsWith(OPEN)) return text;
+  if (/(^|\n)\s*<INTERACTIVE_STEPS>\s*\n/.test(text)) return text;
   return `${INTERACTIVE_STEPS_BLOCK}\n\n${text}`;
 }
 

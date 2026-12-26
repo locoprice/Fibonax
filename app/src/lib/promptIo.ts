@@ -1,5 +1,6 @@
 import type { ZodType } from 'zod';
 import { asRecord, downloadJson, listIn, readJsonFile } from '@/lib/fileIo';
+import { stepsOf } from '@/lib/interactiveSteps';
 import { assembleBlocks } from '@/lib/promptUtils';
 import { questionsOf } from '@/lib/promptQuestions';
 import { temperaturePreset } from '@/lib/promptTemperature';
@@ -81,6 +82,7 @@ function blocksOf(raw: unknown): PromptBlock[] | null {
     if (!block || typeof block['type'] !== 'string' || !BLOCK_TYPES.has(block['type'])) continue;
     const brain = asRecord(block['brain']);
     const questions = questionsOf([{ type: block['type'], questions: block['questions'] }]);
+    const steps = stepsOf([{ type: block['type'], steps: block['steps'] }]);
     blocks.push({
       type: block['type'] as PromptBlock['type'],
       content: typeof block['content'] === 'string' ? block['content'] : '',
@@ -89,6 +91,7 @@ function blocksOf(raw: unknown): PromptBlock[] | null {
         ? { brain: { id: brain['id'], name: brain['name'] } }
         : {}),
       ...(questions.length > 0 ? { questions } : {}),
+      ...(steps.on || steps.list.length > 0 ? { steps } : {}),
     });
   }
   return blocks.length > 0 ? blocks : null;
@@ -102,7 +105,7 @@ function coerceItem(raw: Record<string, unknown>): PromptFormValues | null {
   const temperature = temperaturePreset(raw['temperature'] as number | null) ? (raw['temperature'] as number) : null;
   const written = raw['content'] ?? raw['prompt'] ?? raw['text'];
   const text = typeof written === 'string' ? written : '';
-  const content = text.trim() !== '' ? text : blocks ? assembleBlocks(blocks, { askUserQuestions: ask, temperature }) : '';
+  const content = text.trim() !== '' ? text : blocks ? assembleBlocks(blocks, { askUserQuestions: ask, temperature, interactiveSteps: true }) : '';
   if (!name || content.trim() === '') return null;
 
   const shortcutRaw = String(raw['shortcut'] ?? '').trim();

@@ -12478,6 +12478,11 @@ var FIBOTOKEN_RATE = {"euroPerFiboToken":0.01,"exampleEuros":25,"rateSetOn":"202
 // The block is added when a prompt leaves Fibonax and is never saved into
 // the prompt, so switching it off gives back exactly the text that was written.
 //
+// A prompt can also carry Interactive Steps of its own, set in the dashboard's
+// prompt editor and kept on its Objective block: `steps: {on, list}`, each step
+// `{text, then}`. That block is part of the prompt's saved text (promptSection),
+// so it reaches every surface by itself, and `apply` never adds a second one.
+//
 // The setting belongs to the device, not the account. The extension keeps it in
 // chrome.storage.local, where content.js follows it live. The web surfaces keep
 // it under the same key in localStorage: the dashboard and mobile are served
@@ -12503,6 +12508,58 @@ var FIBOTOKEN_RATE = {"euroPerFiboToken":0.01,"exampleEuros":25,"rateSetOn":"202
     'If this prompt also asks you to ask me clarifying questions, ask them before you list the steps.',
     '</INTERACTIVE_STEPS>'
   ].join('\n');
+
+  // What the AI does when a step of the person's own is done. 'wait' is the
+  // default, and what any value this version does not know reads as.
+  var THEN = {
+    wait: 'Then stop and wait for my answer.',
+    choose: 'Give me 3 different versions of it, then stop and wait for me to choose one.',
+    go: 'Then go straight on to the next step.'
+  };
+  var THEN_LAST_GO = 'Then finish.';
+
+  // The steps these prompt blocks carry: each on one line, blank ones left out.
+  function stepsOf(blocks) {
+    var task = (Array.isArray(blocks) ? blocks : []).filter(function(b) { return b && b.type === 'objective'; })[0];
+    var stored = task && task.steps;
+    var list = stored && Array.isArray(stored.list) ? stored.list : [];
+    return {
+      on: !!stored && stored.on === true,
+      list: list
+        .filter(function(s) { return s && typeof s.text === 'string'; })
+        .map(function(s) {
+          return {
+            text: s.text.replace(/\s+/g, ' ').trim(),
+            then: s.then === 'choose' || s.then === 'go' ? s.then : 'wait'
+          };
+        })
+        .filter(function(s) { return s.text !== ''; })
+    };
+  }
+
+  // The block for a list of steps. Without any, the AI plans its own: BLOCK.
+  function section(list) {
+    if (!list.length) return BLOCK;
+    var lines = [OPEN, 'Work through this task with me in these steps, in this order:'];
+    list.forEach(function(step, i) {
+      var last = i === list.length - 1;
+      lines.push((i + 1) + '. ' + step.text);
+      lines.push('   ' + (last && step.then === 'go' ? THEN_LAST_GO : THEN[step.then]));
+    });
+    return lines.concat([
+      'Show the result of each step. When a step tells you to stop, end your reply there.',
+      'Apply any change I ask for before you go on.',
+      'After the last step, give me the complete final result in one piece.',
+      'If this prompt also asks you to ask me clarifying questions, ask them before the first step.',
+      '</INTERACTIVE_STEPS>'
+    ]).join('\n');
+  }
+
+  // What a prompt's own switch writes into its text: nothing while it is off.
+  function promptSection(blocks) {
+    var steps = stepsOf(blocks);
+    return steps.on ? section(steps.list) : '';
+  }
 
   // The extension stores a boolean and localStorage stores a string. Only an
   // explicit "on" counts, so nothing stored means off.
@@ -12560,18 +12617,19 @@ var FIBOTOKEN_RATE = {"euroPerFiboToken":0.01,"exampleEuros":25,"rateSetOn":"202
   }
 
   // The text a prompt hands out. The block goes first, then a blank line, then
-  // the prompt. An empty prompt stays empty, and a prompt that already opens
-  // with the block is left alone, so the same text never carries it twice.
+  // the prompt. An empty prompt stays empty, and a prompt that already carries
+  // a block, its own included, is left alone, so no text ever has two.
   function apply(text, on) {
     var body = text == null ? '' : String(text);
     if (!on || !body.trim()) return body;
-    if (body.replace(/^\s+/, '').indexOf(OPEN) === 0) return body;
+    if (/(^|\n)\s*<INTERACTIVE_STEPS>\s*\n/.test(body)) return body;
     return BLOCK + '\n\n' + body;
   }
 
   var API = {
     KEY: KEY,
     BLOCK: BLOCK,
+    promptSection: promptSection,
     isOn: isOn,
     load: load,
     save: save,
@@ -19166,8 +19224,8 @@ function editAssembleBlocks(blocks,askUserQuestions,temperature){
   });
   var assembled=parts.join('\n\n');
   if(!assembled)return assembled;
-  /* The answer style follows the task, and the questions stay last. */
-  return [assembled,editTemperatureSection(temperature),askUserQuestions?editAskSection(blocks):'']
+  /* The answer style follows the task, then the questions, then the prompt's own steps. */
+  return [assembled,editTemperatureSection(temperature),askUserQuestions?editAskSection(blocks):'',SBInteractiveSteps.promptSection(blocks)]
     .filter(function(part){return part!=='';}).join('\n\n');
 }
 /* The parts of a prompt the phone can show, or null when it has none it knows:

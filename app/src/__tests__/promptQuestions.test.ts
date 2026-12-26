@@ -7,6 +7,7 @@ import { promptsFromJson } from '@/lib/promptIo';
 import { cleanQuestions, questionsOf, withQuestions } from '@/lib/promptQuestions';
 import { ASK_USER_QUESTIONS_SECTION, assembleBlocks, foldReasoningIntoConstraints } from '@/lib/promptUtils';
 import { promptFormSchema } from '@/types/schemas';
+import { loadStepsModule } from './phoneSteps';
 import type { Prompt, PromptBlock } from '@/types/database';
 
 // "Your own questions" under Ask me questions first. They live on the
@@ -65,7 +66,7 @@ describe('own questions in the prompt text', () => {
   it('is written the same way by the phone', () => {
     const html = readFileSync(resolve(process.cwd(), 'public/mobile/index.html'), 'utf8');
     const source = html.slice(html.indexOf('var EDIT_ASK_SECTION='), html.indexOf('/* The parts of a prompt the phone can show'));
-    const phone = runInNewContext(`${source};editAssembleBlocks`, {}) as (b: PromptBlock[], ask: boolean) => string;
+    const phone = runInNewContext(`${source};editAssembleBlocks`, { SBInteractiveSteps: loadStepsModule() }) as (b: PromptBlock[], ask: boolean) => string;
     const untidy = BLOCKS.map((b) => (b.type === 'objective' ? { ...b, questions: [' a\n b ', '', 'c'] } : b));
     for (const blocks of [BLOCKS, ASKED, untidy]) {
       expect(phone(blocks, true)).toBe(assembleBlocks(blocks, { askUserQuestions: true }));

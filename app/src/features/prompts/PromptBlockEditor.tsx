@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type TextareaHTMLAttributes,
 } from 'react';
 import {
   AlertCircle,
@@ -40,7 +39,8 @@ import { classifyPrompt } from '@/lib/intentEngine';
 import { assembleBlocks, foldReasoningIntoConstraints } from '@/lib/promptUtils';
 import { questionsOf, withQuestions } from '@/lib/promptQuestions';
 import { labelBrainTokens } from '@/lib/promptBrain';
-import { loadInteractiveSteps, saveInteractiveSteps } from '@/lib/interactiveSteps';
+import { loadInteractiveSteps, saveInteractiveSteps, stepsOf } from '@/lib/interactiveSteps';
+import { STEP_EXAMPLES, STEP_THEN_OPTIONS, stepsSummary, withSteps } from '@/lib/promptSteps';
 import { DEFAULT_TEMPERATURE, TEMPERATURE_PRESETS, temperaturePreset } from '@/lib/promptTemperature';
 import { Segmented } from '@/components/ui/segmented';
 import {
@@ -52,6 +52,8 @@ import {
 } from '@/lib/usePromptEvaluator';
 import { cn } from '@/lib/utils';
 import { PromptEfficiencyWidget } from '@/features/prompts/PromptEfficiencyWidget';
+import { AutoGrowTextarea } from '@/features/prompts/AutoGrowTextarea';
+import { OwnLineList } from '@/features/prompts/OwnLineList';
 import { PanelDisclosure } from '@/features/prompts/PanelDisclosure';
 import { LabelPicker } from '@/features/labels/LabelPicker';
 import { AssetAboutButton } from '@/components/shared/AssetAboutButton';
@@ -79,6 +81,8 @@ import type {
   PromptBlock,
   PromptBlockType,
   PromptBrainRef,
+  PromptStep,
+  PromptSteps,
   StrategyType,
   ThinkingMode,
   PreferredModel,
@@ -234,39 +238,6 @@ const SELECT_CLASS =
 const CHIP_BUTTON =
   'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-card px-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-primary/30 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
 
-// ── Text box that grows with its text ────────────────────────────────────────
-
-type AutoGrowTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
-  value: string;
-  onChange: (value: string) => void;
-};
-
-// Grows instead of scrolling inside the panel, so the whole text is always in view.
-function AutoGrowTextarea({ value, onChange, className, ...rest }: AutoGrowTextareaProps) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-
-  return (
-    <textarea
-      ref={ref}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      rows={3}
-      className={cn(
-        'block w-full resize-none overflow-hidden rounded-[12px] border border-line bg-card px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
-        className,
-      )}
-      {...rest}
-    />
-  );
-}
-
 // ── One optional part ────────────────────────────────────────────────────────
 
 interface PartSectionProps {
@@ -366,95 +337,87 @@ function SettingRow({ id, title, hint, checked, onChange }: SettingRowProps) {
   );
 }
 
-// ── Your own questions ───────────────────────────────────────────────────────
+// ── Your own questions and steps ─────────────────────────────────────────────
 
-interface QuestionListProps {
-  questions: string[];
-  onChange: (next: string[]) => void;
+const questionText = (question: string) => question;
+const withQuestionText = (_question: string, text: string) => text;
+const stepText = (step: PromptStep) => step.text;
+const withStepText = (step: PromptStep, text: string) => ({ ...step, text });
+const NEW_STEP: PromptStep = { text: '', then: 'wait' };
+
+interface StepListProps {
+  steps: PromptStep[];
+  onChange: (next: PromptStep[]) => void;
 }
 
-// Under Ask me questions first while it is on: what the AI must ask before
-// anything of its own (lib/promptQuestions). A row left blank is not saved.
-function QuestionList({ questions, onChange }: QuestionListProps) {
-  // The row the cursor goes to after Add or Remove; -1 is the Add button.
-  const [focusRow, setFocusRow] = useState<number | null>(null);
-  const listRef = useRef<HTMLOListElement>(null);
-  const addRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (focusRow === null) return;
-    if (focusRow < 0) addRef.current?.focus();
-    else listRef.current?.querySelectorAll('textarea')[focusRow]?.focus();
-    setFocusRow(null);
-  }, [focusRow]);
-
-  // Goes to the first blank row when there is one, so Add never piles up blanks.
-  function add() {
-    const blank = questions.findIndex((q) => q.trim() === '');
-    if (blank === -1) onChange([...questions, '']);
-    setFocusRow(blank === -1 ? questions.length : blank);
-  }
-
-  function remove(index: number) {
-    onChange(questions.filter((_, i) => i !== index));
-    setFocusRow(Math.min(index, questions.length - 2));
-  }
-
+// Under Interactive Steps while it is on: the person's steps as a numbered
+// path, each with what the AI does when it is done. A dashed line to the next
+// step means the AI does not stop there; the menu says the same in words.
+function StepList({ steps, onChange }: StepListProps) {
+  const empty = steps.every((s) => s.text.trim() === '');
   return (
-    <div role="group" aria-labelledby="prompt-own-questions" className="mb-2 mt-1 border-l border-line pl-3">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h4 id="prompt-own-questions" className="text-[13px] font-semibold text-ink">
-            Your own questions <span className={OPTIONAL}>· optional</span>
-          </h4>
-          <p className="text-xs leading-relaxed text-ink-muted">The AI asks these first, in this order.</p>
-        </div>
-        <button
-          ref={addRef}
-          type="button"
-          onClick={add}
-          aria-label="Add a question"
-          title="Add a question"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-line bg-card text-primary transition-colors hover:border-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-      {questions.length > 0 && (
-        <ol ref={listRef} className="mt-2 space-y-2">
-          {questions.map((question, index) => (
-            <li key={index} className="flex items-start gap-1">
-              <div className="min-w-0 flex-1">
-                <AutoGrowTextarea
-                  rows={1}
-                  value={question}
-                  onChange={(text) =>
-                    onChange(questions.map((q, i) => (i === index ? text.replace(/[\r\n]+/g, ' ') : q)))
-                  }
-                  onKeyDown={(e) => {
-                    // A question is one line: Enter goes on to the next one.
-                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-                    e.preventDefault();
-                    if (question.trim() !== '') add();
-                  }}
-                  aria-label={`Question ${index + 1}`}
-                  placeholder="Who will read this?"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => remove(index)}
-                aria-label={`Remove question ${index + 1}`}
-                title="Remove"
-                className="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ol>
+    <OwnLineList
+      id="prompt-own-steps"
+      title="Your own steps"
+      hint={stepsSummary(steps)}
+      noun="step"
+      placeholder="Write the first draft"
+      items={steps}
+      blank={NEW_STEP}
+      textOf={stepText}
+      withText={withStepText}
+      onChange={onChange}
+      movable
+      renderMarker={(step, index) => (
+        <>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-light text-xs font-semibold tabular-nums text-primary">
+            {index + 1}
+          </span>
+          {index < steps.length - 1 && (
+            <span
+              className={cn(
+                'mt-1 w-0 flex-1 border-l-2',
+                step.then === 'go' ? 'border-dashed border-line' : 'border-solid border-primary/40',
+              )}
+            />
+          )}
+        </>
       )}
-    </div>
+      renderUnder={(step, index) => (
+        <select
+          value={step.then}
+          onChange={(e) => {
+            const then = STEP_THEN_OPTIONS.find((o) => o.value === e.target.value)?.value ?? 'wait';
+            onChange(steps.map((s, i) => (i === index ? { ...s, then } : s)));
+          }}
+          aria-label={`After step ${index + 1}`}
+          className="h-8 min-w-0 flex-1 cursor-pointer rounded-[8px] border border-transparent bg-transparent px-1.5 text-xs text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+        >
+          {STEP_THEN_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+      footer={
+        empty && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-ink-muted">Start from an example:</span>
+            {STEP_EXAMPLES.map((example) => (
+              <button
+                key={example.label}
+                type="button"
+                onClick={() => onChange(example.steps.map((s) => ({ ...s })))}
+                className={CHIP_BUTTON}
+              >
+                {example.label}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    />
   );
 }
 
@@ -679,9 +642,12 @@ export function PromptBlockEditor() {
   // The person's own questions, as typed. They join the blocks on Save and
   // Preview (withQuestions), so a draft that rewrites the blocks keeps them.
   const [questions, setQuestions] = useState<string[]>([]);
-  // "Interactive Steps" is not saved with the prompt: it is one setting for
-  // every prompt copied in this browser (lib/interactiveSteps).
-  const [interactiveSteps, setInteractiveSteps] = useState(false);
+  // This prompt's Interactive Steps, as typed. They join the blocks on Save and
+  // Preview (withSteps), like the questions.
+  const [steps, setSteps] = useState<PromptSteps>({ on: false, list: [] });
+  // Interactive Steps for every prompt copied in this browser: not saved with
+  // the prompt (lib/interactiveSteps).
+  const [stepsForAll, setStepsForAll] = useState(false);
   // Temperature starts on Balanced for a new prompt. A prompt saved before it
   // existed shows no step and keeps its text until a step is picked.
   const [temperature, setTemperature] = useState<number | null>(DEFAULT_TEMPERATURE);
@@ -755,6 +721,7 @@ export function PromptBlockEditor() {
       setFolderId(editingPrompt.folder_id);
       setAskUserQuestions(editingPrompt.ask_user_questions);
       setQuestions(questionsOf(editingPrompt.blocks));
+      setSteps(stepsOf(editingPrompt.blocks));
       setTemperature(editingPrompt.temperature);
       setUsageDescription(editingPrompt.usage_description);
       // Read once on open: the picker owns the draft from here, so a background
@@ -785,6 +752,7 @@ export function PromptBlockEditor() {
       setLabelIds([]);
       setAskUserQuestions(seed ? seed.ask_user_questions : true);
       setQuestions(questionsOf(seed ? seed.blocks : null));
+      setSteps(stepsOf(seed ? seed.blocks : null));
       setTemperature(seed?.temperature ?? DEFAULT_TEMPERATURE);
       setUsageDescription(null);
       // A new prompt starts at its name. preventScroll: the panel is still
@@ -824,13 +792,13 @@ export function PromptBlockEditor() {
 
   // Read again each time the panel opens, so a change made in another tab shows.
   useEffect(() => {
-    if (isOpen) setInteractiveSteps(loadInteractiveSteps());
+    if (isOpen) setStepsForAll(loadInteractiveSteps());
   }, [isOpen]);
 
   // Saved on the spot, not on Save: it belongs to the browser, not this prompt.
-  function toggleInteractiveSteps() {
-    const next = !interactiveSteps;
-    setInteractiveSteps(next);
+  function toggleStepsForAll() {
+    const next = !stepsForAll;
+    setStepsForAll(next);
     if (!saveInteractiveSteps(next)) showToast('Could not save Interactive Steps in this browser', 'error');
   }
 
@@ -984,7 +952,11 @@ export function PromptBlockEditor() {
   }
 
   function handlePreviewDraft() {
-    const assembled = assembleBlocks(withQuestions(blocks, questions), { askUserQuestions, temperature });
+    const assembled = assembleBlocks(withSteps(withQuestions(blocks, questions), steps), {
+      askUserQuestions,
+      temperature,
+      interactiveSteps: true,
+    });
     if (assembled) openPromptDraftPreview(assembled);
     else showToast('Write what the AI should do first, then preview it.', 'error');
   }
@@ -1006,8 +978,8 @@ export function PromptBlockEditor() {
     setSubmitError(null);
     setSaving(true);
 
-    const promptBlocks = withQuestions(blocks, questions);
-    const assembled = assembleBlocks(promptBlocks, { askUserQuestions, temperature });
+    const promptBlocks = withSteps(withQuestions(blocks, questions), steps);
+    const assembled = assembleBlocks(promptBlocks, { askUserQuestions, temperature, interactiveSteps: true });
     const payload: PromptFormValues = {
       name: name.trim(),
       content: assembled,
@@ -1263,9 +1235,10 @@ export function PromptBlockEditor() {
           })}
         </section>
 
-        {/* How the AI works with you. Ask me questions first is saved with the
-            prompt, own questions included (askQuestionsSection); Interactive Steps belongs to
-            this browser and is saved on the spot (lib/interactiveSteps). */}
+        {/* How the AI works with you. Both switches, with the person's own
+            questions and steps, are saved with the prompt. Only the line under
+            Interactive Steps is about every prompt: it belongs to this browser
+            and is saved on the spot (lib/interactiveSteps). */}
         <section className="border-t border-line px-5 py-3">
           <SettingRow
             id="prompt-ask-user-questions"
@@ -1274,14 +1247,44 @@ export function PromptBlockEditor() {
             checked={askUserQuestions}
             onChange={setAskUserQuestions}
           />
-          {askUserQuestions && <QuestionList questions={questions} onChange={setQuestions} />}
+          {askUserQuestions && (
+            <OwnLineList
+              id="prompt-own-questions"
+              title="Your own questions"
+              hint="The AI asks these first, in this order."
+              noun="question"
+              placeholder="Who will read this?"
+              items={questions}
+              blank=""
+              textOf={questionText}
+              withText={withQuestionText}
+              onChange={setQuestions}
+            />
+          )}
           <SettingRow
             id="prompt-interactive-steps"
             title="Interactive Steps"
-            hint="The AI works one step at a time and waits for you. Applies to all your prompts."
-            checked={interactiveSteps}
-            onChange={() => toggleInteractiveSteps()}
+            hint="For this prompt, the AI works one step at a time and checks in with you."
+            checked={steps.on}
+            onChange={(on) => setSteps((prev) => ({ ...prev, on }))}
           />
+          {steps.on && (
+            <StepList steps={steps.list} onChange={(list) => setSteps((prev) => ({ ...prev, list }))} />
+          )}
+          {(steps.on || stepsForAll) && (
+            <p className="pb-2 text-xs leading-relaxed text-ink-muted">
+              {stepsForAll
+                ? 'Every prompt you copy in this browser works in steps. '
+                : 'Want this on every prompt you copy in this browser? '}
+              <button
+                type="button"
+                onClick={toggleStepsForAll}
+                className="rounded-[4px] font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                {stepsForAll ? 'Turn off for all prompts' : 'Turn on for all prompts'}
+              </button>
+            </p>
+          )}
         </section>
 
         {/* Temperature: how precise or creative the AI should be. Saved with
