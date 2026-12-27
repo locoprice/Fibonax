@@ -43,9 +43,10 @@ need('extension/popup/popup.js', /usage_description:\s*s\.usage_description/, 't
 need('app/public/mobile/index.html', /review_status,usage_description';/, 'the phone no longer selects the prompts note');
 
 // Every surface shows it and searches it.
-need('extension/popup/popup.js', /class="i-desc"/, 'the popup snippet row no longer shows the note');
+need('extension/popup/popup.js', /\+noteHtml\(rowNote\)/, 'the popup snippet row no longer shows the note');
 need('extension/popup/popup.js', /class="d-usage"/, 'the popup snippet detail no longer shows the note');
-need('extension/popup/popup.js', /class="p-desc"/, 'the popup prompt row no longer shows the note');
+need('extension/popup/popup.js', /noteHtml\(p\.usage_description\)/, 'the popup prompt row no longer shows the note');
+need('extension/popup/popup.js', /class="r-info"[^>]*title="'\+esc\(full\)/, 'the popup rows no longer carry the whole note in the "i" tooltip');
 need('extension/popup/popup.js', /text\.push\(r\.usage_description\)/, 'the popup search no longer reads the snippet note');
 need('extension/popup/popup.js', /p\.usage_description \? \[p\.usage_description/, 'the popup search no longer reads the prompt note');
 need('extension/content/content.js', /text\.push\(item\.usage_description\)/, 'the menu on a page no longer searches the note');
