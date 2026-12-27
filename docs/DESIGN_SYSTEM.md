@@ -343,7 +343,7 @@ Registered in `extension/shared/tokens/colors_and_type.css`. The extension popup
 
 ### Status badges (STATUS-ICONS-001)
 
-A 20 × 20 pill with a 12 × 12 stroked glyph, rendered beside an asset's name on the dashboard table, the prompt cards, and the extension popup list. Three states, and only ever one at a time — a fault always outranks a trophy:
+A 20 × 20 pill with a 12 × 12 stroked glyph, rendered beside an asset's name on the dashboard table, the prompt cards, and the extension popup list. In the popup the trophy sits on the second line instead, directly before "Used N times", so it reads with the count that earned it; the wrench stays beside the name. Three states, and only ever one at a time — a fault always outranks a trophy:
 
 | State    | Glyph  | Tint (dashboard)             | Meaning                                                        |
 | -------- | ------ | ---------------------------- | -------------------------------------------------------------- |
@@ -404,6 +404,8 @@ node scripts/sync-tooltip.js
 **Usage.** On the vanilla surfaces nothing needs tagging: any element carrying a `title` is upgraded on hover, and the attribute is moved to `data-sb-tip` so the browser's own bubble never appears. Elements rendered later work for free, since the listeners are delegated on the document. Force a side with `data-sb-tip-pos`, opt out with `data-sb-tip-skip`. `title` is left alone on `iframe`, `svg`, `link` and `abbr`, where it is an accessibility label rather than a hint.
 
 Keep the text short. Avada centres it inside 200 px, so a sentence or two reads well and a paragraph does not.
+
+**The "i" beside a usage description** (popup snippet and prompt rows): the row shows the note's first four words at most (28 characters), 12 px italic `ink-muted`, then a 14 px info glyph in a 24 px button, `azure` when pointed at. Its tooltip holds the whole note, on hover and on keyboard focus. A note that already fits has no "i". Built once by `noteHtml` in `extension/popup/popup.js`. Clicking it never opens or copies the row.
 
 ### Count pill (dashboard sidebar)
 

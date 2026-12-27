@@ -2016,8 +2016,40 @@ function statBadgeHtml(kind,title){
 var ROW_ICON={
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   ready:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
-  fill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+  fill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  info:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
 };
+// The usage description beside a name, on snippet and prompt rows alike: its
+// first words only, then an "i" whose tooltip holds the whole note. A note short
+// enough to show whole has no "i".
+var NOTE_WORDS=4, NOTE_CHARS=28;
+function noteExcerpt(note){
+  var text=String(note||'').trim().replace(/\s+/g,' ');
+  var cut=text.split(' ').slice(0,NOTE_WORDS).join(' ');
+  if(cut.length>NOTE_CHARS){
+    var chars=Array.from(cut.slice(0,NOTE_CHARS+1));
+    cut=chars.slice(0,-1).join('');
+    // Back to the last whole word, unless the first word alone is too long.
+    var space=cut.lastIndexOf(' ');
+    if(space>0 && chars[chars.length-1]!==' ') cut=cut.slice(0,space);
+  }
+  return cut===text ? text : cut.replace(/[\s.,;:!?\-\u2013\u2014]+$/,'')+'\u2026';
+}
+function noteHtml(note){
+  var full=String(note||'').trim();
+  if(!full) return '';
+  var short=noteExcerpt(full);
+  // A long name can still squeeze a short note, so that one keeps a tooltip.
+  if(short===full) return '<span class="r-note"><span class="r-note-txt" title="'+esc(full)+'">'+esc(full)+'</span></span>';
+  return '<span class="r-note"><span class="r-note-txt">'+esc(short)+'</span>'
+    +'<button class="r-info" type="button" title="'+esc(full)+'" aria-label="When to use it: '+esc(full)+'">'+ROW_ICON.info+'</button></span>';
+}
+// The "i" only shows its tooltip: a click on it never opens or copies the row.
+function wireNotes(el){
+  el.querySelectorAll('.r-info').forEach(function(btn){
+    btn.addEventListener('click',function(e){ e.stopPropagation(); });
+  });
+}
 // The snippet's own language, read through the shared fill form with nothing
 // typed yet: whether it has text, and how many boxes it asks for. Kept per
 // body, so a list redrawn on every click does not read every snippet again.
@@ -2112,20 +2144,22 @@ function renderList(){
     // A fault in any language breaks the snippet, including one this row is
     // not showing \u2014 exactly the case a user cannot spot on their own.
     var issue=snipIssue(s,variants);
-    var statHtml=issue
-      ? statBadgeHtml('broken','Broken template \u2014 '+issue.message)
-      : (isTopByUsage(groupUses,libMax) ? statBadgeHtml('top','Top snippet \u2014 expanded '+groupUses+' times') : '');
+    // The wrench sits by the name it warns about, the trophy by the count that
+    // earned it. A fault outranks the trophy, so only one ever shows.
+    var faultHtml=issue ? statBadgeHtml('broken','Broken template \u2014 '+issue.message) : '';
+    var topHtml=!issue && isTopByUsage(groupUses,libMax)
+      ? statBadgeHtml('top','Top snippet \u2014 expanded '+groupUses+' times') : '';
     var base=String(s.title||'').replace(/\s*(EN|ES|IT|FR)$/,'');
     var rowNote=usageNote(s, variants);
     var open=expandedId===s.id;
     h+='<div class="item'+(open?' open':'')+'" data-id="'+esc(s.id)+'" tabindex="-1" role="button" aria-expanded="'+(open?'true':'false')+'" aria-label="'+esc(base)+' \u2014 show details">'
       +'<div class="i-main">'
         +'<div class="i-r1"><span class="iname">'+esc(base)+'</span>'
-          +(rowNote?'<span class="i-desc" title="'+esc(rowNote)+'">'+esc(rowNote)+'</span>':'')
-          +reviewChipHtml(s.review_status)+statHtml
+          +noteHtml(rowNote)
+          +reviewChipHtml(s.review_status)+faultHtml
           +'<span class="isc"><span class="isc-pfx">'+esc(trig)+'</span>'+esc(shortWord(s.shortcut))+'</span></div>'
         // usesHtml and kindHtml are built from coerced Numbers plus literals — safe unescaped.
-        +'<div class="i-r2">'+kindHtml+langHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
+        +'<div class="i-r2">'+kindHtml+langHtml+topHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
       +'</div>'
       +actHtml
       +'<button class="chev" type="button" data-chev="'+esc(s.id)+'" title="Details" aria-label="Show languages and body" aria-expanded="'+(open?'true':'false')+'"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>'
@@ -2165,6 +2199,7 @@ function reorderDetailDates(el, edited){
 }
 
 function wireListRows(el){
+  wireNotes(el);
   el.querySelectorAll('.item').forEach(function(row){
     row.addEventListener('click',function(){ toggleDetail(row.dataset.id); });
   });
@@ -2675,7 +2710,7 @@ function renderPrompts() {
       + '<div class="p-body">'
       + '<div class="p-head">'
         + '<div class="p-name" id="pname-'+esc(p.id)+'">'+esc(p.name||'Untitled')+reviewChipHtml(p.review_status)+'</div>'
-        + (p.usage_description ? '<span class="p-desc" title="'+esc(p.usage_description)+'">'+esc(p.usage_description)+'</span>' : '')
+        + noteHtml(p.usage_description)
       + '</div>'
       + '<div class="p-meta">'+stratHtml+scHtml+'</div>'
       + (luLine ? '<div class="p-lastuse">'+esc(luLine)+'</div>' : '')
@@ -2684,6 +2719,7 @@ function renderPrompts() {
       + '</div>';
   });
   el.innerHTML = h;
+  wireNotes(el);
   el.querySelectorAll('.p-item').forEach(function(row) {
     row.addEventListener('click', function() { copyPrompt(row.dataset.pid); });
   });
