@@ -71,8 +71,11 @@ function wiring() {
   ['copyFilled', 'copyBody', 'copyFinishedBody', 'useFromRow', 'copyPrompt', 'copyBrainText'].forEach((name) =>
     need('popup.js ' + name + ' asks before it copies', fn(popup, name).includes('ifUsesAllowed(')));
 
-  ['activateSnippet', 'shareSnippet', 'copyChecked', 'promptCopy', 'sharePrompt', 'copyBrain', 'shareBrain', 'copyMemItem', 'shareMemItem'].forEach((name) =>
+  ['activateSnippet', 'shareSnippet', 'copyChecked', 'promptCopyText', 'promptShareText', 'copyBrain', 'shareBrain', 'copyMemItem', 'shareMemItem'].forEach((name) =>
     need('mobile/index.html ' + name + ' asks before it hands text out', fn(phone, name).includes('ifUsesAllowed(')));
+  // A tap on a prompt and its filled-in form hand the text out through those two alone.
+  [['promptCopy', 'promptCopyText('], ['sharePrompt', 'promptShareText('], ['promptPageOut', 'promptCopyText('], ['promptPageOut', 'promptShareText(']].forEach(([name, through]) =>
+    need('mobile/index.html ' + name + ' goes through ' + through + ')', fn(phone, name).includes(through)));
   ['copy-btn', 'share-btn'].forEach((id) =>
     need('mobile/index.html #' + id + ' asks before it hands text out',
       (phone.split("getElementById('" + id + "').addEventListener")[1] || '').split('\n});')[0].includes('ifUsesAllowed(')));

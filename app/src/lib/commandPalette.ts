@@ -14,6 +14,7 @@
  * (lib/loadScript.ts). This file adds what only the dashboard knows: how its
  * library becomes the window's items, and the address each item opens at.
  */
+import { labelPrompt } from '@/lib/promptBlanks';
 import { loadScript } from '@/lib/loadScript';
 import { groupSnippetsByLanguage } from '@/lib/snippetGrouping';
 import type { Folder, MemoryItem, MemorySpace, Prompt, SnippetRow } from '@/types/database';
@@ -213,7 +214,8 @@ export function buildPaletteItems(library: PaletteLibrary): PaletteItem[] {
       edited: when(prompt.updated_at),
       labels: library.promptLabels(prompt.id),
       keywords: prompt.intent_category ? [prompt.intent_category] : [],
-      text: prompt.usage_description ? [prompt.usage_description, prompt.content] : [prompt.content],
+      // The words of the prompt, its blanks and its Brain by name: a result shows them.
+      text: [prompt.usage_description ?? '', labelPrompt(prompt.content)].filter(Boolean),
       id: prompt.id,
       ids: [prompt.id],
       spaceId: null,

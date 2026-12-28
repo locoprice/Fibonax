@@ -7,14 +7,17 @@ import { useUiStore } from '@/stores/uiStore';
 import { usePromptStore } from '@/stores/promptStore';
 import { assembleBlocks } from '@/lib/promptUtils';
 import {
-  labelBrainTokens,
   promptBrainRefs,
+  putBrains,
   resolvePromptBrains,
   type ResolvedPrompt,
 } from '@/lib/promptBrain';
+import { labelBlanks, labelPrompt } from '@/lib/promptBlanks';
 import { applyInteractiveSteps, loadInteractiveSteps } from '@/lib/interactiveSteps';
 import { ifUsesAllowed, recordUses, startTokenUse, type UseKind, type UsesNotice } from '@/lib/tokenUse';
 import { UsageDescription } from '@/components/shared/UsageDescription';
+import { PromptFillForm, PromptFillWarning, usePromptFill } from '@/features/prompts/PromptFillForm';
+import { cn } from '@/lib/utils';
 
 /** Why a Brain the prompt names is not in the text, in plain words. */
 function brainNote(brain: ResolvedPrompt['unavailable'][number]): string {
@@ -99,9 +102,11 @@ export function PromptPreviewModal() {
     };
   }, [isOpen, built, refs, brainAttempt]);
 
-  const brainsReady = refs.length === 0 || brains?.built === built;
+  // Only a read of this very text counts: the last prompt's Brain is not this one's.
+  const read = brains?.built === built ? brains : null;
+  const brainsReady = refs.length === 0 || read !== null;
   const brainsPending = !brainsReady && !brainError;
-  const unavailable = brainsReady && brains ? brains.unavailable : [];
+  const unavailable = read ? read.unavailable : [];
   // A read that failed, of the module or of a Brain, can be tried again.
   const canRetry = brainError || unavailable.some((brain) => brain.reason === 'failed');
 
@@ -110,11 +115,23 @@ export function PromptPreviewModal() {
     setBrainError(false);
     setBrainAttempt((n) => n + 1);
   }
-  const assembled = brainsReady && brains ? brains.text : brainsReady ? built : labelBrainTokens(built);
+
+  // A prompt with blanks is filled in here, and its Brains go in after the
+  // answers, so nothing in a Brain is ever taken for a blank. Until the form
+  // is on screen its blanks show by name.
+  const fill = usePromptFill(built, isOpen);
+  const filled = fill.view ? fill.view.preview : fill.asks ? labelBlanks(built) : built;
+  const assembled = !brainsReady
+    ? labelPrompt(filled)
+    : !read
+      ? filled
+      : fill.asks
+        ? putBrains(filled, read.byToken)
+        : read.text;
 
   // What Copy puts on the clipboard, so the preview never differs from the paste.
   const output = applyInteractiveSteps(assembled, stepsOn);
-  const canCopy = output.length > 0 && brainsReady;
+  const canCopy = output.length > 0 && brainsReady && (!fill.asks || fill.view !== null);
 
   useEffect(() => {
     if (isOpen) setStepsOn(loadInteractiveSteps());
@@ -143,9 +160,13 @@ export function PromptPreviewModal() {
     }
   }
 
-  // A draft is still being written, so copying it is not a use.
   function handleCopy() {
     if (!canCopy) return;
+    if (fill.check()) copyNow();
+  }
+
+  // A draft is still being written, so copying it is not a use.
+  function copyNow() {
     if (isDraftMode || countedRef.current) {
       void copyOutput([]);
       return;
@@ -173,7 +194,11 @@ export function PromptPreviewModal() {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {/* pr-10 makes room for the built-in DialogContent close button (absolute right-4 top-4) */}
-      <DialogContent className="max-w-2xl overflow-hidden p-0">
+      <DialogContent
+        className={cn('overflow-hidden p-0', fill.asks ? 'max-w-[960px]' : 'max-w-2xl')}
+        // The form puts the caret in its first box, once it is there.
+        onOpenAutoFocus={fill.asks ? (e) => e.preventDefault() : undefined}
+      >
         {/* Header */}
         <DialogHeader className="border-b border-line px-6 pb-4 pt-6 pr-10">
           <DialogTitle className="text-base font-semibold text-ink">
@@ -202,20 +227,27 @@ export function PromptPreviewModal() {
           )}
         </DialogHeader>
 
-        {/* Assembled prompt text */}
-        <div className="max-h-[420px] overflow-y-auto px-6 py-5">
-          {output ? (
-            <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-ink">
-              {output}
-            </pre>
-          ) : (
-            <p className="text-sm italic text-ink-subtle">
-              {isDraftMode
-                ? 'No content yet — enable at least one block and add text.'
-                : 'This prompt has no content yet. Open the editor to add blocks.'}
-            </p>
-          )}
+        {/* What the prompt asks for on the left, the finished text on the right.
+            A prompt with no blanks is its text alone. */}
+        <div className={cn(fill.asks && 'max-h-[60vh] overflow-y-auto sm:grid sm:h-[min(480px,60vh)] sm:max-h-none sm:grid-cols-[5fr_8fr] sm:overflow-hidden')}>
+          {fill.asks && <PromptFillForm fill={fill} />}
+          <div className={cn('px-6 py-5', fill.asks ? 'min-h-0 min-w-0 sm:overflow-y-auto' : 'max-h-[420px] overflow-y-auto')}>
+            {fill.asks && <h3 className="mb-3 text-[13px] font-semibold text-ink">Your prompt</h3>}
+            {output ? (
+              <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-relaxed text-ink" translate="no">
+                {output}
+              </pre>
+            ) : (
+              <p className="text-sm italic text-ink-subtle">
+                {isDraftMode
+                  ? 'No content yet — enable at least one block and add text.'
+                  : 'This prompt has no content yet. Open the editor to add blocks.'}
+              </p>
+            )}
+          </div>
         </div>
+
+        <PromptFillWarning fill={fill} onCopyAnyway={copyNow} />
 
         {usesNotice && (
           <div role="alert" className="-mb-4 border-t border-line bg-primary-light px-6 py-4">

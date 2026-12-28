@@ -174,11 +174,11 @@ const MENU_RENDERERS = [
   // assertion is unchanged: the control is still picked by the menu's kind.
   ['app/public/mobile/index.html', 'mobile companion',
     "fld.multiple?'checkbox':'radio'", ' name="f-'],
-  // The dashboard editor's live preview replaced Sprintbrain.html's composer in
-  // v3.5.0. Same shared view model, same rule: the control is picked by the
-  // menu's kind, and a single-choice group is named so two menus in one form
-  // cannot share it.
-  ['app/src/features/snippets/SnippetPreview.tsx', 'dashboard editor preview',
+  // The dashboard's form rows, drawn by the snippet editor's live preview and
+  // by a prompt's Use window. Same shared view model, same rule: the control is
+  // picked by the menu's kind, and a single-choice group is named so two menus
+  // in one form cannot share it.
+  ['app/src/features/snippets/fillFields.tsx', 'dashboard fill form',
     "field.multiple ? 'checkbox' : 'radio'", 'sb-preview-'],
 ];
 
@@ -213,7 +213,7 @@ const LABEL_RENDERERS = [
   ['extension/content/content.js', 'in-page overlay', 'cfg.label ? '],
   ['extension/popup/popup.js', 'popup detail', 'f.label?'],
   ['app/public/mobile/index.html', 'mobile companion', 'fld.label?'],
-  ['app/src/features/snippets/SnippetPreview.tsx', 'dashboard editor preview', 'field.label ||'],
+  ['app/src/features/snippets/fillFields.tsx', 'dashboard fill form', 'field.label ||'],
 ];
 for (const [rel, label, marker] of LABEL_RENDERERS) {
   const src = fs.readFileSync(path.join(__dirname, '..', ...rel.split('/')), 'utf8');
@@ -244,7 +244,7 @@ const PICKER_RENDERERS = [
     ["(f.type==='date'||f.type==='time')?f.type"]],
   ['app/public/mobile/index.html', 'mobile companion',
     ["t==='date'", 'type="date"', "t==='time'", 'type="time"']],
-  ['app/src/features/snippets/SnippetPreview.tsx', 'dashboard editor preview',
+  ['app/src/features/snippets/fillFields.tsx', 'dashboard fill form',
     ["case 'date':", "return 'date';", "case 'time':", "return 'time';"]],
 ];
 
@@ -300,7 +300,7 @@ const MENU_OPTION_CSS = [
   ['extension/content/content.js', 'in-page overlay', '.sb-multi{display:flex;flex-direction:column'],
   ['extension/popup/popup.html', 'popup detail', '.d-multi{display:flex;flex-direction:column'],
   // Tailwind, not a stylesheet rule: the option list is the flex column here.
-  ['app/src/features/snippets/SnippetPreview.tsx', 'dashboard editor preview',
+  ['app/src/features/snippets/fillFields.tsx', 'dashboard fill form',
     'flex flex-col gap-0.5'],
   ['app/public/mobile/index.html', 'mobile companion', '.field-opts{display:flex;flex-direction:column'],
 ];
@@ -326,14 +326,17 @@ if (overlayStart === -1) fail('content.js no longer defines showOverlay');
 const overlayEnd = CONTENT_SRC.indexOf('\nfunction ', overlayStart + 1);
 const overlayBody = CONTENT_SRC.slice(overlayStart, overlayEnd === -1 ? undefined : overlayEnd);
 // The merge now happens inside extension/shared/fill-form.js, which showOverlay
-// calls with the snippet's own body and stored config. The guarantee is
+// reaches through _fillFormFor with the snippet's own body and stored config
+// (a prompt with blanks takes promptForm there instead). The guarantee is
 // unchanged: no call site supplies the field config, so none can forget it.
-if (!overlayBody.includes('fillForm(snip.body')) {
+const overlayFormStart = CONTENT_SRC.indexOf('function _fillFormFor(');
+const overlayForm = overlayFormStart === -1 ? '' : CONTENT_SRC.slice(overlayFormStart, CONTENT_SRC.indexOf('\n}', overlayFormStart));
+if (!overlayBody.includes('_fillFormFor(snip') || !overlayForm.includes('fillForm(snip.body')) {
   fail('showOverlay no longer builds its own fill-form view model.\n' +
     '  Every {formmenu:} / {formtext:} / {formdate:} reached through the picker\n' +
     '  or the context menu would render as a plain text input.');
 }
-if (!overlayBody.includes('fieldCfg: snip.fieldCfg')) {
+if (!overlayForm.includes('fieldCfg: snip.fieldCfg')) {
   fail('showOverlay no longer passes the snippet\'s stored field_cfg.\n' +
     '  A hand-configured field would silently lose its type.');
 }
@@ -1933,7 +1936,7 @@ const ORDER_RENDERERS = [
   ['extension/content/content.js', 'in-page overlay', ['_sbOrderAttrs', '_sbReorder(el)', 'data-after']],
   ['extension/popup/popup.js', 'popup detail', ['reorderDetailDates', 'data-after']],
   ['app/public/mobile/index.html', 'mobile companion', ['sbOrderAttrs', 'sbReorderDates', 'data-after']],
-  ['app/src/features/snippets/SnippetPreview.tsx', 'dashboard editor preview', ['field.min']],
+  ['app/src/features/snippets/fillFields.tsx', 'dashboard fill form', ['field.min']],
 ];
 for (const [rel, label, markers] of ORDER_RENDERERS) {
   const src = fs.readFileSync(path.join(__dirname, '..', ...rel.split('/')), 'utf8');

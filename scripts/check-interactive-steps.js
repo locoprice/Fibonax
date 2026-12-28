@@ -164,8 +164,12 @@ const MOBILE_HTML = readText(MOBILE_PATH);
 const MODAL = readText(path.join(ROOT, 'app', 'src', 'features', 'prompts', 'PromptPreviewModal.tsx'));
 const APPLY = 'SBInteractiveSteps.apply(';
 check('popup copies through the module', fnSource(POPUP_JS, 'function copyPrompt(', '').indexOf(APPLY) !== -1, true);
-check('mobile copies through the module', fnSource(MOBILE_HTML, 'function promptCopy(', '').indexOf(APPLY) !== -1, true);
-check('mobile shares through the module', fnSource(MOBILE_HTML, 'function sharePrompt(', '').indexOf(APPLY) !== -1, true);
+check('mobile copies through the module', fnSource(MOBILE_HTML, 'function promptCopyText(', '').indexOf(APPLY) !== -1, true);
+check('mobile shares through the module', fnSource(MOBILE_HTML, 'function promptShareText(', '').indexOf(APPLY) !== -1, true);
+// A tap on a prompt and its filled-in form both hand the text out through those two.
+[['promptCopy', 'promptCopyText('], ['sharePrompt', 'promptShareText('], ['promptPageOut', 'promptCopyText('], ['promptPageOut', 'promptShareText(']].forEach(function(pair) {
+  check('mobile ' + pair[0] + ' goes through ' + pair[1] + ')', fnSource(MOBILE_HTML, 'function ' + pair[0] + '(', '').indexOf(pair[1]) !== -1, true);
+});
 check('dashboard preview copies what it shows', /writeText\(output\)/.test(MODAL) && /applyInteractiveSteps\(assembled, stepsOn\)/.test(MODAL), true);
 // The dashboard switch lives in the prompt editor, directly under Ask User
 // Questions (Valentina, 2026-09-18). The preview window only reads it.

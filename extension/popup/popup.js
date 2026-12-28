@@ -1450,15 +1450,20 @@ function detailBody(s, lang, vars){
 //
 // Degrades to an empty form when the module is missing rather than throwing
 // inside a popup that would then render nothing at all.
-function detailForm(body, lang){
-  var M=window.SBFillForm;
-  if(!M||!body) return { fields:[], buttons:[], preview:body||'', errors:[], sections:[], layout:'flat', steps:[] };
+// What is typed in each ticked Other box of the open form.
+function detailOthers(){
   var other = {};
   var current=document.querySelector('.d-fields[data-fid="'+expandedId+'"]');
   (current?current.querySelectorAll('[data-other]:checked'):[]).forEach(function(ctrl) {
     var box = ctrl.closest('.d-fields').querySelector('.d-othertxt[data-otherkey="' + ctrl.getAttribute('data-fkey') + '"]');
     other[ctrl.getAttribute('data-fkey')] = box ? box.value : '';
   });
+  return other;
+}
+function detailForm(body, lang){
+  var M=window.SBFillForm;
+  if(!M||!body) return { fields:[], buttons:[], preview:body||'', errors:[], sections:[], layout:'flat', steps:[] };
+  var other=detailOthers();
   var open=findSnip(expandedId);
   var layout=open ? detailLayout(open, lang, findVariants(open)) : '';
   // A snippet inside it ({import: ::sig}) is put in place first, from this
@@ -1491,10 +1496,19 @@ function detailActiveLang(s){
 function detailActiveBody(s){
   return detailBody(s, detailActiveLang(s), findVariants(s));
 }
+// The form of the open row: a snippet's, in the language on show, or the blanks
+// of a prompt (shared/fill-form.js, promptForm). Null when the row is gone.
+function openDetailForm(id){
+  var s=findSnip(id);
+  if(s) return detailForm(detailActiveBody(s), detailActiveLang(s));
+  var p=findPrompt(id);
+  return p ? window.SBFillForm.promptForm(p.content, detailFieldVals, { fieldFmt:detailFieldFmts, other:detailOthers() }) : null;
+}
 // Live-update the open detail's preview from the current field inputs.
 function updateDetailPreview(id){
-  var s=findSnip(id); if(!s) return;
-  var vm=detailForm(detailActiveBody(s), detailActiveLang(s));
+  var vm=openDetailForm(id); if(!vm) return;
+  // A prompt's Brain is read when it is copied, so here it shows by name.
+  if(!findSnip(id)) vm.preview=SBMemoryPack.labelBrainTokens(vm.preview);
   var wrap=document.querySelector('.detail[data-detail="'+id+'"]');
   var pv=wrap?wrap.querySelector('.d-body'):null;
   if(wrap) window.SBFillFormUI.refresh(wrap.querySelector('.d-fields'), vm);
@@ -1817,6 +1831,68 @@ function usageNote(s, variants){
   return '';
 }
 
+// The boxes of a fill form, for a snippet or a prompt: what each one is comes from
+// shared/fill-form.js, and this draws it.
+function detailFieldsHtml(vm, id){
+  var form='<div class="d-fields" data-fid="'+esc(id)+'">';
+  vm.fields.forEach(function(f){
+    var k=f.key, label=k.replace(/_/g,' '), hint=f.hint||label, val=(f.value!=null?f.value:''), inp;
+    if(f.type==='dd'){
+      var wide=f.cols?' style="width:'+f.cols+'ch;max-width:100%"':'';
+      // Every option is on screen, for both kinds of menu. A <select> hid
+      // the choices behind a control most people did not read as a menu.
+      // Checkboxes for a multiple menu, radios for a single one; both are
+      // block-level, so the prose around the token goes above and below.
+      var oType=f.multiple?'checkbox':'radio';
+      // Radios need a group name or two menus in one form share a group.
+      var oName=f.multiple?'':' name="d-'+esc(k)+'"';
+      inp='<div class="d-multi"'+wide+'>'+f.options.map(function(o){
+        return '<label class="d-opt"><input type="'+oType+'"'+oName+' data-fkey="'+esc(k)+'" value="'+esc(o)+'"'+(f.picks.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>';
+      }).join('')+detailOtherHtml(f, oType, oName)+'</div>';
+    } else if(f.long){
+      // A long text: several lines. Enter starts a new line in it.
+      inp='<textarea rows="3" data-fkey="'+esc(k)+'" placeholder="'+esc(hint)+'">'+esc(val)+'</textarea>';
+    } else {
+      // A number is a text box with the number keypad. type="number" lets
+      // the browser drop a comma or a second dot as it is typed ("1,5"
+      // became 15), so the engine never saw what was written.
+      var itype=(f.type==='date'||f.type==='time')?f.type
+               :(f.type==='datetime'?'datetime-local':'text');
+      var keypad=f.type==='number'?' inputmode="decimal"':'';
+      var ordAttr='';
+      /* A closing date may not open before its opening one. The value comes
+         from the shared fill-form module; only the markup is local. */
+      if(f.notBefore) ordAttr+=' data-after="'+esc(f.notBefore)+'"';
+      if(f.min) ordAttr+=' min="'+esc(f.min)+'"';
+      inp='<input type="'+itype+'"'+keypad+' data-fkey="'+esc(k)+'"'+ordAttr+' placeholder="'+esc(hint)+'" value="'+esc(val)+'">';
+    }
+    // Reads like the snippet — "Rate Plan: [ Refundable ] per night". The
+    // key label survives only for a field with no prose around it, which
+    // is otherwise noise: an unnamed menu's key is a hash.
+    var pre=f.before?'<span class="d-ctx">'+esc(f.before)+'</span>':'';
+    var post=f.after?'<span class="d-ctx">'+esc(f.after)+'</span>':'';
+    // A caption the author gave the box wins; otherwise only a box with no
+    // prose around it falls back to its key.
+    var lbl=f.label?'<label>'+esc(f.label)+'</label>':((pre||post)?'':'<label>'+esc(label)+'</label>');
+    // What the last link read found for this field; absent from every
+    // field the author never pointed at a page.
+    var mark=f.link?detailLinkMarkHtml(k, f.fromLink):'';
+    form+='<div class="d-frow">'+lbl+(f.block
+      ? (pre?'<div class="d-ctxline">'+pre+'</div>':'')+inp+
+        (post?'<div class="d-ctxline">'+post+'</div>':'')
+      : '<div class="d-row">'+pre+inp+post+'</div>')+mark+detailAdjustHtml(f)+'</div>';
+  });
+  // {button} controls — they set field values, they never print.
+  var dBtns=vm.buttons;
+  if(dBtns.length){
+    form+='<div class="d-btnrow">'+dBtns.map(function(b){
+      return '<button class="d-actbtn" type="button" data-btn="'+esc(b.id)+'">'+esc(b.label)+'</button>';
+    }).join('')+'</div><div class="d-btnerr" hidden></div>';
+  }
+  form+='</div>';
+  return form;
+}
+
 function renderDetailHtml(s){
   var vars=findVariants(s);
   var order=detailLangOrder(vars);
@@ -1846,62 +1922,7 @@ function renderDetailHtml(s){
 
   if(isDynamic){
     if(hasFields){
-      var form='<div class="d-fields" data-fid="'+esc(s.id)+'">';
-      vm.fields.forEach(function(f){
-        var k=f.key, label=k.replace(/_/g,' '), val=(f.value!=null?f.value:''), inp;
-        if(f.type==='dd'){
-          var wide=f.cols?' style="width:'+f.cols+'ch;max-width:100%"':'';
-          // Every option is on screen, for both kinds of menu. A <select> hid
-          // the choices behind a control most people did not read as a menu.
-          // Checkboxes for a multiple menu, radios for a single one; both are
-          // block-level, so the prose around the token goes above and below.
-          var oType=f.multiple?'checkbox':'radio';
-          // Radios need a group name or two menus in one form share a group.
-          var oName=f.multiple?'':' name="d-'+esc(k)+'"';
-          inp='<div class="d-multi"'+wide+'>'+f.options.map(function(o){
-            return '<label class="d-opt"><input type="'+oType+'"'+oName+' data-fkey="'+esc(k)+'" value="'+esc(o)+'"'+(f.picks.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>';
-          }).join('')+detailOtherHtml(f, oType, oName)+'</div>';
-        } else if(f.long){
-          // A long text: several lines. Enter starts a new line in it.
-          inp='<textarea rows="3" data-fkey="'+esc(k)+'" placeholder="'+esc(label)+'">'+esc(val)+'</textarea>';
-        } else {
-          // A number is a text box with the number keypad. type="number" lets
-          // the browser drop a comma or a second dot as it is typed ("1,5"
-          // became 15), so the engine never saw what was written.
-          var itype=(f.type==='date'||f.type==='time')?f.type
-                   :(f.type==='datetime'?'datetime-local':'text');
-          var keypad=f.type==='number'?' inputmode="decimal"':'';
-          var ordAttr='';
-          /* A closing date may not open before its opening one. The value comes
-             from the shared fill-form module; only the markup is local. */
-          if(f.notBefore) ordAttr+=' data-after="'+esc(f.notBefore)+'"';
-          if(f.min) ordAttr+=' min="'+esc(f.min)+'"';
-          inp='<input type="'+itype+'"'+keypad+' data-fkey="'+esc(k)+'"'+ordAttr+' placeholder="'+esc(label)+'" value="'+esc(val)+'">';
-        }
-        // Reads like the snippet — "Rate Plan: [ Refundable ] per night". The
-        // key label survives only for a field with no prose around it, which
-        // is otherwise noise: an unnamed menu's key is a hash.
-        var pre=f.before?'<span class="d-ctx">'+esc(f.before)+'</span>':'';
-        var post=f.after?'<span class="d-ctx">'+esc(f.after)+'</span>':'';
-        // A caption the author gave the box wins; otherwise only a box with no
-        // prose around it falls back to its key.
-        var lbl=f.label?'<label>'+esc(f.label)+'</label>':((pre||post)?'':'<label>'+esc(label)+'</label>');
-        // What the last link read found for this field; absent from every
-        // field the author never pointed at a page.
-        var mark=f.link?detailLinkMarkHtml(k, f.fromLink):'';
-        form+='<div class="d-frow">'+lbl+(f.block
-          ? (pre?'<div class="d-ctxline">'+pre+'</div>':'')+inp+
-            (post?'<div class="d-ctxline">'+post+'</div>':'')
-          : '<div class="d-row">'+pre+inp+post+'</div>')+mark+detailAdjustHtml(f)+'</div>';
-      });
-      // {button} controls — they set field values, they never print.
-      var dBtns=vm.buttons;
-      if(dBtns.length){
-        form+='<div class="d-btnrow">'+dBtns.map(function(b){
-          return '<button class="d-actbtn" type="button" data-btn="'+esc(b.id)+'">'+esc(b.label)+'</button>';
-        }).join('')+'</div><div class="d-btnerr" hidden></div>';
-      }
-      form+='</div>';
+      var form=detailFieldsHtml(vm, s.id);
       // The Link box sits above the fields it fills, outside their scroll, so
       // it stays in view however long the form is.
       h+=(vm.linkable?detailLinkHtml(s.id):'')+form;
@@ -2228,6 +2249,17 @@ function wireListRows(el){
   el.querySelectorAll('[data-editdash]').forEach(function(btn){
     btn.addEventListener('click',function(e){ e.stopPropagation(); openDashboard(); });
   });
+  wireDetailForm(el);
+  bindDetailLink(el);
+  // The open snippet's pictures are drawn into its preview once it is on screen.
+  el.querySelectorAll('.detail[data-detail]').forEach(function(wrap){
+    if(wrap.querySelector('.ff-picnote,.d-season')) updateDetailPreview(wrap.getAttribute('data-detail'));
+    mountDetailNext(wrap);
+  });
+}
+
+// The boxes of the open form, a snippet's or a prompt's.
+function wireDetailForm(el){
   // Fill-form inputs: live-resolve the preview in place (no re-render → focus kept).
   el.querySelectorAll('.d-fields [data-fkey]').forEach(function(inp){
     var box=inp.closest('.d-fields'); var did=box?box.getAttribute('data-fid'):null;
@@ -2259,18 +2291,12 @@ function wireListRows(el){
     btn.addEventListener('click',function(e){ e.stopPropagation(); runDetailButton(btn); });
   });
   el.querySelectorAll('.d-fields').forEach(function(form) {
-    var snip=findSnip(form.getAttribute('data-fid')); if(!snip) return;
-    window.SBFillFormUI.enhance(form, detailForm(detailActiveBody(snip), detailActiveLang(snip)), {
+    var vm=openDetailForm(form.getAttribute('data-fid')); if(!vm) return;
+    window.SBFillFormUI.enhance(form, vm, {
       prefix: 'popup', row: '.d-frow', caption: '.d-frow>label,.d-ctx,.d-ctxline', menu: '.d-multi', control: '[data-fkey],.d-othertxt'
     });
   });
   bindDetailAdjust(el);
-  bindDetailLink(el);
-  // The open snippet's pictures are drawn into its preview once it is on screen.
-  el.querySelectorAll('.detail[data-detail]').forEach(function(wrap){
-    if(wrap.querySelector('.ff-picnote,.d-season')) updateDetailPreview(wrap.getAttribute('data-detail'));
-    mountDetailNext(wrap);
-  });
 }
 
 // What one field holds right now, read off its control. A menu is every
@@ -2614,7 +2640,8 @@ function loadTeamLastUse(){
   DB.loadTeamLastUse().then(function(res){
     if(!res) return;
     teamLastUse=res;
-    if(activeMode==='prompts') renderPrompts();
+    // Not under an open form: drawing the list again would take the caret out of it.
+    if(activeMode==='prompts'){ if(!expandedId) renderPrompts(); }
     else paintTeamLastUse();
   });
 }
@@ -2710,23 +2737,91 @@ function renderPrompts() {
       : '';
     // A prompt in a team folder says who used it last, under its badges.
     var luLine = promptLastUseLineFor(p);
-    h += '<div class="p-item" data-pid="'+esc(p.id)+'" tabindex="-1" role="button" aria-label="'+esc(p.name||'Untitled')+' — copy prompt">'
+    // A prompt with blanks opens its form, as a snippet's row does.
+    var asks = promptAsks(p);
+    var open = !!asks && expandedId === p.id;
+    var kindHtml = asks ? '<span class="i-kind fill">'+ROW_ICON.fill+(asks===1?'1 thing to fill in':asks+' things to fill in')+'</span>' : '';
+    h += '<div class="p-item'+(open?' open':'')+'" data-pid="'+esc(p.id)+'" tabindex="-1" role="button"'+(asks?' aria-expanded="'+open+'"':'')+' aria-label="'+esc(p.name||'Untitled')+(asks?' — fill in and copy':' — copy prompt')+'">'
       + '<div class="p-body">'
       + '<div class="p-head">'
         + '<div class="p-name" id="pname-'+esc(p.id)+'">'+esc(p.name||'Untitled')+reviewChipHtml(p.review_status)+'</div>'
         + noteHtml(p.usage_description)
       + '</div>'
-      + '<div class="p-meta">'+stratHtml+scHtml+'</div>'
+      + '<div class="p-meta">'+kindHtml+stratHtml+scHtml+'</div>'
       + (luLine ? '<div class="p-lastuse">'+esc(luLine)+'</div>' : '')
       + '</div>'
-      + '<button class="i-act" type="button" aria-label="Copy '+esc(p.name||'prompt')+'">'+ROW_ICON.copy+'Copy</button>'
+      + '<button class="i-act" type="button" aria-label="'+(asks?'Fill in ':'Copy ')+esc(p.name||'prompt')+'">'+(asks?'Fill in':ROW_ICON.copy+'Copy')+'</button>'
       + '</div>';
+    if (open) h += promptDetailHtml(p);
   });
   el.innerHTML = h;
   wireNotes(el);
   el.querySelectorAll('.p-item').forEach(function(row) {
-    row.addEventListener('click', function() { copyPrompt(row.dataset.pid); });
+    row.addEventListener('click', function() { usePromptRow(row.dataset.pid); });
   });
+  el.querySelectorAll('[data-copyprompt]').forEach(function(btn) {
+    btn.addEventListener('click', function() { copyFilledPrompt(btn.dataset.copyprompt); });
+  });
+  el.querySelectorAll('[data-editprompt]').forEach(function(btn) {
+    btn.addEventListener('click', function() { searchOpenInDashboard({ kind: 'prompt', id: btn.dataset.editprompt }); });
+  });
+  wireDetailForm(el);
+}
+
+// ── A PROMPT'S BLANKS ──────────────────────────────────────────────
+// A prompt that asks for something opens the form a snippet does, under its
+// row, and is copied filled in. One without blanks is copied as before.
+// How many things it asks for, 0 when none.
+function promptAsks(p){
+  var M = window.SBFillForm;
+  return M && M.promptHasBlanks(p.content) ? SBMemoryPack.promptBlanks(p.content).length : 0;
+}
+
+function promptDetailHtml(p){
+  var vm = openDetailForm(p.id);
+  return '<div class="detail" data-detail="'+esc(p.id)+'">'
+    + detailFieldsHtml(vm, p.id)
+    + '<div class="d-body">'+esc(SBMemoryPack.labelBrainTokens(vm.preview))+'</div>'
+    + '<div class="d-note">Fill in the blanks, then <b>Copy prompt</b>.</div>'
+    + '<div class="d-acts">'
+      + '<button class="d-btn pri" type="button" data-copyprompt="'+esc(p.id)+'">'+ROW_ICON.copy+'Copy prompt</button>'
+      + '<button class="d-edit" type="button" data-editprompt="'+esc(p.id)+'">Edit in dashboard</button>'
+    + '</div>'
+  + '</div>';
+}
+
+// What a click on the row does: the form opens or closes, or the prompt is copied.
+function usePromptRow(pid){
+  var p = findPrompt(pid); if (!p) return;
+  if (promptAsks(p) && expandedId === pid) { closePromptForm(); return; }
+  copyPrompt(pid);
+}
+
+function openPromptForm(pid){
+  if (expandedId !== pid) {
+    expandedId = pid; detailFieldVals = {}; detailFieldFmts = {};
+    renderPrompts();
+  }
+  pRows().forEach(function(row, i){ if (row.dataset.pid === pid) setPSel(i); });
+  var form = document.querySelector('.d-fields[data-fid="'+pid+'"]');
+  var first = form ? form.querySelector('.ff-menu > summary,[data-fkey]') : null;
+  if (first) first.focus();
+}
+
+function closePromptForm(){
+  var pid = expandedId;
+  expandedId = null; detailFieldVals = {}; detailFieldFmts = {};
+  renderPrompts();
+  pRows().forEach(function(row, i){ if (row.dataset.pid === pid) setPSel(i); });
+}
+
+function copyFilledPrompt(pid){
+  var vm = openDetailForm(pid);
+  var form = document.querySelector('.d-fields[data-fid="'+pid+'"]');
+  if (!vm || !form || !window.SBFillFormUI.validate(form, vm)) return;
+  // Square brackets in a prompt are meant for the AI, so only its empty boxes
+  // are asked about.
+  checkThenCopy({}, '', vm, form, function(){ copyPrompt(pid, vm.preview); });
 }
 
 // Mirrors the Prompts tab switch, wired below with the other local prefs.
@@ -2756,16 +2851,20 @@ function promptBrainText(p, cb){
   } catch(e) { unread(); }
 }
 
-function copyPrompt(pid){
+// `filled` is the prompt with its blanks answered. Without it, a prompt that has
+// any opens its form instead.
+function copyPrompt(pid, filled){
   var p = findPrompt(pid); if (!p) return;
   searchNote('prompt:'+p.id);
-  promptBrainText(p, function(content, note){
+  if (typeof filled !== 'string' && promptAsks(p)) { openPromptForm(pid); return; }
+  var written = typeof filled === 'string' ? filled : (p.content || '');
+  promptBrainText({ content: written }, function(content, note){
     var text = SBInteractiveSteps.apply(content, interactiveStepsOn);
     var withBrain = SBMemoryPack.brainWentIn(p.content, content);
     var msg = text !== content ? 'Prompt copied with Interactive Steps' : 'Prompt copied';
     if (note) msg += '. ' + note;
     // What the Brain added, against the note Copy whole Brain shows past BRAIN_LONG_TOKENS.
-    else if (SBMemoryPack.estimateTokens(content) - SBMemoryPack.estimateTokens(p.content || '') > BRAIN_LONG_TOKENS) msg += '. Long Brain: check the paste';
+    else if (SBMemoryPack.estimateTokens(content) - SBMemoryPack.estimateTokens(written) > BRAIN_LONG_TOKENS) msg += '. Long Brain: check the paste';
     function copied(){
       // A copy is a use: the shared counter and the use log, as the """ menu does.
       try { chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: p.id, brain: withBrain }); }
@@ -3538,7 +3637,7 @@ function searchItems(){
       place:searchFolderName(p.folder_id), placeKey:p.folder_id ? 'folder:'+p.folder_id : '',
       byName:searchPerson(p.user_id), edited:searchWhen(p.updated_at),
       labels:searchLabelsOf('promptLabels', p.id),
-      keywords:p.intent_category ? [p.intent_category] : [], text:p.usage_description ? [p.usage_description, p.content||''] : [p.content||'']
+      keywords:p.intent_category ? [p.intent_category] : [], text:searchOnce([p.usage_description||'', SBMemoryPack.labelPrompt(p.content)])
     });
   });
   brains.forEach(function(b){
@@ -3707,6 +3806,7 @@ document.addEventListener('keydown', function(e){
     if(k==='ArrowDown'){ e.preventDefault(); setPSel(pSelIdx+1); }
     else if(k==='ArrowUp'){ e.preventDefault(); setPSel(pSelIdx-1); }
     else if(k==='Enter'){ if(pSelIdx<0 && pRows().length) setPSel(0); var pr=pRows()[pSelIdx]; if(pr){ e.preventDefault(); copyPrompt(pr.dataset.pid); } }
+    else if(k==='Escape' && expandedId){ e.preventDefault(); closePromptForm(); }
     return;
   }
 

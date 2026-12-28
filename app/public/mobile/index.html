@@ -1255,6 +1255,7 @@ select.field-in{appearance:none;-webkit-appearance:none;cursor:pointer;
 .sb-edit-hint .sb-edit-chip{font-size:12px;margin-right:4px}
 .sb-edit-blocks{display:flex;flex-direction:column;gap:14px}
 .sb-edit-blocks textarea{flex:none;min-height:89px;overflow:hidden}
+.sb-edit-blocks .sb-edit-rich{flex:none;min-height:89px}
 /* What stays as it is while the rest is edited: a prompt's Brain, an item's Brain and kind. */
 .sb-edit-note{
   display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--r-in);
@@ -2042,7 +2043,7 @@ svg.brain-type-icon{stroke-width:1.8}
       <div id="det-link-status" class="link-status" role="status" aria-live="polite"></div>
     </div>
     <div class="mobile-fill-pane">
-      <div class="sec-lbl">Fields</div>
+      <div class="sec-lbl" id="fform-lbl">Fields</div>
       <div class="fields-card" id="fform"></div>
     </div>
     <div class="mobile-preview-pane">
@@ -2533,7 +2534,7 @@ svg.brain-type-icon{stroke-width:1.8}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
         <span id="sb-edit-guard-text"></span>
       </div>
-      <div class="sb-edit-guard-sub">A field can only be added again on your computer.</div>
+      <div class="sb-edit-guard-sub" id="sb-edit-guard-sub"></div>
       <div class="sb-edit-guard-acts">
         <button type="button" id="sb-edit-guard-undo" class="is-main">Put it back</button>
         <button type="button" id="sb-edit-guard-go">Leave it out</button>
@@ -3432,25 +3433,26 @@ svg.brain-type-icon{stroke-width:1.8}
   // Only a whole line containing exclusively unanswered optional fields is
   // omitted. Mixed answered/empty lines and lines carrying rules or formulas
   // stay intact: removing them would discard independent content or logic.
-  function omitEmptyLines(E, src, values, required) {
-    var removed = false;
-    var lines = src.split('\n').filter(function(line) {
-      var keys = fieldKeys(E, line);
-      if (!keys.length) return true;
-      var prose = line.replace(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}|\{(?:formtext:|formdate:|formmenu:)[^{}]*\}|\{[A-Za-z_][A-Za-z0-9_]*\}/gi, '');
-      if (/[{}]/.test(prose)) return true;
-      var first = line.indexOf('{'), last = line.lastIndexOf('}');
-      var prefix = trim(line.slice(0, first)), suffix = trim(line.slice(last + 1));
-      // A labelled row is safe to omit; a paragraph such as "Hello {NAME},
-      // here are the instructions" may contain independent information.
-      if ((prefix && !/[:：]$/.test(prefix)) || suffix.length > 40 || /[.!?]/.test(suffix)) return true;
-      var empty = keys.every(function(k) {
-        return Object.prototype.hasOwnProperty.call(values, k) && !required[k] && trim(values[k]) === '';
-      });
-      if (empty) removed = true;
-      return !empty;
+  function isEmptyLine(E, line, values, required) {
+    var keys = fieldKeys(E, line);
+    if (!keys.length) return false;
+    var prose = line.replace(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}|\{(?:formtext:|formdate:|formmenu:)[^{}]*\}|\{[A-Za-z_][A-Za-z0-9_]*\}/gi, '');
+    if (/[{}]/.test(prose)) return false;
+    var first = line.indexOf('{'), last = line.lastIndexOf('}');
+    var prefix = trim(line.slice(0, first)), suffix = trim(line.slice(last + 1));
+    // A labelled row is safe to omit; a paragraph such as "Hello {NAME},
+    // here are the instructions" may contain independent information.
+    if ((prefix && !/[:：]$/.test(prefix)) || suffix.length > 40 || /[.!?]/.test(suffix)) return false;
+    return keys.every(function(k) {
+      return Object.prototype.hasOwnProperty.call(values, k) && !required[k] && trim(values[k]) === '';
     });
-    return removed ? lines.join('\n').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').replace(/^\n+|\n+$/g, '') : src;
+  }
+
+  function omitEmptyLines(E, src, values, required) {
+    var all = src.split('\n');
+    var lines = all.filter(function(line) { return !isEmptyLine(E, line, values, required); });
+    if (lines.length === all.length) return src;
+    return lines.join('\n').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').replace(/^\n+|\n+$/g, '');
   }
 
   // Trace the values actually read by active calculations, through saved
@@ -3885,6 +3887,136 @@ svg.brain-type-icon{stroke-width:1.8}
       layout: layout,
       steps: buildSteps(shown, layout)
     };
+  }
+
+  // ── A PROMPT'S BLANKS ───────────────────────────────────────────
+  // A prompt is filled in by the same form as a snippet, but its text is not a
+  // snippet's: it is instructions to an AI, full of characters the engine would
+  // read as its own (JSON and code in braces, {{…}}, **bold**, [notes],
+  // "item(s)"). So a prompt is read more narrowly. Its blanks are the declared
+  // fields ({formtext:}, {formmenu:}, {formdate:}) and {NAME} repeating one of
+  // them. Everything else, and everything typed into a box, goes in exactly as
+  // it was written: held behind stand-ins while the engine works, then released.
+  //
+  // A blank of any kind may carry `label=`, the words the author named it with
+  // when its name cannot hold them ("Città", "Who's reading?"). The label is
+  // read here and never reaches the engine, whose menus know no such setting.
+  //
+  // The stand-ins are U+FDD0 to U+FDD5, code points Unicode keeps out of text
+  // for good so that a program can use them for itself.
+  var HELD_CHARS = '{}*[(';
+  var HELD_FROM = 0xFDD0;
+  // Four of these stand before every blank while the engine prints. A snippet's
+  // greeting takes the gender of the name after it ("Estimado {NAME}"); a
+  // prompt's words are the author's, and the engine never reads past four.
+  var HELD_GUARD = '\uFDD5\uFDD5\uFDD5\uFDD5';
+  var BLANK_RE = /\{\s*(?:formtext|formdate|formmenu):[^{}]*\}/gi;
+  var BLANK_LABEL_RE = /;\s*label\s*=([^;{}]*)/i;
+
+  function holdText(s) {
+    return String(s).replace(/[{}*[(]/g, function(ch) { return String.fromCharCode(HELD_FROM + HELD_CHARS.indexOf(ch)); });
+  }
+  function releaseText(s) {
+    return String(s).replace(/\uFDD5/g, '').replace(/[\uFDD0-\uFDD4]/g, function(ch) {
+      return HELD_CHARS.charAt(ch.charCodeAt(0) - HELD_FROM);
+    });
+  }
+  // The name a blank was given, as the words above its box: MEETING_DAY asks
+  // for "Meeting day". A name nobody chose (TEXT_1, or an unnamed menu's) says
+  // nothing, so that box keeps the words around it, as in a snippet.
+  function blankLabel(key) {
+    if (/^(?:TEXT|NUM|DATE|TIME)_\d+$|^MENU_[0-9a-z]+$/i.test(key)) return '';
+    var words = trim(key.replace(/_+/g, ' ')).toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  // The prompt with only its blanks left for the engine to read, and the label
+  // each one carries. null when the prompt has no blanks.
+  function holdPrompt(E, src) {
+    var declared = {}, labels = {}, found = false;
+    (src.match(BLANK_RE) || []).forEach(function(token) {
+      var label = BLANK_LABEL_RE.exec(token);
+      var plain = token.replace(BLANK_LABEL_RE, '');
+      var key = E.extractFields(plain)[0];
+      if (!key || Object.prototype.hasOwnProperty.call(declared, key)) return;
+      declared[key] = plain;
+      labels[key] = label ? trim(label[1]) : '';
+      found = true;
+    });
+    if (!found) return null;
+    var out = '', at = 0, seen = {}, m;
+    var re = /\{\s*(?:(?:formtext|formdate|formmenu):[^{}]*|([A-Za-z_][A-Za-z0-9_]*)\s*)\}/gi;
+    while ((m = re.exec(src)) !== null) {
+      // A field with no name asks for nothing, and {word} that repeats no
+      // blank is the author's own text.
+      var key = m[1] || E.extractFields(m[0].replace(BLANK_LABEL_RE, ''))[0] || '';
+      var blank = key !== '' && Object.prototype.hasOwnProperty.call(declared, key);
+      // The first place holds the settings, wherever the author put them. Every
+      // other place only prints the value, spelled so that a blank called
+      // GREETING or TIME is never read as the engine's own word.
+      out += holdText(src.slice(at, m.index)) +
+        (!blank ? holdText(m[0]) : seen[key] ? '{formtext: name=' + key + '}' : declared[key]);
+      if (blank) seen[key] = true;
+      at = m.index + m[0].length;
+    }
+    return { text: out + holdText(src.slice(at)), labels: labels };
+  }
+
+  /** Whether a prompt asks for anything before it is used. */
+  function promptHasBlanks(text) {
+    var E = engine();
+    return !!E && holdPrompt(E, text === null || text === undefined ? '' : String(text)) !== null;
+  }
+
+  /**
+   * The form a prompt opens before it is handed out: fillForm's own shape, so a
+   * renderer draws it as it draws a snippet's, with `preview` the finished
+   * prompt. null for a prompt with no blanks, which goes out as it is written.
+   *
+   * A labelled line whose blanks were all left empty ("Audience: {WHO}") goes,
+   * as it does in a snippet; no other line changes.
+   *
+   * @param {string} text    the prompt as saved, its Brain tokens still in it
+   * @param {Object} values  what has been entered so far, keyed by blank
+   * @param {Object} [opts]  fieldFmt, other, lang and now, as fillForm takes them
+   */
+  function promptForm(text, values, opts) {
+    var E = engine();
+    var held = E ? holdPrompt(E, text === null || text === undefined ? '' : String(text)) : null;
+    if (held === null) return null;
+    var o = opts || {};
+    var vm = fillForm(held.text, values, { fieldFmt: o.fieldFmt, other: o.other, lang: o.lang, now: o.now });
+    var vals = {};
+    vm.fields.forEach(function(f) {
+      vals[f.key] = trim(f.value) === '' ? '' : holdText(f.value);
+      f.label = held.labels[f.key] || blankLabel(f.key);
+      // The grey words in an empty box: never the blank's name in the code.
+      f.hint = f.label;
+      f.before = trim(releaseText(f.before).replace(/\*\*/g, '').replace(/^#+\s+/, ''));
+      f.after = trim(releaseText(f.after).replace(/\*\*/g, ''));
+      // Filling from a pasted link is a snippet's.
+      f.link = null;
+      f.error = releaseText(f.error || '');
+    });
+    vm.errors.forEach(function(e) { e.message = releaseText(e.message); });
+    vm.linkable = false;
+
+    var lines = [], gone = false;
+    held.text.split('\n').forEach(function(line) {
+      if (isEmptyLine(E, line, vals, {})) { gone = true; return; }
+      var blank = trim(line) === '';
+      // The empty line under one that went would stand beside the one above it.
+      if (gone && blank && (!lines.length || trim(lines[lines.length - 1]) === '')) return;
+      if (!blank) gone = false;
+      lines.push(line);
+    });
+    var body = lines.join('\n').replace(/\{([^{}]*)\}/g, function(token, inner) {
+      // A text's default is compared with what the box holds, so both are held.
+      return HELD_GUARD + (/^\s*formtext:/i.test(inner) ? '{' + holdText(inner) + '}' : token);
+    });
+    vm.preview = releaseText(E.resolveBody(body, vals, { lang: o.lang || '', fmtOverride: vm.fmtOverride }));
+    vm.cursor = -1;
+    return vm;
   }
 
   /**
@@ -4843,6 +4975,8 @@ svg.brain-type-icon{stroke-width:1.8}
 
   var API = {
     fillForm: fillForm,
+    promptForm: promptForm,
+    promptHasBlanks: promptHasBlanks,
     IMPORT_DEPTH: IMPORT_DEPTH,
     hasImports: hasImports,
     bareShortcut: bareShortcut,
@@ -6405,6 +6539,174 @@ svg.brain-type-icon{stroke-width:1.8}
     });
   }
 
+  /** The Brain tokens of a prompt as written, once each: what a surface asks for one by one. */
+  function brainTokens(text) {
+    var out = [];
+    var found = String(text == null ? '' : text).match(BRAIN_TOKEN_RE) || [];
+    for (var i = 0; i < found.length; i++) if (out.indexOf(found[i]) === -1) out.push(found[i]);
+    return out;
+  }
+
+  /**
+   * A prompt whose blanks were just filled in, with each Brain token swapped
+   * for its finished text from `byToken` (what resolvePromptBrains made of the
+   * token alone). The Brain goes in last, so nothing in a Brain's own items is
+   * ever taken for a blank. A token with no text yet stays as it is.
+   */
+  function putBrains(text, byToken) {
+    return String(text == null ? '' : text).replace(BRAIN_TOKEN_RE, function (token) {
+      return Object.prototype.hasOwnProperty.call(byToken, token) ? byToken[token] : token;
+    });
+  }
+
+  // ── A BLANK INSIDE A PROMPT ───────────────────────────────────────────────
+  //
+  // A prompt can hold blanks, filled in each time it is used. A blank is the
+  // snippet editor's own field, written the same way:
+  //
+  //   {formtext: name=TOPIC}    {formmenu: friendly,formal; name=TONE}
+  //   {formdate: name=DAY}      {TOPIC} repeats one already asked for
+  //
+  // Any of them may carry `label=`, the author's own words for it when the name
+  // cannot hold them.
+  //
+  // The form that asks for them is promptForm in shared/fill-form.js, drawn by
+  // the same surfaces that fill a snippet. What is here serves every place that
+  // shows or hands out a prompt WITHOUT a form (a card, a search result, the
+  // history, an AI app): none of them may ever show the code.
+  //
+  // Only these tokens count. A prompt is full of braces that mean something
+  // else (JSON, code, {{...}}), so every other brace is text and stays as it is.
+  //
+  // MIRRORED in app/src/lib/promptBlanks.ts, which the dashboard needs while it
+  // draws; app/src/__tests__/promptBlanks.test.ts holds the two together, and
+  // scripts/check-prompt-form.js holds the names read here to the engine's.
+  var BLANK_TOKEN_RE = /\{\s*form(text|date|menu):([^{}]*)\}/gi;
+  var BLANK_REPEAT_RE = /\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g;
+  // What opens a menu's named setting; any other piece of it is choices.
+  var BLANK_MENU_SETTING_RE = /^\s*(?:name|label|default|multiple|cols|link|print|other)\s*=/i;
+
+  /** MEETING_DAY as a person reads it: "Meeting day". */
+  function blankTitle(name) {
+    var words = String(name).replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  /** One token as { name, title, choices }, or null when it asks for nothing. */
+  function readBlank(kind, settings) {
+    var menu = kind.toLowerCase() === 'menu';
+    var name = '', label = '', choices = [];
+    settings.split(';').forEach(function (piece) {
+      if (menu && !BLANK_MENU_SETTING_RE.test(piece)) {
+        piece.split(',').forEach(function (choice) {
+          var c = choice.trim();
+          if (c && choices.indexOf(c) === -1) choices.push(c);
+        });
+        return;
+      }
+      var set = /^\s*(name|label)\s*=\s*([\s\S]*?)\s*$/i.exec(piece);
+      if (!set) return;
+      if (set[1].toLowerCase() === 'label') label = label || set[2];
+      else name = name || (/^[A-Za-z_][A-Za-z0-9_]*/.exec(set[2]) || [''])[0];
+    });
+    if (!name && !(menu && choices.length)) return null;
+    return { name: name, title: label || (name ? blankTitle(name) : 'Choice'), choices: choices };
+  }
+
+  /** The blanks a prompt asks for, once each, in order: [{ name, title, choices }]. */
+  function promptBlanks(text) {
+    var out = [];
+    String(text == null ? '' : text).replace(BLANK_TOKEN_RE, function (token, kind, settings) {
+      var blank = readBlank(kind, settings);
+      if (blank && !(blank.name && out.some(function (b) { return b.name === blank.name; }))) out.push(blank);
+      return token;
+    });
+    return out;
+  }
+
+  /**
+   * The prompt with each blank as words in square brackets: [Topic]. With
+   * `choices`, a menu names what can be picked, [Tone: friendly or formal], for
+   * a reader that has to choose without a form.
+   */
+  function labelBlanks(text, choices) {
+    var titles = {};
+    promptBlanks(text).forEach(function (blank) { if (blank.name) titles[blank.name] = blank.title; });
+    return String(text == null ? '' : text)
+      .replace(BLANK_TOKEN_RE, function (token, kind, settings) {
+        var blank = readBlank(kind, settings);
+        if (!blank) return token;
+        return '[' + blank.title + (choices && blank.choices.length ? ': ' + blank.choices.join(' or ') : '') + ']';
+      })
+      .replace(BLANK_REPEAT_RE, function (token, name) {
+        return Object.prototype.hasOwnProperty.call(titles, name) ? '[' + titles[name] + ']' : token;
+      });
+  }
+
+  /**
+   * A text cut into its words and the pieces typing must not break: { text }
+   * for the words, { raw, title } for a blank or a Brain, in order. `whole` is
+   * the prompt the text is one part of, because a part can repeat a blank that
+   * another part asks for. Every other brace stays in the words.
+   */
+  function promptPieces(text, whole) {
+    var src = String(text == null ? '' : text);
+    var titles = {}, out = [], at = 0;
+    promptBlanks(whole === undefined ? src : whole).forEach(function (blank) { if (blank.name) titles[blank.name] = blank.title; });
+    src.replace(/\{[^{}]*\}/g, function (raw, start) {
+      var repeat = /^\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}$/.exec(raw);
+      var blank = promptBlanks(raw)[0];
+      var title = blank ? blank.title
+        : repeat && Object.prototype.hasOwnProperty.call(titles, repeat[1]) ? titles[repeat[1]]
+        : promptBrainRefs(raw).length ? labelBrainTokens(raw) : '';
+      if (!title) return raw;
+      if (start > at) out.push({ text: src.slice(at, start) });
+      out.push({ raw: raw, title: title });
+      at = start + raw.length;
+      return raw;
+    });
+    if (at < src.length) out.push({ text: src.slice(at) });
+    return out;
+  }
+
+  /**
+   * The parts of a prompt after an edit, with every blank still standing
+   * somewhere still asked for: when the place that held its settings is gone,
+   * the first of its other places takes them over, rather than staying behind
+   * as a bare word in braces.
+   */
+  function keepBlanks(before, after) {
+    var asked = {}, texts = after.slice();
+    function has(name) { return Object.prototype.hasOwnProperty.call(asked, name); }
+    promptBlanks(after.join('\n')).forEach(function (blank) { asked[blank.name] = true; });
+    (before.join('\n').match(BLANK_TOKEN_RE) || []).forEach(function (raw) {
+      var blank = promptBlanks(raw)[0];
+      if (!blank || !blank.name || has(blank.name)) return;
+      asked[blank.name] = true;
+      var given = false;
+      texts = texts.map(function (text) {
+        return text.replace(BLANK_REPEAT_RE, function (token, name) {
+          if (given || name !== blank.name) return token;
+          given = true;
+          return raw;
+        });
+      });
+    });
+    return texts;
+  }
+
+  // A blank or a Brain cut in half, at the end of an excerpt.
+  var CUT_TOKEN_RE = /\{\s*(?:fo?r?|form[a-z]*|br?a?i?|brain)(?::[^{}]*)?$/i;
+
+  /**
+   * The prompt as a list, a card or a search result reads: no code, blanks and
+   * Brains by name. A first line the database cut short can end inside one,
+   * which then reads as the cut it is.
+   */
+  function labelPrompt(text) {
+    return labelBlanks(labelBrainTokens(text)).replace(CUT_TOKEN_RE, '\u2026');
+  }
+
   /**
    * A knowledge_search row folded into a ContextCandidate.
    *
@@ -6425,7 +6727,7 @@ svg.brain-type-icon{stroke-width:1.8}
       id: row.source_id,
       kind: row.kind,
       name: row.title,
-      summary: row.summary || '',
+      summary: row.kind === 'prompt' ? labelPrompt(row.summary) : row.summary || '',
       body: '',
       tokens: typeof row.tokens === 'number' ? row.tokens : 0,
       pinned: false,
@@ -6785,6 +7087,13 @@ svg.brain-type-icon{stroke-width:1.8}
     promptBrainGaps: promptBrainGaps,
     brainGapNote: brainGapNote,
     labelBrainTokens: labelBrainTokens,
+    brainTokens: brainTokens,
+    putBrains: putBrains,
+    promptBlanks: promptBlanks,
+    labelBlanks: labelBlanks,
+    labelPrompt: labelPrompt,
+    promptPieces: promptPieces,
+    keepBlanks: keepBlanks,
     candidateFromSearchRow: candidateFromSearchRow,
     shardFromRow: shardFromRow,
     stepFromRow: stepFromRow
@@ -14600,6 +14909,9 @@ window.SBFillFormEngine = {
 
 /* ── STATE ─────────────────────────────────────── */
 var allSnips=[], allFolders=[], curSnip=null, curVariants=[], curLang='ALL', curFolder='ALL';
+/* The prompt whose blanks are being filled in on the snippet page. That page
+   shows a snippet (curSnip) or a prompt, never both. */
+var curPrompt=null;
 var snippetUsageMap={}, snippetUsageLoaded=false, snippetUsageAvailable=false;
 var snipsLoaded=false, snipsFailed=false;
 /* snippet_id → {used_at, used_by_name} for ORG-SHARED snippets, from the
@@ -14911,19 +15223,32 @@ function showList(){
   renderList();
 }
 function openDetail(snip,variants){
-  prevView=curView;
-  history.pushState({det:true},'');
-  curSnip=snip;
+  curSnip=snip;curPrompt=null;
   sbSearchNote(sbSearchSnippetKey(snip));
   curVariants=(variants&&variants.length)?variants:[snip];
   /* A snippet opens with its seasonal line going in; Leave out is for this once. */
   detailSeasonOff=false;
+  showDetailView();
+  renderDetail(snip);
+}
+/* A prompt that asks for something opens the page a snippet with fields does,
+   and is copied or shared from there with its blanks answered. */
+function openPromptForm(p){
+  curSnip=null;curPrompt=p;curVariants=[];
+  sbSearchNote('prompt:'+p.id);
+  detailSeasonOff=false;
+  showDetailView();
+  renderPromptForm(p);
+}
+function showDetailView(){
+  prevView=curView;
+  history.pushState({det:true},'');
   document.getElementById('view-home').classList.remove('active');
   document.getElementById('view-list').classList.remove('active');
+  document.getElementById('view-prompts').classList.remove('active');
   document.getElementById('view-analytics').classList.remove('active');
   document.getElementById('view-detail').classList.add('active');
   document.body.classList.add('sb-detail-view');
-  renderDetail(snip);
 }
 function showAnalyticsView(){
   curView='analytics';
@@ -14956,7 +15281,7 @@ function esc(s){
 function homePinnedPreview(kind,item){
   var raw=kind==='snippet'
     ?String(item.body||'').replace(/\{[^{}]*\}/g,'…')
-    :SBMemoryPack.labelBrainTokens(String(item.content||'').replace(/^##\s+\w+\n/gm,''));
+    :SBMemoryPack.labelPrompt(String(item.content||'').replace(/^##\s+\w+\n/gm,''));
   var text=raw.replace(/\s+/g,' ').trim();
   return text.length>160?text.slice(0,160)+'…':text;
 }
@@ -14966,9 +15291,9 @@ var HOME_MORE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy
 function homePinnedCardHtml(kind,item,count,variantCount){
   var isSnippet=kind==='snippet';
   var title=item.title||item.name||'Untitled';
-  // A snippet that needs filling in, or a language picked, opens first.
-  var opens=isSnippet&&(variantCount>1||extractFields(mobImports(item).body).length>0);
-  var action=!isSnippet?'Copy prompt':opens?'Fill & copy':'Copy text';
+  // One that needs filling in, or a language picked, opens first.
+  var opens=isSnippet?(variantCount>1||extractFields(mobImports(item).body).length>0):promptAsks(item);
+  var action=opens?'Fill & copy':isSnippet?'Copy text':'Copy prompt';
   var label=(opens?'Fill and copy ':'Copy ')+title+', used '+formatUsageCount(count)+' times';
   var attrs=' data-home-type="'+kind+'" data-home-id="'+esc(item.id)+'"';
   var preview=homePinnedPreview(kind,item);
@@ -15356,10 +15681,10 @@ function promptShareBadge(p){
 }
 /* Search and category first. Labels are applied after, so the facet can count
    what picking a label would give rather than what is already showing. */
-/* The first lines of a prompt, as its card prints them. Headings out, and a
-   Brain the prompt carries reads as its name. */
+/* The first lines of a prompt, as its card prints them. Headings out, and its
+   blanks and the Brain it carries read as their names. */
 function promptPreview(p){
-  var cleaned=SBMemoryPack.labelBrainTokens((p.content||'').replace(/^##\s+\w+\n/gm,'')).trim();
+  var cleaned=SBMemoryPack.labelPrompt((p.content||'').replace(/^##\s+\w+\n/gm,'')).trim();
   return cleaned.length>120?cleaned.slice(0,120)+'…':cleaned;
 }
 function filterPromptsPreLabel(){
@@ -15422,9 +15747,10 @@ function renderPromptList(){
     var when=p.last_used_at?('Used '+timeAgo(p.last_used_at)):'Never used';
     var isPin=!!p.pinned;
     var usageCount=Number(p.usage_count)||0;
+    var useVerb=promptAsks(p)?'Fill in and copy prompt ':'Copy prompt ';
     var labels=assetLabelNames(p.id,promptLabelMap,false);
     var details=labels.length?'<button type="button" class="search-details" data-detail-pid="'+esc(p.id)+'" aria-label="Details for '+esc(p.name)+'">Details</button>':'';
-    return '<div class="prompt-card'+(isPin?' is-pinned':'')+'" data-pid="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Open prompt '+esc(p.name)+', used '+esc(formatUsageCount(usageCount))+' times">'
+    return '<div class="prompt-card'+(isPin?' is-pinned':'')+'" data-pid="'+esc(p.id)+'" role="button" tabindex="0" aria-label="'+esc(useVerb+p.name)+', used '+esc(formatUsageCount(usageCount))+' times">'
       +'<div class="prompt-icon">'+(getFolderById(p.folder_id)?folderIcon(getFolderById(p.folder_id)):PROMPT_SVG)+usageBadgeHtml(usageCount,'prompt')+'</div>'
       +'<div class="prompt-info">'
         +'<div class="prompt-name">'+esc(p.name)+'</div>'
@@ -15510,6 +15836,7 @@ function loadPromptBrains(){
     console.error('[Fibonax] Could not read the Brains your prompts use:',e);
   }).then(function(){
     promptBrainLoading=false;
+    if(curPrompt&&detailOpen())updatePrev();
     if(promptBrainQueued){promptBrainQueued=false;loadPromptBrains();}
   });
 }
@@ -15537,26 +15864,51 @@ function promptBrainsReady(p){
   showToast('Your Brains are still loading. Tap again in a moment');
   return false;
 }
-/* The copy's message: what the Brain added, against the long-Brain note Copy
-   whole Brain shows, or the sentence for a Brain that was left out. */
-function promptCopyNote(p,content){
+/* The copy's message: what the Brain added to the prompt as `written`, against
+   the long-Brain note Copy whole Brain shows, or the sentence for a Brain that
+   was left out. */
+function promptCopyNote(p,written,content){
   var note=promptBrainNote(p);
   if(note)return ' '+note;
-  var added=SBMemoryPack.estimateTokens(content)-SBMemoryPack.estimateTokens(p.content||'');
+  var added=SBMemoryPack.estimateTokens(content)-SBMemoryPack.estimateTokens(written);
   return added>MEM_LONG_TOKENS?' Long Brain: check the paste':'';
 }
-function promptCopy(p){
-  if(!promptBrainsReady(p))return;
-  sbSearchNote('prompt:'+p.id);
-  var content=promptBrainText(p);
+/* Whether a prompt asks for something each time it is used. */
+function promptAsks(p){
+  return SBFillForm.promptHasBlanks(p.content||'');
+}
+/* Copies a prompt: `written` is its text, its blanks answered when it has any.
+   onDone hears once it is on the clipboard. */
+function promptCopyText(p,written,onDone){
+  var content=promptBrainText({content:written});
   var text=SBInteractiveSteps.apply(content,promptStepsOn);
   ifUsesAllowed(promptUses(p,content),function(){
     copyText(text,function(){
-      var msg=(text!==content?'Prompt copied with Interactive Steps ✓':'Prompt copied ✓')+promptCopyNote(p,content);
+      var msg=(text!==content?'Prompt copied with Interactive Steps ✓':'Prompt copied ✓')+promptCopyNote(p,written,content);
       showToast(p.review_status==='deprecated'?msg+' · Deprecated: check it is still right':msg);
+      if(onDone)onDone();
     });
     promptMarkUsed(p,content);
   });
+}
+function promptShareText(p,written,onDone){
+  var content=promptBrainText({content:written});
+  var text=SBInteractiveSteps.apply(content,promptStepsOn);
+  var note=promptBrainNote(p);
+  ifUsesAllowed(promptUses(p,content),function(){
+    shareOut(p.name||'Prompt',text,function(){
+      promptMarkUsed(p,content);
+      if(note)showToast(note);
+      if(onDone)onDone();
+    });
+  });
+}
+/* A tap on a prompt: its form when it asks for something, else the copy. */
+function promptCopy(p){
+  if(promptAsks(p)){openPromptForm(p);return;}
+  if(!promptBrainsReady(p))return;
+  sbSearchNote('prompt:'+p.id);
+  promptCopyText(p,p.content||'');
 }
 /* A prompt is one use, and the Brain that went in with it is another. */
 function promptUses(p,content){
@@ -15633,13 +15985,8 @@ function closePromptSheet(){
    there is one, fall back to the clipboard where there is not. */
 function sharePrompt(p){
   if(!promptBrainsReady(p))return;
-  var content=promptBrainText(p);
-  var text=SBInteractiveSteps.apply(content,promptStepsOn);
-  var note=promptBrainNote(p);
   closePromptSheet();
-  ifUsesAllowed(promptUses(p,content),function(){
-    shareOut(p.name||'Prompt',text,function(){promptMarkUsed(p,content);if(note)showToast(note);});
-  });
+  promptShareText(p,p.content||'');
 }
 /* Read-only prompt detail, the prompt half of the shared info sheet. */
 function openPromptInfo(p){
@@ -15650,7 +15997,7 @@ function openPromptInfo(p){
     ['Folder', f?(folderPathLabel(f.id)||f.name||'Folder'):'None'],
     ['Strategy', p.strategy_type||'None'],
     ['Model', p.preferred_model||'—'],
-    ['Characters', String(promptBrainText(p).length)],
+    ['Characters', String(SBMemoryPack.labelBlanks(promptBrainText(p)).length)],
     ['Updated', p.updated_at?timeAgo(p.updated_at):'—'],
     ['Last used', p.last_used_at?timeAgo(p.last_used_at):'Never'],
     ['ID', p.id]
@@ -17410,18 +17757,8 @@ function renderDetail(snip,keepVals){
   var lb=document.getElementById('det-lang');
   var lang=snip.lang||'EN';
   lb.textContent=lang;lb.className='lbadge l'+lang;
-
-  var fWrap=document.getElementById('det-folder');
-  var fIco=document.getElementById('det-folder-ico');
-  var fName=document.getElementById('det-folder-name');
-  var f=getFolderById(snip.folder_id);
-  if(f&&fWrap){
-    fIco.innerHTML=folderIcon(f);
-    fName.textContent=f.name||'Folder';
-    fWrap.classList.remove('sb-hide');
-  }else if(fWrap){
-    fWrap.classList.add('sb-hide');
-  }
+  paintDetailFolder(snip.folder_id);
+  detailWords('Snippet view','Fields');
 
   /* Language picker — only for multilingual groups. Selecting a tile swaps the
      active variant (curSnip) and re-renders fields + preview on the same page. */
@@ -17451,11 +17788,37 @@ function renderDetail(snip,keepVals){
      fields, so it is dropped. */
   if(keepVals)linkCancel(); else linkReset();
 
-  /* Which fields, of what kind, the prose around each and its starting value
-     are decided by the shared view model, not here — the same answer the
-     overlay, the popup and the composer draw from. Entered values are handed
-     in so a re-render keeps them. */
-  var _vm=detailForm(snip,keepVals);
+  drawDetailForm(detailForm(snip,keepVals));
+}
+/* The page for a prompt that asks for something: a snippet's, without what only
+   a snippet has (languages, a link to fill from). */
+function renderPromptForm(p){
+  document.getElementById('det-title').textContent=p.name||'Prompt';
+  setReviewWarn('det-revwarn',p.review_status,'prompt');
+  paintUsageNote('det-usage',p.usage_description);
+  document.getElementById('det-lang').className='lbadge sb-hidden';
+  document.getElementById('det-lang-section').classList.add('sb-hide');
+  paintDetailFolder(p.folder_id);
+  detailWords('Prompt view','Fill in the blanks');
+  linkReset();
+  drawDetailForm(promptFormNow(p,{}));
+}
+function paintDetailFolder(id){
+  var f=getFolderById(id);
+  document.getElementById('det-folder').classList.toggle('sb-hide',!f);
+  if(!f)return;
+  document.getElementById('det-folder-ico').innerHTML=folderIcon(f);
+  document.getElementById('det-folder-name').textContent=f.name||'Folder';
+}
+function detailWords(view,fields){
+  document.getElementById('det-switch').setAttribute('aria-label',view);
+  document.getElementById('fform-lbl').textContent=fields;
+}
+/* Draws the form of the snippet or prompt on the page. Which fields, of what
+   kind, the prose around each and its starting value are decided by the shared
+   view model, not here — the same answer the overlay, the popup and the
+   composer draw from. Entered values are handed in so a re-render keeps them. */
+function drawDetailForm(_vm){
   var form=document.getElementById('fform');
   delete form._fillUI;
   /* Fill from link sits above the fields only when one of them says where it
@@ -17811,8 +18174,20 @@ function currentForm() {
     var box=document.querySelector('#fform .field-othertxt[data-otherf="'+ctrl.getAttribute('data-f')+'"]');
     other[ctrl.getAttribute('data-f')]=box?box.value:'';
   });
+  if(curPrompt)return promptFormNow(curPrompt,getRawVals(),{fieldFmt:getFmts(),other:other});
   var src=mobImports(curSnip);
   return window.SBFillForm.fillForm(src.body,getRawVals(),{lang:curSnip.lang,fieldCfg:src.fieldCfg,fieldFmt:getFmts(),other:other,formatted:src.html,seasonOff:detailSeasonOff});
+}
+/* The form of a prompt's blanks (SBFillForm.promptForm). `preview` is the prompt
+   with them answered, its Brain still a token. */
+function promptFormNow(p,values,opts) {
+  return window.SBFillForm.promptForm(p.content||'',values,opts);
+}
+/* What the page shows of it: exactly what Copy and Share hand over, or the
+   Brain by name while the Brains are still on their way. */
+function promptPagePreview(written) {
+  if(SBMemoryPack.promptBrainRefs(written).length&&!promptBrainLookup&&!promptBrainFailed)return SBMemoryPack.labelBrainTokens(written);
+  return SBInteractiveSteps.apply(promptBrainText({content:written}),promptStepsOn);
 }
 function validateDetail() {
   var vm=currentForm();
@@ -17838,10 +18213,11 @@ function detailFilled(){
 }
 
 function updatePrev(){
-  if(!curSnip)return;
+  if(!curSnip&&!curPrompt)return;
   var vm=currentForm();
+  if(curPrompt)vm.preview=promptPagePreview(vm.preview);
   window.SBFillFormUI.showPreview(document.getElementById('prev-text'),vm);
-  window.SBFillFormUI.nextPreview(document.getElementById('prev-text'),mobNext&&mobNext.id===curSnip.id?mobNext.offer.picked():[]);
+  window.SBFillFormUI.nextPreview(document.getElementById('prev-text'),curSnip&&mobNext&&mobNext.id===curSnip.id?mobNext.offer.picked():[]);
   /* Where the pictures go: Copy takes them into an email, Share sends text. */
   window.SBFillFormUI.pictureNote(document.getElementById('prev-picnote'),vm,'copy');
   window.SBFillFormUI.pictureNote(document.getElementById('prev-picnote-share'),navigator.share?vm:null,'share');
@@ -18097,7 +18473,18 @@ function withMobNext(s,text,html){
 }
 
 /* ── COPY & SHARE ───────────────────────────────── */
+/* The prompt on the page, with its blanks answered. Square brackets in a prompt
+   are meant for the AI, so only its empty boxes are asked about. */
+function promptPageOut(btn,share){
+  if(!promptBrainsReady(curPrompt)||!validateDetail())return;
+  var p=curPrompt,vm=currentForm();
+  checkThenGo({},'',vm,document.getElementById('fform'),share?'share-anyway':'copy-anyway',function(){
+    if(share)promptShareText(p,vm.preview,function(){flashFootBtn(btn,'Shared!');});
+    else promptCopyText(p,vm.preview,function(){flashFootBtn(btn,'Copied!');});
+  });
+}
 document.getElementById('copy-btn').addEventListener('click',function(){
+  if(curPrompt){promptPageOut(this,false);return;}
   if(!curSnip||!validateDetail())return;
   var btn=this,s=curSnip,vm=currentForm();
   checkThenGo(s,vm.preview,vm,document.getElementById('fform'),'copy-anyway',function(){
@@ -18110,6 +18497,7 @@ document.getElementById('copy-btn').addEventListener('click',function(){
   });
 });
 document.getElementById('share-btn').addEventListener('click',function(){
+  if(curPrompt){promptPageOut(this,true);return;}
   if(!curSnip||!validateDetail())return;
   var btn=this,s=curSnip,filled=detailFilled(),vm=currentForm();
   checkThenGo(s,vm.preview,vm,document.getElementById('fform'),'share-anyway',function(){
@@ -18258,13 +18646,15 @@ window.addEventListener('resize',updateFtabsArrows);
 
 /* ── BACK ───────────────────────────────────────── */
 document.getElementById('back-btn').addEventListener('click',function(){
-  curSnip=null;
+  curSnip=null;curPrompt=null;
   document.getElementById('view-detail').classList.remove('active');
   document.body.classList.remove('sb-detail-view');
   if(prevView==='home'){
     showHome();
   }else if(prevView==='analytics'){
     showAnalyticsView();
+  }else if(prevView==='prompts'){
+    showPrompts();
   }else{
     showList();
   }
@@ -19066,8 +19456,8 @@ function closeSnippetInfo(){
 /* ── EDIT MODAL ─────────────────────────────────── */
 /* One window edits a snippet or a prompt: its name, its folder and its text.
    What the dashboard builds stays whole. In a snippet's text every field,
-   formula and rule is a chip that typing cannot break; a prompt made of parts
-   gets one box per part. Building those, layouts, and deleting stay on the
+   formula and rule is a chip that typing cannot break, and so is every blank
+   in a prompt's; a prompt made of parts gets one box per part. Building those, layouts, and deleting stay on the
    dashboard. */
 var editKind='';            // 'snippet' or 'prompt'
 var editSnip=null;          // the snippet row or the prompt being edited
@@ -19077,10 +19467,11 @@ var editLang='';            // snippet: the language version in the window
    saves every language. Null for a snippet in one language. */
 var editBodies=null;
 var editOriginal=null, editFolderId=null;
+var editPromptWhole='';     // prompt: all its text as it opened, which names its blanks
 var editSaving=false, editLeaving=false;
-/* Snippet: the chips in the box after the last change, the ones that have just
-   left the text (each with the place it left from), and the ones the person
-   has said to leave out. */
+/* The chips in the text after the last change, the ones that have just left it
+   (each with the box and the place it left from), and the ones the person has
+   said to leave out. */
 var editChipsNow=[], editChipLost=[], editChipAccepted=[];
 var EDIT_TOKEN=/\{[^{}]*\}/g;
 var EDIT_CHIP_WORDS={formtext:'Text',formparagraph:'Text',formnumber:'Number',formmenu:'Choice',
@@ -19092,8 +19483,28 @@ var EDIT_BLOCK_TYPES=['role','objective','context','examples','constraints'];
 /* What each part is called, in the dashboard prompt editor's words. */
 var EDIT_BLOCK_WORDS={role:'Who the AI is',objective:'What should the AI do?',context:'Background',examples:'An example',constraints:'Rules'};
 
-/* What a chip says: the field's own name when it has one, else what it is. */
+/* A text cut into its words and its chips: every piece in braces of a snippet,
+   and of a prompt only its blanks and its Brain, because the other braces in a
+   prompt are its own words. */
+function editPieces(text){
+  if(editKind==='prompt')return SBMemoryPack.promptPieces(text,editPromptWhole);
+  var out=[],at=0;
+  String(text||'').replace(EDIT_TOKEN,function(raw,start){
+    if(start>at)out.push({text:text.slice(at,start)});
+    out.push({raw:raw,title:editChipLabel(raw)});
+    at=start+raw.length;
+    return raw;
+  });
+  if(at<String(text||'').length)out.push({text:text.slice(at)});
+  return out;
+}
+function editTokens(text){
+  return editPieces(text).filter(function(p){return !!p.raw;}).map(function(p){return p.raw;});
+}
+/* What a chip says: a blank's own words, the field's own name when it has one,
+   else what it is. */
 function editChipLabel(raw){
+  if(editKind==='prompt')return (editPieces(raw)[0]||{}).title||raw;
   var inner=raw.slice(1,-1).replace(/^\s+|\s+$/g,'');
   if(inner.charAt(0)==='=')return 'Formula';
   var named=/(?:^|[:;])\s*name\s*=\s*([^;]+)/i.exec(inner);
@@ -19113,30 +19524,36 @@ function editMakeChip(raw){
   chip.textContent=editChipLabel(raw);
   return chip;
 }
-/* Fills the box: plain text between chips, each chip carrying its own text. */
-function editFillRich(text){
-  var box=document.getElementById('sb-edit-rich');
+/* Fills a box: plain text between chips, each chip carrying its own text. */
+function editFillRich(box,text){
+  // Plain text only where the browser can promise it; the reader copes with the rest.
+  box.setAttribute('contenteditable','plaintext-only');
+  if(box.contentEditable!=='plaintext-only')box.setAttribute('contenteditable','true');
   box.textContent='';
-  var last=0;
-  String(text||'').replace(EDIT_TOKEN,function(raw,at){
-    if(at>last)box.appendChild(document.createTextNode(text.slice(last,at)));
-    box.appendChild(editMakeChip(raw));
-    last=at+raw.length;
-    return raw;
+  editPieces(text).forEach(function(p){
+    box.appendChild(p.raw?editMakeChip(p.raw):document.createTextNode(p.text));
   });
-  if(last<text.length)box.appendChild(document.createTextNode(text.slice(last)));
-  editTailBreak();
-  editChipsNow=editChipRaws();editChipLost=[];editChipAccepted=[];
+  editTailBreak(box);
 }
-/* The chips in the box, in order, each by its own text. */
+/* Starts watching the chips of what has just been put in the window. */
+function editChipsStart(accepted){
+  editChipsNow=editChipRaws();editChipLost=[];editChipAccepted=accepted;
+}
+/* The boxes whose text holds chips: the one text box, or a prompt's parts. */
+function editRichBoxes(){
+  return Array.prototype.filter.call(document.querySelectorAll('#sb-edit-modal .sb-edit-rich'),function(box){return !box.hidden;});
+}
+/* The chips in the window, in order, each by its own text. */
 function editChipRaws(){
-  return Array.prototype.map.call(document.querySelectorAll('#sb-edit-rich [data-raw]'),
-    function(chip){return chip.getAttribute('data-raw');});
+  var out=[];
+  editRichBoxes().forEach(function(box){
+    box.querySelectorAll('[data-raw]').forEach(function(chip){out.push(chip.getAttribute('data-raw'));});
+  });
+  return out;
 }
 /* A last empty line only shows, and only takes the caret, with a break after it.
    A break that is no longer last has text after it, so it is a real new line. */
-function editTailBreak(){
-  var box=document.getElementById('sb-edit-rich');
+function editTailBreak(box){
   box.querySelectorAll('br[data-tail]').forEach(function(br){
     if(br!==box.lastChild)br.removeAttribute('data-tail');
   });
@@ -19146,8 +19563,8 @@ function editTailBreak(){
   br.setAttribute('data-tail','');
   box.appendChild(br);
 }
-/* Reads the box back as the text to save, whatever shape the keyboard left it in. */
-function editReadRich(){
+/* Reads a box back as the text to save, whatever shape the keyboard left it in. */
+function editReadRich(box){
   var out='';
   (function walk(node){
     for(var n=node.firstChild;n;n=n.nextSibling){
@@ -19159,14 +19576,14 @@ function editReadRich(){
       if(block&&out&&out.charAt(out.length-1)!=='\n')out+='\n';
       walk(n);
     }
-  })(document.getElementById('sb-edit-rich'));
+  })(box);
   return out.replace(/\u00A0/g,' ');
 }
 /* The chips of `before` that `after` no longer has, each by its own text. */
 function editRemovedChips(before,after){
-  var left=(String(after||'').match(EDIT_TOKEN)||[]).slice();
+  var left=editTokens(after);
   var gone=[];
-  (String(before||'').match(EDIT_TOKEN)||[]).forEach(function(raw){
+  editTokens(before).forEach(function(raw){
     var at=left.indexOf(raw);
     if(at>-1)left.splice(at,1);else gone.push(raw);
   });
@@ -19264,31 +19681,33 @@ function editGuard(){
   box.hidden=!n;
   if(!n)return;
   var names=editChipLost.map(function(l){return editChipLabel(l.raw);});
+  // A prompt loses a blank or its Brain, a snippet a field, a formula or a rule.
+  var prompt=editKind==='prompt';
   document.getElementById('sb-edit-guard-text').textContent=n===1
-    ?'You took the field "'+names[0]+'" out of the text.'
-    :'You took '+n+' fields out of the text: '+names.join(', ')+'.';
+    ?'You took '+(prompt?'':'the field ')+'"'+names[0]+'" out of the text.'
+    :'You took '+n+(prompt?' pieces':' fields')+' out of the text: '+names.join(', ')+'.';
+  document.getElementById('sb-edit-guard-sub').textContent=(prompt?'It':'A field')+' can only be added again on your computer.';
   document.getElementById('sb-edit-guard-undo').textContent=n===1?'Put it back':'Put them back';
   document.getElementById('sb-edit-guard-go').textContent=n===1?'Leave it out':'Leave them out';
 }
-/* After every change to the text: a chip that is gone is asked about at once,
-   while the caret still marks the place it left from. */
-function editWatchChips(){
+/* After every change to the text of `box`: a chip that is gone is asked about
+   at once, while the caret still marks the place it left from. */
+function editWatchChips(box){
   var now=editChipRaws();
   var lost=editWithout(editChipsNow,now);
   editChipsNow=now;
   if(!lost.length)return;
-  var box=document.getElementById('sb-edit-rich');
   var sel=window.getSelection();
   var at=(sel&&sel.rangeCount&&box.contains(sel.anchorNode))?sel.getRangeAt(0).cloneRange():null;
   if(at)at.collapse(false);
-  lost.forEach(function(raw){editChipLost.push({raw:raw,at:at});});
+  lost.forEach(function(raw){editChipLost.push({raw:raw,box:box,at:at});});
   editError('');
   editGuard();
 }
 /* Puts each chip back where it left from, or at the end when that place is gone. */
 function editPutBack(){
-  var box=document.getElementById('sb-edit-rich');
   editChipLost.forEach(function(l){
+    var box=l.box;
     var chip=editMakeChip(l.raw);
     var at=l.at;
     var inChip=at&&at.startContainer.parentElement&&at.startContainer.parentElement.closest('[data-raw]');
@@ -19298,9 +19717,9 @@ function editPutBack(){
     }else{
       box.appendChild(chip);
     }
+    editTailBreak(box);
   });
   editChipLost=[];
-  editTailBreak();
   editChipsNow=editChipRaws();
   editError('');
   editGuard();
@@ -19341,14 +19760,12 @@ function openEditModal(s){
   editUsageSet(editOriginal.note,'snippet');
   document.getElementById('sb-edit-title').value=editOriginal.title;
   var rich=document.getElementById('sb-edit-rich');
-  // Plain text only where the browser can promise it; the reader copes with the rest.
-  rich.setAttribute('contenteditable','plaintext-only');
-  if(rich.contentEditable!=='plaintext-only')rich.setAttribute('contenteditable','true');
-  editFillRich(editOriginal.body);
+  editFillRich(rich,editOriginal.body);
   rich.hidden=false;
   document.getElementById('sb-edit-body').hidden=true;
   document.getElementById('sb-edit-text-group').hidden=false;
   document.getElementById('sb-edit-blocks').hidden=true;
+  editChipsStart([]);
   editHint();
   // Every language the snippet holds, in the snippet page's order, the one
   // that was open among them.
@@ -19368,15 +19785,16 @@ function openEditModal(s){
 function editTitle(){
   return editBodies?'Edit snippet · '+(LANG_NAMES[editLang]||editLang):'Edit snippet';
 }
-/* The line above the text, said with one of the snippet's own chips, so it
-   never rests on a colour. */
+/* The line above the text, or above a prompt's parts, said with one of its own
+   chips, so it never rests on a colour. */
 function editHint(){
-  var hint=document.getElementById('sb-edit-hint');
+  var parts=document.getElementById('sb-edit-blocks');
+  var hint=parts.hidden?document.getElementById('sb-edit-hint'):parts.querySelector('.sb-edit-hint');
   hint.textContent='';
   hint.hidden=!editChipsNow.length;
   if(editChipsNow.length){
     hint.appendChild(editMakeChip(editChipsNow[0]));
-    hint.appendChild(document.createTextNode('Pieces like this are fields and formulas. Type around them. To change one, use your computer.'));
+    hint.appendChild(document.createTextNode('Pieces like this are '+(editKind==='prompt'?'filled in when you use the prompt':'fields and formulas')+'. Type around them. To change one, use your computer.'));
   }
 }
 /* The language tiles, the same as on the snippet page, with the one in the
@@ -19397,7 +19815,7 @@ function editLangTiles(){
 /* Each language's text right now: the one in the box read live. */
 function editLangTexts(){
   var out={};
-  for(var l in editBodies)out[l]=l===editLang?editReadRich():editBodies[l].text;
+  for(var l in editBodies)out[l]=l===editLang?editReadRich(document.getElementById('sb-edit-rich')):editBodies[l].text;
   return out;
 }
 /* Says, in words, which languages hold changes that Save has not kept yet. */
@@ -19420,10 +19838,11 @@ function editSwitchLang(lang){
     showToast('This language has a layout. Edit it on your computer.');
     return;
   }
-  var text=editReadRich();
+  var rich=document.getElementById('sb-edit-rich');
+  var text=editReadRich(rich);
   var open=editWithout(editRemovedChips(editBodies[editLang].original,text),editChipAccepted);
   if(editChipLost.length||open.length){
-    if(!editChipLost.length)editChipLost=open.map(function(raw){return {raw:raw,at:null};});
+    if(!editChipLost.length)editChipLost=open.map(function(raw){return {raw:raw,box:rich,at:null};});
     editGuard();
     editError('Choose first: put the field back, or leave it out.');
     return;
@@ -19432,8 +19851,8 @@ function editSwitchLang(lang){
   editBodies[editLang].accepted=editChipAccepted.slice();
   editLang=lang;
   editOriginal.body=editBodies[lang].original;
-  editFillRich(editBodies[lang].text);
-  editChipAccepted=editBodies[lang].accepted.slice();
+  editFillRich(rich,editBodies[lang].text);
+  editChipsStart(editBodies[lang].accepted.slice());
   editHint();
   editError('');
   editLangTiles();
@@ -19450,36 +19869,60 @@ function openPromptEdit(p){
   editFolderId=editOriginal.folder_id;
   editUsageSet(editOriginal.note,'prompt');
   document.getElementById('sb-edit-title').value=editOriginal.title;
-  document.getElementById('sb-edit-rich').hidden=true;
-  document.getElementById('sb-edit-hint').hidden=true;
-  editChipsNow=[];editChipAccepted=[];
+  var rich=document.getElementById('sb-edit-rich');
   var area=document.getElementById('sb-edit-body');
   var boxes=document.getElementById('sb-edit-blocks');
+  editPromptWhole=editPromptTexts(editOriginal).join('\n');
+  /* Text with a blank in it goes into the box a snippet's text does; text with
+     none keeps the phone's own. */
+  function chips(text){return editTokens(text).length>0;}
+  rich.hidden=true;
   if(blocks){
     // One box per part that is switched on, under the name the dashboard gives
     // it. The Brain a Context part carries is named above its box: it stays.
-    boxes.innerHTML=blocks.map(function(b,i){
+    boxes.innerHTML='<p class="sb-edit-hint" hidden></p>'+(blocks.map(function(b,i){
       if(!b.enabled)return '';
       var word=EDIT_BLOCK_WORDS[b.type];
       var brain=b.type==='context'&&b.brain
         ?'<p class="sb-edit-note">'+BRAIN_SVG+'<span>'+esc('Uses the Brain '+(b.brain.name||'')+'. It stays attached.')+'</span></p>'
         :'';
-      return '<div class="sb-field-group"><label class="sb-field-label" for="sb-edit-block-'+i+'">'+esc(word)+'</label>'
-        +brain+'<textarea id="sb-edit-block-'+i+'" data-block="'+i+'"></textarea></div>';
-    }).join('')||'<p class="sb-edit-hint">This prompt has no parts added. Add one on your computer to edit its text.</p>';
-    boxes.querySelectorAll('textarea').forEach(function(t){
-      t.value=editOriginal.blocks[+t.getAttribute('data-block')];
+      var id='sb-edit-block-'+i;
+      return '<div class="sb-field-group">'+(chips(b.content)
+        ?'<span class="sb-field-label" id="'+id+'-label">'+esc(word)+'</span>'+brain
+          +'<div class="sb-edit-rich" id="'+id+'" data-block="'+i+'" role="textbox" aria-multiline="true" aria-labelledby="'+id+'-label" spellcheck="true"></div>'
+        :'<label class="sb-field-label" for="'+id+'">'+esc(word)+'</label>'+brain+'<textarea id="'+id+'" data-block="'+i+'"></textarea>')+'</div>';
+    }).join('')||'<p class="sb-edit-hint">This prompt has no parts added. Add one on your computer to edit its text.</p>');
+    boxes.querySelectorAll('[data-block]').forEach(function(t){
+      var text=editOriginal.blocks[+t.getAttribute('data-block')];
+      if(t.tagName==='TEXTAREA')t.value=text;else editFillRich(t,text);
     });
     area.hidden=true;
     document.getElementById('sb-edit-text-group').hidden=true;
     boxes.hidden=false;
   }else{
-    area.value=editOriginal.body;
-    area.hidden=false;
+    var chipped=chips(editOriginal.body);
+    if(chipped)editFillRich(rich,editOriginal.body);else area.value=editOriginal.body;
+    rich.hidden=!chipped;
+    area.hidden=chipped;
     document.getElementById('sb-edit-text-group').hidden=false;
     boxes.hidden=true;boxes.innerHTML='';
   }
+  editChipsStart([]);
+  editHint();
   editShow('Edit prompt');
+}
+/* The text of a prompt in the window, one entry per part, or one in all for a
+   prompt without parts. A part that is off is not in the prompt. */
+function editPromptTexts(held){
+  if(!held.blocks)return [held.body];
+  return held.blocks.map(function(text,i){return editSnip.blocks[i].enabled?text:'';});
+}
+/* What the window holds, each blank that is still in it still asked for. */
+function editBlanksKept(now){
+  var kept=SBMemoryPack.keepBlanks(editPromptTexts(editOriginal),editPromptTexts(now));
+  if(!now.blocks){now.body=kept[0];return now;}
+  now.blocks=now.blocks.map(function(text,i){return editSnip.blocks[i].enabled?kept[i]:text;});
+  return now;
 }
 /* The usage description in the window. The switch is off until there is a
    note; turning it off saves no note. */
@@ -19505,16 +19948,16 @@ function editUsageRead(){
 /* What the window holds now, in the shape it was opened with. */
 function editValues(){
   var out={title:memNameToSave(document.getElementById('sb-edit-title'),editOriginal?editOriginal.title:null),folder_id:editFolderId,blocks:null,note:editUsageRead()};
-  if(editKind==='snippet'){out.body=editReadRich();return out;}
   if(editOriginal&&editOriginal.blocks){
     out.blocks=editOriginal.blocks.slice();
-    document.getElementById('sb-edit-blocks').querySelectorAll('textarea').forEach(function(t){
-      out.blocks[+t.getAttribute('data-block')]=t.value;
+    document.getElementById('sb-edit-blocks').querySelectorAll('[data-block]').forEach(function(t){
+      out.blocks[+t.getAttribute('data-block')]=t.tagName==='TEXTAREA'?t.value:editReadRich(t);
     });
     out.body=editOriginal.body;
     return out;
   }
-  out.body=document.getElementById('sb-edit-body').value;
+  var rich=document.getElementById('sb-edit-rich');
+  out.body=rich.hidden?document.getElementById('sb-edit-body').value:editReadRich(rich);
   return out;
 }
 function isDirty(){
@@ -19762,13 +20205,13 @@ document.getElementById('sb-modal-cancel').addEventListener('click',function(e){
   closeEditModal();
 });
 memWatchName(document.getElementById('sb-edit-title'));
-document.getElementById('sb-edit-rich').addEventListener('input',function(){editTailBreak();editWatchChips();editLangNote();});
 document.getElementById('sb-edit-lang').addEventListener('click',function(e){
   var tile=e.target.closest('[data-lang]');
   if(tile)editSwitchLang(tile.getAttribute('data-lang'));
 });
 document.getElementById('sb-edit-modal').addEventListener('input',function(e){
   if(e.target.tagName==='TEXTAREA')editGrow(e.target);
+  if(e.target.classList.contains('sb-edit-rich')){editTailBreak(e.target);editWatchChips(e.target);editLangNote();}
 });
 document.getElementById('sb-edit-usage-on').addEventListener('change',function(){
   var on=this.checked;
@@ -19823,7 +20266,7 @@ function editCall(name,payload,noun){
 /* Saves the window. A field that left the text is answered for first. */
 function saveEdit(){
   if(!editSnip||editSaving)return;
-  var now=editValues();
+  var now=editValues(), kind=editKind;
   if(!now.title){editError('Give it a name.');document.getElementById('sb-edit-title').focus();return;}
   if(editKind==='snippet'){
     if(!now.body.trim()){editError('Write the text.');return;}
@@ -19834,23 +20277,26 @@ function saveEdit(){
       if(editLang===empty)editError('Write the text.');
       return;
     }
-    var open=editWithout(editRemovedChips(editOriginal.body,now.body),editChipAccepted);
-    if(open.length){
-      // Normally asked the moment it happened; this catches one that was not.
-      if(!editChipLost.length)editChipLost=open.map(function(raw){return {raw:raw,at:null};});
-      editGuard();
-      editError('Choose first: put the field back, or leave it out.');
-      return;
-    }
   }else if(now.blocks?!editAssembleBlocks(editPromptWith(now.blocks),false):!now.body.trim()){
     editError('Write the text.');return;
   }
+  var before=kind==='prompt'?editPromptTexts(editOriginal).join('\n'):editOriginal.body;
+  var after=kind==='prompt'?editPromptTexts(now).join('\n'):now.body;
+  var open=editWithout(editRemovedChips(before,after),editChipAccepted);
+  if(open.length){
+    // Normally asked the moment it happened; this catches one that was not.
+    if(!editChipLost.length)editChipLost=open.map(function(raw){return {raw:raw,box:editRichBoxes()[0],at:null};});
+    editGuard();
+    editError('Choose first: put '+(kind==='prompt'?'it':'the field')+' back, or leave it out.');
+    return;
+  }
+  if(kind==='prompt')editBlanksKept(now);
   if(!isDirty()){closeEditModal();return;}
   editError('');
   editSaving=true;
   var btn=document.getElementById('sb-modal-save');
   btn.disabled=true;btn.textContent='Saving…';
-  var item=editSnip, kind=editKind;
+  var item=editSnip;
   (kind==='snippet'?saveSnippetEdit(item,now):savePromptEdit(item,now)).then(function(refused){
     if(refused){
       editSaving=false;
@@ -20017,7 +20463,10 @@ function setupSheetDrag(sheetEl,closeFn){
     if(!li||!sheetPrompt)return;
     var act=li.getAttribute('data-paction');
     var p=sheetPrompt;
-    if(act==='use'||act==='copy'){promptCopy(p);closePromptSheet();}
+    /* One that asks for something is filled in first, on its page, which has
+       Share beside Copy. */
+    if((act==='use'||act==='copy'||act==='share')&&promptAsks(p)){closePromptSheet();setTimeout(function(){openPromptForm(p);},320);}
+    else if(act==='use'||act==='copy'){promptCopy(p);closePromptSheet();}
     else if(act==='pin'){togglePromptPin(p);closePromptSheet();}
     else if(act==='share'){sharePrompt(p);}
     else if(act==='edit'){closePromptSheet();setTimeout(function(){openPromptEdit(p);},320);}
@@ -20952,7 +21401,7 @@ function sbSearchItems(){
       place:sbSearchFolderName(p.folder_id),placeKey:p.folder_id?'folder:'+p.folder_id:'',
       byName:sbSearchPerson(p.user_id),edited:sbSearchWhen(p.updated_at),
       labels:assetLabelNames(p.id,promptLabelMap,false),
-      keywords:p.intent_category?[p.intent_category]:[],text:p.usage_description?[p.usage_description,p.content||'']:[p.content||'']
+      keywords:p.intent_category?[p.intent_category]:[],text:sbSearchOnce([p.usage_description||'',SBMemoryPack.labelPrompt(p.content)])
     });
   });
   allBrains.forEach(function(b){

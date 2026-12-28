@@ -37,7 +37,7 @@
 // What the app receives is one of our own keys, so it can do exactly what a
 // link can do and is listed and switched off in the same Settings card.
 
-export const SERVER_VERSION = '3.185.2';
+export const SERVER_VERSION = '3.186.0';
 
 /** Protocol versions this server speaks, newest first. */
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -72,6 +72,8 @@ export const TEXT = {
   signIn: 'Connect Fibonax again: the connection has ended or was switched off.',
   badRequest: 'This connection request is not valid. Go back to your AI app and connect Fibonax again.',
   nothingFound: 'Nothing matched. Try other words, or browse with list_prompts and list_brains.',
+  blanks: (names) => 'The words in square brackets are blanks to fill in: ' + names.join(', ') +
+    '. Ask for any that the conversation does not answer before you follow the prompt.',
   deprecated: 'Marked deprecated in Fibonax: check it is still right before relying on it.',
 };
 
@@ -266,9 +268,18 @@ export function createMcpServer(deps) {
   }
 
   // A prompt's text, its Brains filled in the way every other surface fills them.
+  // An AI app has no form to fill in, so a blank goes out as its name in square
+  // brackets, a list with its choices, and `blanks` says to ask for them. Named
+  // before the Brains go in: nothing in a Brain's items is ever a blank.
   async function promptText(key, prompt) {
-    const refs = pack.promptBrainRefs(prompt.text).slice(0, 10);
-    if (!refs.length) return { text: prompt.text, note: undefined };
+    const blanks = pack.promptBlanks(prompt.text).map((blank) => '[' + blank.title + ']');
+    const filled = await withBrains(key, blanks.length ? pack.labelBlanks(prompt.text, true) : prompt.text);
+    return { ...filled, blanks: blanks.length ? TEXT.blanks(blanks) : undefined };
+  }
+
+  async function withBrains(key, written) {
+    const refs = pack.promptBrainRefs(written).slice(0, 10);
+    if (!refs.length) return { text: written, note: undefined };
     const lookup = {};
     let fallback = 'missing';
     try {
@@ -280,24 +291,29 @@ export function createMcpServer(deps) {
       fallback = 'failed';
       if (error.message === TEXT.limitBrain) {
         return {
-          text: pack.resolvePromptBrains(prompt.text, lookup, fallback),
-          note: pack.brainGapNote(pack.promptBrainGaps(prompt.text, lookup, fallback)) + ' ' + TEXT.limitBrain,
+          text: pack.resolvePromptBrains(written, lookup, fallback),
+          note: pack.brainGapNote(pack.promptBrainGaps(written, lookup, fallback)) + ' ' + TEXT.limitBrain,
         };
       }
     }
-    const note = pack.brainGapNote(pack.promptBrainGaps(prompt.text, lookup, fallback));
-    return { text: pack.resolvePromptBrains(prompt.text, lookup, fallback), note: note || undefined };
+    const note = pack.brainGapNote(pack.promptBrainGaps(written, lookup, fallback));
+    return { text: pack.resolvePromptBrains(written, lookup, fallback), note: note || undefined };
+  }
+
+  async function readPrompt(key, id) {
+    const { prompt } = await db(key, 'prompt', { id });
+    return { prompt, filled: await promptText(key, prompt) };
   }
 
   async function fetchPrompt(key, id) {
-    const { prompt } = await db(key, 'prompt', { id });
-    const filled = await promptText(key, prompt);
+    const { prompt, filled } = await readPrompt(key, id);
+    const notes = [filled.blanks, filled.note || statusNote(prompt.status)].filter(Boolean);
     return {
       id: 'prompt:' + prompt.id,
       title: prompt.name,
       text: filled.text,
       url: DASHBOARD + '/prompts',
-      metadata: { kind: 'prompt', folder: prompt.folder || null, status: prompt.status, note: filled.note || statusNote(prompt.status) },
+      metadata: { kind: 'prompt', folder: prompt.folder || null, status: prompt.status, note: notes.join(' ') || undefined },
     };
   }
 
@@ -357,7 +373,7 @@ export function createMcpServer(deps) {
         url: prompt ? DASHBOARD + '/prompts' : brainUrl(row.brain_id, row.id),
         kind: prompt ? 'prompt' : 'brain_item',
         where: row.container_name || null,
-        summary: row.summary ? (prompt ? pack.labelBrainTokens(row.summary) : row.summary) : null,
+        summary: row.summary ? (prompt ? pack.labelPrompt(row.summary) : row.summary) : null,
         status: row.status,
       };
     });
@@ -371,7 +387,7 @@ export function createMcpServer(deps) {
       const parts = ['- ' + p.name];
       if (p.folder) parts.push('(folder: ' + p.folder + ')');
       if (p.status === 'deprecated') parts.push('[deprecated]');
-      const first = p.first_line ? ': ' + pack.labelBrainTokens(p.first_line) : '';
+      const first = p.first_line ? ': ' + pack.labelPrompt(p.first_line) : '';
       return parts.join(' ') + first + '\n  id: prompt:' + p.id;
     });
     const head = total > prompts.length
@@ -496,7 +512,7 @@ export function createMcpServer(deps) {
           prompts: named.map(({ name, prompt }) => ({
             name,
             title: prompt.name,
-            description: [prompt.folder ? 'Folder: ' + prompt.folder : '', prompt.first_line ? pack.labelBrainTokens(prompt.first_line) : '']
+            description: [prompt.folder ? 'Folder: ' + prompt.folder : '', prompt.first_line ? pack.labelPrompt(prompt.first_line) : '']
               .filter(Boolean).join('. ') || 'A Fibonax prompt.',
           })),
         });
@@ -510,10 +526,11 @@ export function createMcpServer(deps) {
         const named = await listMcpPrompts(key);
         const hit = named.find((entry) => entry.name === params.name);
         if (!hit) return rpcError(id, -32602, 'Unknown prompt: ' + String(params.name));
-        const got = await fetchPrompt(key, hit.prompt.id);
+        const { prompt, filled } = await readPrompt(key, hit.prompt.id);
+        // A command is only its text, so what to do with the blanks opens it.
         return rpcResult(id, {
-          description: got.title,
-          messages: [{ role: 'user', content: { type: 'text', text: got.text } }],
+          description: prompt.name,
+          messages: [{ role: 'user', content: { type: 'text', text: [filled.blanks, filled.text].filter(Boolean).join('\n\n') } }],
         });
       } catch (error) {
         if (error instanceof ToolProblem) return rpcError(id, -32603, error.message);

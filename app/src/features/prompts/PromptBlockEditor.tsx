@@ -38,7 +38,18 @@ import { DEFAULT_TRIGGER_CONFIG, sanitizeTriggerInput } from '@/lib/triggerUtils
 import { classifyPrompt } from '@/lib/intentEngine';
 import { assembleBlocks, foldReasoningIntoConstraints } from '@/lib/promptUtils';
 import { questionsOf, withQuestions } from '@/lib/promptQuestions';
-import { labelBrainTokens } from '@/lib/promptBrain';
+import {
+  blankSegments,
+  blankTitles,
+  BLANK_TITLE_MAX,
+  keepBlanks,
+  labelBlanks,
+  labelPrompt,
+  listBlanks,
+  removeBlank,
+  replaceBlank,
+  type BlankKind,
+} from '@/lib/promptBlanks';
 import { loadInteractiveSteps, saveInteractiveSteps, stepsOf } from '@/lib/interactiveSteps';
 import { STEP_EXAMPLES, STEP_THEN_OPTIONS, stepsSummary, withSteps } from '@/lib/promptSteps';
 import { DEFAULT_TEMPERATURE, TEMPERATURE_PRESETS, temperaturePreset } from '@/lib/promptTemperature';
@@ -52,7 +63,9 @@ import {
 } from '@/lib/usePromptEvaluator';
 import { cn } from '@/lib/utils';
 import { PromptEfficiencyWidget } from '@/features/prompts/PromptEfficiencyWidget';
-import { AutoGrowTextarea } from '@/features/prompts/AutoGrowTextarea';
+import { PromptBlankDialog, type BlankWindow } from '@/features/prompts/PromptBlankDialog';
+import { PromptBlanks } from '@/features/prompts/PromptBlanks';
+import { PromptTextBox, type PromptTextBoxHandle } from '@/features/prompts/PromptTextBox';
 import { OwnLineList } from '@/features/prompts/OwnLineList';
 import { PanelDisclosure } from '@/features/prompts/PanelDisclosure';
 import { LabelPicker } from '@/features/labels/LabelPicker';
@@ -146,6 +159,7 @@ const PARTS: PartSpec[] = [
   },
 ];
 
+const TASK_TITLE = 'What should the AI do?';
 const TASK_PLACEHOLDER = 'Write a short, friendly reply to a customer who is unhappy with our service.';
 
 const DEFAULT_BLOCKS: PromptBlock[] = [
@@ -228,6 +242,27 @@ function readyBlocks(blocks: PromptBlock[]): PromptBlock[] {
   return ready;
 }
 
+// The blocks after an edit, each blank still in the prompt still asked for
+// (lib/promptBlanks.ts). A part that is off is not in the prompt, so the blanks
+// it alone holds go quiet with it, and one it shares moves to a part that is on.
+function withBlanksKept(before: PromptBlock[], after: PromptBlock[]): PromptBlock[] {
+  const texts = (blocks: PromptBlock[]) => blocks.map((b) => (b.enabled ? b.content : ''));
+  const kept = keepBlanks(texts(before), texts(after));
+  return after.map((b, i) => {
+    const content = kept[i];
+    return b.enabled && content !== undefined && content !== b.content ? { ...b, content } : b;
+  });
+}
+
+// The words selected for a blank, as its title: "[insert topic]" is "Insert
+// topic". '' when they cannot name one, and then they stay in the text.
+function titleFromSelection(text: string): string {
+  if (blankSegments(text, new Map()).some((s) => s.kind === 'blank') || /[\r\n]/.test(text.trim())) return '';
+  const words = text.replace(/[{}[\]<>;"“”]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (words === '' || words.length > BLANK_TITLE_MAX) return '';
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 // ── Shared field styles ──────────────────────────────────────────────────────
 
 const FIELD_LABEL = 'mb-1.5 block text-[13px] font-semibold text-ink';
@@ -248,6 +283,12 @@ interface PartSectionProps {
   onAdd: () => void;
   onRemove: () => void;
   onChange: (content: string) => void;
+  /** The named blanks of the whole prompt, for the chips in this box. */
+  titles: ReadonlyMap<string, string>;
+  boxRef: (box: PromptTextBoxHandle | null) => void;
+  onBoxFocus: () => void;
+  /** Ctrl+Z in the box, once nothing typed there is left to undo. */
+  onUndoBlank: () => void;
   /** Controls a part carries under its text while it is added. */
   children?: ReactNode;
 }
@@ -255,7 +296,19 @@ interface PartSectionProps {
 // Off, a part is one row that adds it. On, it is its text box with Remove.
 // Remove takes the part out of the prompt and keeps its text in the editor, so
 // adding it again brings the text back.
-function PartSection({ spec, block, focus, onAdd, onRemove, onChange, children }: PartSectionProps) {
+function PartSection({
+  spec,
+  block,
+  focus,
+  onAdd,
+  onRemove,
+  onChange,
+  titles,
+  boxRef,
+  onBoxFocus,
+  onUndoBlank,
+  children,
+}: PartSectionProps) {
   const Icon = spec.icon;
   const boxId = `prompt-part-${spec.type}`;
 
@@ -286,9 +339,9 @@ function PartSection({ spec, block, focus, onAdd, onRemove, onChange, children }
     <div className="py-2.5">
       <div className="mb-1.5 flex items-center gap-2">
         <Icon className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
-        <label htmlFor={boxId} className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
+        <span id={`${boxId}-title`} className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
           {spec.title}
-        </label>
+        </span>
         <button
           type="button"
           onClick={onRemove}
@@ -299,10 +352,15 @@ function PartSection({ spec, block, focus, onAdd, onRemove, onChange, children }
           Remove
         </button>
       </div>
-      <AutoGrowTextarea
+      <PromptTextBox
+        ref={boxRef}
         id={boxId}
+        labelledBy={`${boxId}-title`}
         value={block.content}
+        titles={titles}
         onChange={onChange}
+        onFocus={onBoxFocus}
+        onUndoOther={onUndoBlank}
         placeholder={spec.placeholder}
         autoFocus={focus === 'box'}
       />
@@ -666,6 +724,15 @@ export function PromptBlockEditor() {
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   // The part just added or removed, so the cursor lands on its box or its row.
   const [focusPart, setFocusPart] = useState<{ type: OptionalPart; on: 'box' | 'row' } | null>(null);
+  // Blanks: the window that adds or changes one, and the texts before the last
+  // change made there, for Undo. Typing after it lets the Undo go, so it can
+  // never take typed words with it.
+  const [blankWindow, setBlankWindow] = useState<BlankWindow | null>(null);
+  const [blankUndo, setBlankUndo] = useState<{ did: string; title: string; blocks: PromptBlock[] } | null>(null);
+  const boxesRef = useRef<Partial<Record<PromptBlockType, PromptTextBoxHandle | null>>>({});
+  // The box the caret was last in, where the next blank goes.
+  const [lastBox, setLastBox] = useState<PromptBlockType>('objective');
+  const caretRef = useRef(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Draft with AI: what the notice says, and whether a new prompt came from a
@@ -694,6 +761,9 @@ export function PromptBlockEditor() {
     setDraftNotice(null);
     setAiDrafted(false);
     setFocusPart(null);
+    setBlankWindow(null);
+    setBlankUndo(null);
+    setLastBox('objective');
     // The panel stays on the page between prompts, scrolled where the last one
     // was left. Each prompt starts at its name.
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -767,7 +837,7 @@ export function PromptBlockEditor() {
     classifyTimer.current = window.setTimeout(async () => {
       const text = blocksSnapshot
         .filter((b) => b.enabled && b.content.trim())
-        .map((b) => b.content)
+        .map((b) => labelBlanks(b.content))
         .join(' ');
       if (!text) return;
       const result = await classifyPrompt(text);
@@ -783,7 +853,8 @@ export function PromptBlockEditor() {
   useEffect(() => {
     if (!isOpen) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') close();
+      // A window open over the panel takes the first Escape for itself.
+      if (e.key === 'Escape' && !e.defaultPrevented) close();
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -852,9 +923,74 @@ export function PromptBlockEditor() {
   }
 
   function updateBlock(type: PromptBlockType, content: string) {
+    setBlankUndo(null);
     setBlocks((prev) =>
-      prev.map((b) => (b.type === type ? { ...b, content } : b)),
+      withBlanksKept(prev, prev.map((b) => (b.type === type ? { ...b, content } : b))),
     );
+  }
+
+  // ── Blanks to fill in ────────────────────────────────────────────────────────
+
+  const blanks = useMemo(() => listBlanks(blocks.map((b) => (b.enabled ? b.content : ''))), [blocks]);
+  const titles = useMemo(() => blankTitles(blanks), [blanks]);
+  // A part taken out has no box any more, so a blank goes into the task.
+  const blankPart: PromptBlockType = blocks.some((b) => b.type === lastBox && b.enabled) ? lastBox : 'objective';
+
+  /** The text a blank would go into, and where in it. */
+  function blankSpot(): { text: string; start: number; end: number; title: string } {
+    const text = blocks.find((b) => b.type === blankPart)?.content ?? '';
+    const sel = boxesRef.current[blankPart]?.selection() ?? { start: text.length, end: text.length };
+    const start = Math.min(sel.start, text.length);
+    const end = Math.min(sel.end, text.length);
+    const title = titleFromSelection(text.slice(start, end));
+    // Selected words that become the blank's title give it their place.
+    return { text, start: title ? start : end, end, title };
+  }
+
+  function openNewBlank(kind: BlankKind) {
+    const { title, end } = blankSpot();
+    caretRef.current = end;
+    setBlankWindow({ mode: 'new', kind, title });
+  }
+
+  /** Applies a change to the texts of the parts, with Undo. */
+  function changeTexts(did: string, title: string, change: (texts: string[]) => string[]) {
+    const next = change(blocks.map((b) => b.content));
+    setBlankUndo({ did, title, blocks });
+    setBlocks(blocks.map((b, i) => ({ ...b, content: next[i] ?? b.content })));
+  }
+
+  function insertBlank(token: string, title: string) {
+    const { text, start, end } = blankSpot();
+    const before = text.slice(0, start);
+    const after = text.slice(end);
+    // Words on either side keep their space from the blank.
+    const lead = /[^\s([{"'“‘/-]$/.test(before) ? ' ' : '';
+    const tail = /^[\p{L}\p{N}]/u.test(after) ? ' ' : '';
+    caretRef.current = (before + lead + token).length;
+    changeTexts('Added', title, (texts) =>
+      texts.map((t, i) => (blocks[i]?.type === blankPart ? before + lead + token + tail + after : t)),
+    );
+    setBlankWindow(null);
+  }
+
+  function saveBlank(token: string, name: string) {
+    if (!blankWindow) return;
+    const title = listBlanks([token])[0]?.title ?? '';
+    if (blankWindow.mode === 'new') {
+      insertBlank(token, title);
+      return;
+    }
+    const { blank } = blankWindow;
+    changeTexts('Saved', title, (texts) => replaceBlank(texts, blank, token, name));
+    setBlankWindow(null);
+  }
+
+  function undoBlank() {
+    if (!blankUndo) return;
+    const before = new Map(blankUndo.blocks.map((b) => [b.type, b.content]));
+    setBlocks((prev) => prev.map((b) => ({ ...b, content: before.get(b.type) ?? b.content })));
+    setBlankUndo(null);
   }
 
   // The Brain the Background part carries: a choice, kept beside the text.
@@ -865,8 +1001,9 @@ export function PromptBlockEditor() {
   }
 
   function setBlockEnabled(type: PromptBlockType, enabled: boolean) {
+    setBlankUndo(null);
     setBlocks((prev) =>
-      prev.map((b) => (b.type === type ? { ...b, enabled } : b)),
+      withBlanksKept(prev, prev.map((b) => (b.type === type ? { ...b, enabled } : b))),
     );
   }
 
@@ -1031,7 +1168,7 @@ export function PromptBlockEditor() {
         createdAt: version.created_at,
         // The assembled text is what a reader compares: the blocks are how it
         // was built, and a diff of their JSON reads as machinery, not writing.
-        body: labelBrainTokens(version.content),
+        body: labelPrompt(version.content),
         note: version.edit_note,
       })),
     [versions],
@@ -1192,16 +1329,31 @@ export function PromptBlockEditor() {
             labelClassName={FIELD_LABEL}
           />
           <div>
-            <label htmlFor="prompt-task" className={FIELD_LABEL}>
-              What should the AI do?
-            </label>
-            <AutoGrowTextarea
+            <span id="prompt-task-title" className={FIELD_LABEL}>
+              {TASK_TITLE}
+            </span>
+            <PromptTextBox
+              ref={(box) => {
+                boxesRef.current.objective = box;
+              }}
               id="prompt-task"
+              labelledBy="prompt-task-title"
               value={task.content}
+              titles={titles}
               onChange={(content) => updateBlock('objective', content)}
+              onFocus={() => setLastBox('objective')}
+              onUndoOther={undoBlank}
               placeholder={TASK_PLACEHOLDER}
             />
           </div>
+          <PromptBlanks
+            blanks={blanks}
+            undoNote={blankUndo}
+            onAdd={openNewBlank}
+            onEdit={(blank) => blank.cfg && setBlankWindow({ mode: 'edit', blank, cfg: blank.cfg })}
+            onRemove={(blank) => changeTexts('Removed', blank.title, (texts) => removeBlank(texts, blank))}
+            onUndo={undoBlank}
+          />
         </section>
 
         {/* The four optional parts, each one row until it is added. */}
@@ -1224,6 +1376,12 @@ export function PromptBlockEditor() {
                 onAdd={() => addPart(spec.type)}
                 onRemove={() => removePart(spec.type)}
                 onChange={(content) => updateBlock(spec.type, content)}
+                titles={titles}
+                boxRef={(box) => {
+                  boxesRef.current[spec.type] = box;
+                }}
+                onBoxFocus={() => setLastBox(spec.type)}
+                onUndoBlank={undoBlank}
               >
                 {/* Mounted only while the panel is open, so a reopened panel
                     reads the Brains afresh. */}
@@ -1539,6 +1697,16 @@ export function PromptBlockEditor() {
           </Button>
         </div>
       </div>
+
+      <PromptBlankDialog
+        target={blankWindow}
+        blanks={blanks}
+        partTitle={PARTS.find((p) => p.type === blankPart)?.title ?? TASK_TITLE}
+        onClose={() => setBlankWindow(null)}
+        onReturn={() => boxesRef.current[blankPart]?.focusAt(caretRef.current)}
+        onSave={saveBlank}
+        onReuse={(blank) => insertBlank(`{${blank.name}}`, blank.title)}
+      />
 
       <HistoryPanel
         open={historyOpen}

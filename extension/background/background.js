@@ -447,14 +447,28 @@ function promptTexts(texts, plain) {
  * plain, without the block's own markers: the panel wraps what it inserts in
  * that block already. A finished prompt is counted again: the search counted
  * the token, not the Brain, and the panel budgets on this number.
+ *
+ * A prompt with blanks is filled in by the panel first, so it also comes back
+ * as written, with the text of each Brain reference beside it, for the Brain
+ * to go in after the answers (SBMemoryPack.putBrains).
  */
 function withPromptBrains(rows) {
   var list = rows || [];
   var prompts = list.filter(function(row) { return row.kind === 'prompt'; });
   if (!prompts.length) return Promise.resolve(list);
   var written = prompts.map(function(row) { return row.body; });
-  return promptTexts(written, true).then(function(done) {
+  var refs = [];
+  written.forEach(function(text) {
+    if (SBMemoryPack.promptBlanks(text).length) refs = refs.concat(SBMemoryPack.brainTokens(text));
+  });
+  return promptTexts(written.concat(refs), true).then(function(done) {
+    var brains = {};
+    refs.forEach(function(ref, i) { brains[ref] = done[written.length + i].text; });
     prompts.forEach(function(row, i) {
+      if (SBMemoryPack.promptBlanks(written[i]).length) {
+        row.written = written[i];
+        row.brains = brains;
+      }
       row.body = done[i].text;
       row.tokens = SBMemoryPack.estimateTokens(done[i].text);
       // Its Brain went in with it, which is a Brain use as well.
