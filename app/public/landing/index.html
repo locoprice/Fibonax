@@ -1746,7 +1746,7 @@ body.cm-locked{overflow:hidden}
         <h3 class="fs-card-title">Context your AI can use.</h3>
         <p class="fs-card-body">
           Keep facts, decisions and notes in a <b>Brain</b>. Add the right ones to the message you're
-          writing in an AI chat, and save a page selection with a right-click.
+          writing in an AI chat, and save a web page or a selection with a right-click.
         </p>
         <button class="fs-cta" type="button" aria-label="Learn more about Brains">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -2363,7 +2363,7 @@ body.cm-locked{overflow:hidden}
       tag:'05 · Brains',
       title:'Context your AI can use.',
       body:'A <b>Brain</b> holds what an AI needs to know about your work: facts, decisions, preferences, notes. While you write to an AI, the extension adds the right items to your message, so you stop repeating yourself.',
-      detail:'<strong>Saving</strong>Right-click a selection on any page and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'
+      detail:'<strong>Saving</strong>Right-click any page, or a selection on it, and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'
     },
     {
       tag:'06 · Mobile',
@@ -2743,7 +2743,7 @@ body.cm-locked{overflow:hidden}
   var eyebrow=document.querySelector('.hero-eyebrow');
   var eyebrowText=eyebrow?eyebrow.textContent:'';
   var versionMatch=eyebrowText.indexOf('{{')>-1?null:eyebrowText.match(/v\d+[\d.]*/);
-  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.183.2';
+  var FALLBACK_VERSION=versionMatch?versionMatch[0]:'v3.184.0';
   // Heal the hero badge on unstamped serves (fibonax.com is build-less), same as the footer below.
   if(eyebrow&&eyebrowText.indexOf('{{')>-1)eyebrow.textContent=eyebrowText.replace('{{EXT_VERSION}}',FALLBACK_VERSION);
   // Month: always current date. Production has the stamped release month; previews show today.

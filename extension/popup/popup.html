@@ -802,6 +802,16 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
        only, like the phone's Brains page; Brains are managed in the dashboard.
        renderBrains() in popup.js writes both parts. -->
   <div class="p-main" id="brain-main">
+    <!-- SAVE THIS PAGE: only when the active tab is a page Fibonax can read. An
+         AI chat gets the Save this chat card above instead. -->
+    <div class="cap-card" id="page-card" style="display:none">
+      <div class="cap-row">
+        <span class="cap-title">Save this page</span>
+        <span class="cap-meta" id="page-meta" style="flex:1"></span>
+        <button class="cap-btn" id="page-save" type="button" aria-label="Save this page to a Brain">Save</button>
+      </div>
+      <div class="cap-note" id="page-note" role="status"></div>
+    </div>
     <div class="b-head" id="brain-head" hidden></div>
     <div class="p-list" id="blist" aria-busy="false"></div>
   </div>
