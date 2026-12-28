@@ -18,6 +18,17 @@ export const AI_APP_SUGGESTIONS = ['Claude', 'ChatGPT'] as const;
 /** The longest name the database keeps for a link (memory_tokens.name). */
 export const AI_APP_NAME_MAX = 48;
 
+/**
+ * The Fibonax skill: a small file a person adds to Claude, which teaches it
+ * when to look in Fibonax and how. Built by scripts/build-ai-skill.js.
+ */
+export const CLAUDE_SKILL_URL = '/downloads/fibonax-skill.zip';
+
+/** Whether a connected app is Claude, the app the skill is for, from the name it goes by. */
+export function isClaudeApp(name: string): boolean {
+  return /\bclaude\b/i.test(name);
+}
+
 /** The address an AI app is given: the server function, carrying the key. */
 export function aiAppLinkUrl(key: string): string {
   return `${SUPABASE_URL}/functions/v1/mcp?key=${encodeURIComponent(key)}`;

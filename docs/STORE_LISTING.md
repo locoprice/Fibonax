@@ -23,7 +23,7 @@ AI prompt library and text expander. Free team sharing and dynamic snippets with
 ## Full Description (paste into "Detailed description")
 
 ```
-Fibonax is an AI productivity extension with a free daily allowance and free team sharing that turns your best text into a shortcut. Store snippets, AI prompts, and calculation templates in one shared library, then expand any of them with a short trigger inside any text field on any website: Gmail, Outlook, Slack, Notion, WhatsApp Web, ChatGPT, Claude, your CRM, or your booking platform. Start free every day (15 snippets, 10 prompts, and 5 Brains), and add one-time FiboTokens or the unlimited Pro monthly plan only when you need more.
+Fibonax is an AI productivity extension with a free daily allowance and free team sharing that turns your best text into a shortcut. Store snippets, AI prompts, and calculation templates in one shared library, then expand any of them with a short trigger inside any text field on any website: Gmail, Outlook, Slack, Notion, WhatsApp Web, ChatGPT, Claude, your CRM, or your booking platform. Start free every day (20 snippets, 15 prompts, and 10 Brains), and add one-time FiboTokens or the unlimited Pro monthly plan only when you need more.
 
 Teams lose hours every week retyping the same quotes, replies, and AI prompts, then lose consistency when everyone keeps a private copy. Fibonax gives your whole team one source of truth and makes it available exactly where the typing happens.
 

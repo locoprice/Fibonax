@@ -60,6 +60,7 @@ import {
   AI_APP_NAME_MAX,
   connectReturnPlace,
   connectReturnUrl,
+  isClaudeApp,
   readConnectRequest,
 } from '@/lib/aiAppLink';
 import { aiAppsApi } from '@/lib/api/aiAppsApi';
@@ -96,6 +97,13 @@ describe('lib/aiAppLink', () => {
     expect(aiAppName('  Claude   desktop ')).toBe('Claude desktop');
     expect(aiAppName('   ')).toBeNull();
     expect(aiAppName('x'.repeat(80))).toHaveLength(AI_APP_NAME_MAX);
+  });
+});
+
+describe('the skill for Claude', () => {
+  it('is offered for Claude by any name it goes by, and for no other app', () => {
+    expect(['Claude', 'Claude desktop', 'My claude'].map(isClaudeApp)).toEqual([true, true, true]);
+    expect(['ChatGPT', 'Cursor', 'Claudette'].map(isClaudeApp)).toEqual([false, false, false]);
   });
 });
 

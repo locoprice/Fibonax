@@ -6,9 +6,9 @@
 // 1. PLANS and FOUNDING_DEADLINE in services/supabase/functions/_shared/billing.ts
 //    (the packs' euros, founding euros and FiboTokens, Pro's monthly euros,
 //    the Founding Members deadline).
-// 2. The numbers app.fibotoken_settings is seeded with in
+// 2. The numbers app.fibotoken_settings holds: the seed in
 //    services/supabase/migrations/20261118120000_fibotokens.sql (free uses a day,
-//    FiboTokens a use).
+//    FiboTokens a use), then every later migration that updates that row.
 //
 // Run from the repository root: node scripts/check-billing-config.js
 
@@ -20,7 +20,8 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 const PRICING_FILE = 'scripts/templates/pricing.html';
 const BILLING_FILE = 'services/supabase/functions/_shared/billing.ts';
-const MIGRATION_FILE = 'services/supabase/migrations/20261118120000_fibotokens.sql';
+const MIGRATIONS_DIR = 'services/supabase/migrations';
+const MIGRATION_FILE = `${MIGRATIONS_DIR}/20261118120000_fibotokens.sql`;
 
 const problems = [];
 
@@ -64,6 +65,14 @@ if (!seed) {
   problems.push(`${MIGRATION_FILE}: app.fibotoken_settings seed not found`);
 } else {
   const [, countingFrom, ...numbers] = seed;
+  const seeded = path.basename(MIGRATION_FILE);
+  const held = {};
+  fs.readdirSync(path.join(ROOT, MIGRATIONS_DIR)).filter((name) => name.endsWith('.sql') && name > seeded).sort().forEach((name) => {
+    const sql = read(`${MIGRATIONS_DIR}/${name}`).replace(/--.*$/gm, '');
+    for (const update of sql.matchAll(/update app\.fibotoken_settings\s+set([\s\S]*?);/g)) {
+      for (const [, column, value] of update[1].matchAll(/(\w+)\s*=\s*(\d+)/g)) held[column] = { value, file: `${MIGRATIONS_DIR}/${name}` };
+    }
+  });
   const expected = [
     ['free_snippets_per_day', pricing.freeSnippetsPerDay],
     ['free_prompts_per_day', pricing.freePromptsPerDay],
@@ -73,7 +82,8 @@ if (!seed) {
     ['tokens_per_brain', pricing.fiboTokensPerBrain],
   ];
   expected.forEach(([name, value], i) => {
-    if (Number(numbers[i]) !== value) problems.push(`${MIGRATION_FILE}: ${name} is ${numbers[i]}, PRICING says ${value}`);
+    const now = held[name] || { value: numbers[i], file: MIGRATION_FILE };
+    if (Number(now.value) !== value) problems.push(`${now.file}: ${name} is ${now.value}, PRICING says ${value}`);
   });
   // Counting starts the day the packs go on sale, which is not the day the
   // Founding Members offer closes.

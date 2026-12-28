@@ -2,7 +2,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { LanguagePicker } from '@/components/ui/LanguagePicker';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MasterSearch } from '@/features/search/MasterSearch';
-import { BrandMark } from '@/components/layout/BrandMark';
+import { BrandWordmark } from '@/components/layout/BrandWordmark';
 
 /**
  * Top bar — design system v1.1.
@@ -18,11 +18,10 @@ export function Topbar() {
 
   return (
     <header className="flex h-[60px] shrink-0 items-center gap-4 border-b border-line bg-card px-6">
-      {/* Brand: the Fibonax T and the wordmark, co-branded with the user's
-          company mark (Settings, Company branding) when one is set. */}
+      {/* Brand: the Fibonax wordmark, co-branded with the user's company
+          mark (Settings, Company branding) when one is set. */}
       <div className="flex shrink-0 items-center gap-2.5">
-        <BrandMark className="h-7 w-7" />
-        <span className="text-[15px] font-bold tracking-tight text-ink" translate="no">Fibonax</span>
+        <BrandWordmark className="h-6" />
         {(companyLogo || companyName) && (
           <>
             <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-ink-subtle" aria-hidden="true" />

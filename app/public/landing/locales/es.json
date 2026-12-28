@@ -1504,13 +1504,18 @@
       "count": 1
     },
     {
+      "find": "Fibonax is free every day: 20 snippets, 15 prompts and 10 Brains.",
+      "replace": "Fibonax es gratis cada día: 20 snippets, 15 prompts y 10 Brains.",
+      "count": 1
+    },
+    {
       "find": "Beyond that, buy FiboTokens once and keep them forever, or go unlimited with a small monthly plan. Founding Members who join by February 28, 2027 keep their benefits for life.",
       "replace": "Además, compras FiboTokens una vez y te los quedas para siempre, o pasas a ilimitado con un pequeño plan mensual. Los Founding Members que se registren antes del 28 de febrero de 2027 conservan sus ventajas de por vida.",
       "count": 1
     },
     {
-      "find": "Every day you get 15 snippets, 10 prompts and 5 Brains for free.",
-      "replace": "Cada día tienes 15 snippets, 10 prompts y 5 Brains gratis.",
+      "find": "Every day you get 20 snippets, 15 prompts and 10 Brains for free.",
+      "replace": "Cada día tienes 20 snippets, 15 prompts y 10 Brains gratis.",
       "count": 1
     },
     {
@@ -1969,8 +1974,8 @@
       "count": 1
     },
     {
-      "find": "15 snippets, 10 prompts and 5 Brains every day, for life.",
-      "replace": "15 snippets, 10 prompts y 5 Brains cada día, de por vida.",
+      "find": "20 snippets, 15 prompts and 10 Brains every day, for life.",
+      "replace": "20 snippets, 15 prompts y 10 Brains cada día, de por vida.",
       "count": 1
     },
     {
@@ -2254,8 +2259,8 @@
       "count": 1
     },
     {
-      "find": "Start with 15 snippets, 10 prompts and 5 Brains a day, and buy FiboTokens only when you need more.",
-      "replace": "Empieza con 15 snippets, 10 prompts y 5 Brains al día y compra FiboTokens solo cuando necesites más.",
+      "find": "Start with 20 snippets, 15 prompts and 10 Brains a day, and buy FiboTokens only when you need more.",
+      "replace": "Empieza con 20 snippets, 15 prompts y 10 Brains al día y compra FiboTokens solo cuando necesites más.",
       "count": 1
     },
     {

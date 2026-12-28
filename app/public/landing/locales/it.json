@@ -1519,13 +1519,18 @@
       "count": 1
     },
     {
+      "find": "Fibonax is free every day: 20 snippets, 15 prompts and 10 Brains.",
+      "replace": "Fibonax è gratis ogni giorno: 20 snippet, 15 prompt e 10 Brain.",
+      "count": 1
+    },
+    {
       "find": "Beyond that, buy FiboTokens once and keep them forever, or go unlimited with a small monthly plan. Founding Members who join by February 28, 2027 keep their benefits for life.",
       "replace": "Oltre a questo, compri FiboToken una volta e li tieni per sempre, oppure passi all’illimitato con un piccolo piano mensile. I Founding Member iscritti entro il 28 febbraio 2027 tengono i vantaggi a vita.",
       "count": 1
     },
     {
-      "find": "Every day you get 15 snippets, 10 prompts and 5 Brains for free.",
-      "replace": "Ogni giorno hai 15 snippet, 10 prompt e 5 Brain gratis.",
+      "find": "Every day you get 20 snippets, 15 prompts and 10 Brains for free.",
+      "replace": "Ogni giorno hai 20 snippet, 15 prompt e 10 Brain gratis.",
       "count": 1
     },
     {
@@ -1989,8 +1994,8 @@
       "count": 1
     },
     {
-      "find": "15 snippets, 10 prompts and 5 Brains every day, for life.",
-      "replace": "15 snippet, 10 prompt e 5 Brain ogni giorno, a vita.",
+      "find": "20 snippets, 15 prompts and 10 Brains every day, for life.",
+      "replace": "20 snippet, 15 prompt e 10 Brain ogni giorno, a vita.",
       "count": 1
     },
     {
@@ -2289,8 +2294,8 @@
       "count": 1
     },
     {
-      "find": "Start with 15 snippets, 10 prompts and 5 Brains a day, and buy FiboTokens only when you need more.",
-      "replace": "Parti con 15 snippet, 10 prompt e 5 Brain al giorno e compra FiboToken solo quando ti serve di più.",
+      "find": "Start with 20 snippets, 15 prompts and 10 Brains a day, and buy FiboTokens only when you need more.",
+      "replace": "Parti con 20 snippet, 15 prompt e 10 Brain al giorno e compra FiboToken solo quando ti serve di più.",
       "count": 1
     },
     {
