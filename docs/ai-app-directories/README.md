@@ -13,7 +13,8 @@
 | The page where the person says Allow, on computers and phones | `app/src/routes/ConnectAppPage.tsx` (`/connect`) |
 | The public address `https://mcp.fibonax.com/mcp` | forwarding rule in `netlify.toml` |
 | Connections listed and switched off | Settings > Integrations > AI apps (the card that lists links) |
-| Gate | `scripts/check-mcp-link.js` |
+| The Fibonax skill for Claude (when to look in Fibonax, how to spend few uses, how to save well): `services/ai-skill/fibonax/SKILL.md`, handed out as `https://app.fibonax.com/downloads/fibonax-skill.zip` | `scripts/build-ai-skill.js` writes the ZIP; run it after every change to the skill |
+| Gate | `scripts/check-mcp-link.js`, `scripts/build-ai-skill.js --check` |
 
 Why our own sign-in and not Supabase's OAuth server: its tokens are full user sessions (snippets, account deletion, everything). Ours hands out the same limited keys a copied link carries.
 

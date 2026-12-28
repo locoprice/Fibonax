@@ -92,6 +92,9 @@ jobs:
       - name: AI app link (MCP) check
         run: node scripts/check-mcp-link.js
 
+      - name: Fibonax skill for Claude matches the AI app link
+        run: node scripts/build-ai-skill.js --check
+
       - name: Santo del Giorno + Christmas countdown parity check
         run: node scripts/check-saint-of-day.js
 

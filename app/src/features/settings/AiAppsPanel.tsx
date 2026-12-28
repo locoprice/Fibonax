@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { AlertCircle, Bot, Check, Copy, ShieldAlert } from 'lucide-react';
+import { AlertCircle, Bot, Check, Copy, Download, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -20,10 +20,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { aiAppsApi, type AiAppLink } from '@/lib/api/aiAppsApi';
-import { AI_APP_NAME_MAX, AI_APP_SUGGESTIONS, aiAppAbilities, aiAppName } from '@/lib/aiAppLink';
+import {
+  AI_APP_NAME_MAX,
+  AI_APP_SUGGESTIONS,
+  aiAppAbilities,
+  aiAppName,
+  CLAUDE_SKILL_URL,
+  isClaudeApp,
+} from '@/lib/aiAppLink';
 import { useUiStore } from '@/stores/uiStore';
 
 const GUIDE_URL = 'https://docs.fibonax.com/integrations/ai-apps';
+const SKILL_GUIDE_URL = `${GUIDE_URL}#teach-claude-to-use-fibonax`;
 const COPIED_MS = 2000;
 const OTHER = 'other';
 
@@ -144,6 +152,7 @@ export function AiAppsPanel() {
                   </Button>
                 </div>
               ))}
+              {links.some((link) => isClaudeApp(link.name)) ? <ClaudeSkillRow /> : null}
             </div>
           )}
         </CardContent>
@@ -195,6 +204,34 @@ export function AiAppsPanel() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Shown once Claude is connected: the file that teaches it when to look in Fibonax. */
+function ClaudeSkillRow() {
+  return (
+    <div className="flex flex-wrap items-center gap-3 pt-3">
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="text-sm font-medium text-ink">Teach Claude to use Fibonax</p>
+        <p className="text-xs text-ink-muted">
+          Add this small file to Claude, and it knows when to look in your prompts and Brains.{' '}
+          <a
+            href={SKILL_GUIDE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-primary hover:underline"
+          >
+            How to add it
+          </a>
+        </p>
+      </div>
+      <Button asChild variant="ghost" size="sm" className="shrink-0">
+        <a href={CLAUDE_SKILL_URL} download>
+          <Download className="h-4 w-4" aria-hidden />
+          Download
+        </a>
+      </Button>
+    </div>
   );
 }
 
