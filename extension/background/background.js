@@ -938,6 +938,14 @@ function buildContextMenus(data) {
       title: 'Save selection to Fibonax',
       contexts: ['selection']
     });
+    // Shown where nothing is highlighted: Chrome drops 'page' as soon as there
+    // is a selection, so the two never appear together.
+    chrome.contextMenus.create({
+      id: 'sb-save-page',
+      title: 'Save page to Fibonax',
+      contexts: ['page'],
+      documentUrlPatterns: ['http://*/*', 'https://*/*']
+    });
 
     // Root — only in editable fields
     chrome.contextMenus.create({
@@ -1174,6 +1182,16 @@ chrome.contextMenus.onClicked.addListener(function(info, tab) {
       fallbackText: info.selectionText || ''
     }).catch(function() {
       // No content script here (chrome:// page, Web Store, PDF). Nothing to read.
+    });
+    return;
+  }
+
+  // Save page — the page reads itself (content/page-clip.js) and shows the same
+  // card the selection does.
+  if (id === 'sb-save-page') {
+    if (!tab || typeof tab.id !== 'number' || tab.id < 0) return;
+    chrome.tabs.sendMessage(tab.id, { type: 'SB_SAVE_PAGE' }).catch(function() {
+      // No content script here (Web Store, PDF, a tab opened before the install).
     });
     return;
   }

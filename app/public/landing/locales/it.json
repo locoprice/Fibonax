@@ -242,8 +242,8 @@
       "count": 1
     },
     {
-      "find": "          Keep facts, decisions and notes in a <b>Brain</b>. Add the right ones to the message you're\n          writing in an AI chat, and save a page selection with a right-click.",
-      "replace": "          Conserva fatti, decisioni e note in un <b>Brain</b>. Aggiungi quelli giusti al messaggio che stai\n          scrivendo in una chat con l'AI e salva una selezione della pagina con il tasto destro.",
+      "find": "          Keep facts, decisions and notes in a <b>Brain</b>. Add the right ones to the message you're\n          writing in an AI chat, and save a web page or a selection with a right-click.",
+      "replace": "          Conserva fatti, decisioni e note in un <b>Brain</b>. Aggiungi quelli giusti al messaggio che stai\n          scrivendo in una chat con l'AI e salva una pagina web o una selezione con il tasto destro.",
       "count": 1
     },
     {
@@ -622,8 +622,8 @@
       "count": 1
     },
     {
-      "find": "detail:'<strong>Saving</strong>Right-click a selection on any page and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'",
-      "replace": "detail:'<strong>Salvataggio</strong>Fai clic destro su una selezione in qualsiasi pagina e salvala in un Brain, oppure incolla il testo dal telefono. Fibonax ti suggerisce in quale Brain va.'",
+      "find": "detail:'<strong>Saving</strong>Right-click any page, or a selection on it, and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'",
+      "replace": "detail:'<strong>Salvataggio</strong>Fai clic destro su qualsiasi pagina, o su una parte selezionata, e salvala in un Brain, oppure incolla il testo dal telefono. Fibonax ti suggerisce in quale Brain va.'",
       "count": 1
     },
     {

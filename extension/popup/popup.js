@@ -461,6 +461,10 @@ function sbApplyCompanyFavicon(meta) {
 
 // ── CHANGELOG ─────────────────────────────────────────────────────
 var CHANGELOG = [
+  { version:'v3.184.0', date:'2026-12-28', label:'Save a whole page to a Brain',
+    changes:[
+      {type:'new', text:'Right-click any web page and choose Save page to Fibonax, or open the Brains tab here and click Save. Fibonax keeps the main text, without menus and adverts, and suggests the Brain it belongs in.'}
+    ]},
   { version:'v3.122.0', date:'2026-11-11', label:'Pomodoro timer starts by itself',
     changes:[
       {type:'new', text:'Tick Start automatically in the Pomodoro timer and you never have to press Start again. The timer starts when Chrome opens, when you come back to your computer, and with a new block after the long break. It never starts by itself on your detox day, and after Stop it waits 30 minutes.'}
@@ -3990,6 +3994,28 @@ var SB_DASHBOARD_LINK_URL = 'https://app.fibonax.com/extension-link';
       .catch(function(err) { done(err, index); });
   }
 
+  // Save this page, at the top of the Brains tab. The page reads itself and
+  // shows its own Save to Brain card, so this only asks for it and gets out of
+  // the way. Opened from inside a Brain, that Brain comes preselected.
+  function initPageSave(tab) {
+    var card = document.getElementById('page-card');
+    var btn  = document.getElementById('page-save');
+    if (!card || !btn || card._wired) return;
+    card._wired = true;
+    document.getElementById('page-meta').textContent = tab.title || '';
+    card.style.display = '';
+    btn.addEventListener('click', function() {
+      btn.disabled = true;
+      chrome.tabs.sendMessage(tab.id, { type: 'SB_SAVE_PAGE', spaceId: openBrainId }, function(res) {
+        if (!chrome.runtime.lastError && res && res.ok) { window.close(); return; }
+        btn.disabled = false;
+        document.getElementById('page-note').textContent =
+          'Could not read this page. Reload it and try again.';
+        document.getElementById('page-note').className = 'cap-note err';
+      });
+    });
+  }
+
   function initCapture() {
     var card = document.getElementById('cap-card');
     if (!card || card._wired) return;
@@ -4012,8 +4038,10 @@ var SB_DASHBOARD_LINK_URL = 'https://app.fibonax.com/extension-link';
 
       chrome.tabs.sendMessage(tab.id, { type: 'SB_CAPTURE_CHAT' }, function(res) {
         // Not a supported chat, no thread on screen, or no content script here.
-        // In every case the right answer is to show nothing.
-        if (chrome.runtime.lastError || !res || !res.ok || !res.data) return;
+        // In every case this card stays hidden; a page that did answer can be
+        // saved whole instead.
+        if (chrome.runtime.lastError || !res) return;
+        if (!res.ok || !res.data) { initPageSave(tab); return; }
 
         var meta   = res.data.meta;
         var blocks = res.data.blocks || [];
