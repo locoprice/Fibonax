@@ -711,7 +711,7 @@ var triggerPendingMode = null;   // 'snippet' | 'prompt'
 var triggerAffix = '';
 var triggerDebounceTimer = null;
 var TRIGGER_MIN_CHARS = 1;     // show suggestions after ::x (non-destructive, so safe)
-var TRIGGER_DEBOUNCE_MS = 120; // short — the picker never touches the field anymore
+var TRIGGER_DEBOUNCE_MS = 400; // the menu waits for a real pause, so a trigger being typed is never covered
 
 // ── MATCH SETTLE WINDOW (v2.148.1) ────────────────────────────────
 // A shortcut that is also the start of a longer word used to fire the instant
