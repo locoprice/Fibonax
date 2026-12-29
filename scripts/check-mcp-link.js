@@ -60,10 +60,13 @@ const PROMPT = '9a000000-0000-4000-8000-000000000001';
 const TWIN = '9a000000-0000-4000-8000-000000000003';
 const ITEM = '1a000000-0000-4000-8000-000000000001';
 const PROMPT_TEXT = '## Role\nYou answer emails.\n\n## Context\n' + pack.brainToken({ id: BRAIN, name: 'Marketing' }) + '\n\nKeep it warm.';
+// A prompt with blanks: an AI app has no form, so it is told what to ask for.
+const ASKS_TEXT = 'Write about {formtext: name=TOPIC; label=The topic} in a {formmenu: friendly,formal; name=TONE} tone.\n\n' +
+  pack.brainToken({ id: BRAIN, name: 'Marketing' }) + '\n\nMention {TOPIC}. Return {"a": 1}.';
 const ITEMS = [{ name: 'Tone', body: 'Friendly.' }, { name: 'Hours', body: '9 to 5' }];
 const PROMPTS = [
   { id: PROMPT, name: 'Reply', folder: 'Mine', status: 'approved', first_line: 'You answer emails.', updated_at: '2026-11-20T10:00:00Z' },
-  { id: TWIN, name: 'Reply', folder: null, status: 'deprecated', first_line: pack.brainToken({ id: BRAIN, name: 'Marketing' }), updated_at: '2026-11-20T10:00:00Z' },
+  { id: TWIN, name: 'Reply', folder: null, status: 'deprecated', first_line: pack.brainToken({ id: BRAIN, name: 'Marketing' }) + ' for {formtext: name=TOPIC}', text: ASKS_TEXT, updated_at: '2026-11-20T10:00:00Z' },
 ];
 
 const calls = [];
@@ -90,7 +93,7 @@ async function callDb(key, action, args) {
     if (!prompts) return { error: 'no_prompts' };
     if (key === KEYS.limit) return { error: 'limit', kind: 'prompt' };
     const hit = PROMPTS.find((p) => p.id === args.id);
-    return hit ? { prompt: { id: hit.id, name: hit.name, text: PROMPT_TEXT, status: hit.status, folder: hit.folder } } : { error: 'not_found' };
+    return hit ? { prompt: { id: hit.id, name: hit.name, text: hit.text || PROMPT_TEXT, status: hit.status, folder: hit.folder } } : { error: 'not_found' };
   }
   if (action === 'item') return args.id === ITEM ? { item: { id: ITEM, name: 'Tone', summary: 'How we write', text: 'Friendly.', status: 'deprecated', brain_id: BRAIN, brain: 'Marketing' } } : { error: 'not_found' };
   if (action === 'brains_text') return { brains: args.ids.includes(BRAIN) ? [{ id: BRAIN, name: 'Marketing', items: ITEMS }] : [] };
@@ -186,6 +189,12 @@ async function main() {
   const lookup = { [BRAIN]: { name: 'Marketing', items: ITEMS } };
   check("a prompt comes with its Brain filled in by memory-pack's own rule", fetched.text, pack.resolvePromptBrains(PROMPT_TEXT, lookup));
   check('the Brain is introduced the way every surface introduces it', fetched.text.includes(pack.brainLeadLine('Marketing')) && !fetched.text.includes('{brain:'), true);
+  const asks = JSON.parse((await tool('fetch', { id: 'prompt:' + TWIN })).text);
+  const named = 'Write about [The topic] in a [Tone: friendly or formal] tone.\n\n' +
+    pack.resolvePromptBrains(pack.brainToken({ id: BRAIN, name: 'Marketing' }), lookup) + '\n\nMention [The topic]. Return {"a": 1}.';
+  check('a blank is handed out by name, with its choices, never as code', asks.text, named);
+  check('and the AI is told to ask for it', asks.metadata.note, TEXT.blanks(['[The topic]', '[Tone]']) + ' ' + TEXT.deprecated);
+  check('a prompt without blanks has no such note', fetched.metadata.note, undefined);
   const whole = JSON.parse((await tool('fetch', { id: 'brain:' + BRAIN })).text);
   check('a whole Brain is handed out as Copy whole Brain hands it out', whole.text, pack.formatBrainBlock(ITEMS));
   const item = JSON.parse((await tool('fetch', { id: ITEM })).text);
@@ -202,6 +211,7 @@ async function main() {
 
   const list = (await tool('list_prompts', {})).text;
   check('list_prompts shows a Brain token as its name, never the raw token', list.includes('Brain: Marketing') && !list.includes('{brain:'), true);
+  check('and a blank by its name', list.includes('for [Topic]') && !list.includes('{form'), true);
   check('list_brains with a Brain id lists its items', (await tool('list_brains', { brain_id: 'brain:' + BRAIN })).text.includes('id: item:' + ITEM), true);
 
   console.log('Saving');
@@ -216,6 +226,8 @@ async function main() {
   check('a prompt keeps its own name as the title', listed[0].title, 'Reply');
   const got = (await rpc('prompts/get', { name: 'reply' })).body.result;
   check('prompts/get hands out the finished prompt', got.messages[0].content.text, pack.resolvePromptBrains(PROMPT_TEXT, lookup));
+  check('and opens with what to do about its blanks', (await rpc('prompts/get', { name: 'reply-2' })).body.result.messages[0].content.text,
+    TEXT.blanks(['[The topic]', '[Tone]']) + '\n\n' + named);
   check('a Brains-only link offers no prompts', (await rpc('prompts/list', {}, { key: KEYS.brains })).body.result.prompts, []);
 
   console.log('Sign in with Fibonax');

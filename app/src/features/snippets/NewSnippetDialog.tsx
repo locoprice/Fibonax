@@ -53,6 +53,7 @@ import { FormDateDialog } from '@/features/snippets/FormDateDialog';
 import { FormulaListSection, ItemListSection } from '@/features/snippets/formulaDialogParts';
 import { FormPriceLineDialog } from '@/features/snippets/FormPriceLineDialog';
 import { FormInterestDialog } from '@/features/snippets/FormInterestDialog';
+import type { InterestKind } from '@/lib/formulaToken';
 import { FormDateRangeDialog } from '@/features/snippets/FormDateRangeDialog';
 import { FormMenuDialog } from '@/features/snippets/FormMenuDialog';
 import { FormNumberDialog } from '@/features/snippets/FormNumberDialog';
@@ -374,7 +375,7 @@ const FORMULA_REMOVE = {
 // the way the field toggles above read. A new formula is one entry here. The
 // Calculator's By hand is the engine's own vocabulary
 // (extension/formula-engine.js: FUNS, safeEval), for anything no window writes.
-type FormulaWindow = 'price' | 'calculator' | 'simple' | 'compound' | 'annuity' | 'geometric' | 'amortization';
+type FormulaWindow = 'price' | 'calculator' | InterestKind;
 
 const MATH_FORMULAS: readonly {
   label: string;
@@ -397,10 +398,15 @@ const MATH_FORMULAS: readonly {
     label: 'Calculator',
     description:
       'Works out a number from figures filled in when the snippet expands, and prints the working: 100 - 25 - 5 = 70.',
-    actions: [{ window: 'calculator', label: 'Build the calculation' }],
+    actions: [
+      { window: 'calculator', label: 'Build the calculation' },
+      { window: 'breakEven', label: 'Break-even point' },
+    ],
     fields: [
       { label: 'Works out',
         hint: 'Add, subtract, multiply, divide, average, percent of, or percent change.' },
+      { label: 'Break-even point',
+        hint: 'How many units to sell to cover every cost, and the revenue they bring: 10000 / (50 - 30) = 500 (500 × 50 = 25000). Prints a short message when a number is missing, negative, or the price does not cover the cost.' },
       FORMULA_REMOVE,
       { label: 'By hand',
         hint: 'Type {= } yourself for anything else: + - * / with brackets, round(X, 2), avg(), min(), max(), abs(), floor(), ceil() and pow(X, N).' },
@@ -3173,7 +3179,7 @@ export function NewSnippetDialog() {
               onSave={saveFormula}
             />
 
-            {(['simple', 'compound', 'annuity', 'geometric', 'amortization'] as const).map((kind) => (
+            {(['breakEven', 'simple', 'compound', 'annuity', 'geometric', 'amortization'] as const).map((kind) => (
               <FormInterestDialog
                 key={kind}
                 kind={kind}

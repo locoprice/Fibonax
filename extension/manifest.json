@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fibonax | Advanced prompt engineering | Native AI Snippets | Memory Layer",
   "short_name": "Fibonax",
-  "version": "3.179.5",
+  "version": "3.186.0",
   "description": "AI prompt library and text expander. Free team sharing and dynamic snippets with live formulas.",
   "permissions": [
     "storage",
@@ -51,6 +51,8 @@
         "shared/focus-carousel.js",
         "content/memory-picker.js",
         "content/chat-capture.js",
+        "shared/readability.js",
+        "content/page-clip.js",
         "content/save-selection.js",
         "content/content.js",
         "content/focus-break.js"

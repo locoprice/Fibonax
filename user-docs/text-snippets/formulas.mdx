@@ -41,6 +41,16 @@ A **Calculator** works out a number from figures you fill in, and prints the wor
 - It takes 2 to 10 numbers. Each box is named in the form, like **Add: first number**. The name isn't printed.
 - Dividing by 0, or a percent change from 0, prints no answer instead of a wrong one.
 
+### Break-even point
+
+**Break-even point**, the second button under **Calculator**, works out how many units you have to sell to cover all your costs, and the revenue they bring. It adds three number boxes: fixed costs, variable cost per unit and selling price per unit.
+
+With fixed costs of 10000, a variable cost of 30 and a selling price of 50, it prints `10000 / (50 - 30) = 500 (500 × 50 = 25000)`: 500 units, which bring in 25000.
+
+- **Rounding** is under **More options**. **Whole number** rounds the units up, so the costs are always covered: 33.33 becomes 34.
+- It never prints a broken number. It prints a short message instead: **Fill in all three numbers.** for an empty box, **Costs and prices cannot be negative.**, **The selling price must be higher than the variable cost.** or **Use numbers only.** You can reword the messages in the text.
+- It cannot go inside a show or hide rule. Put it outside.
+
 ## Interest
 
 **Interest** has five buttons: **Simple interest**, **Compound interest**, **Present value**, **Geometric progression** and **Amortization**. Each adds its number boxes and prints the working with the answers:
@@ -80,7 +90,7 @@ The formula windows show how many formulas the snippet has. **Manage** lists the
 - **Type the formula yourself** shows the formula as text, for anyone who prefers it. Changes there show in the steps.
 - Click **Save**, or **Cancel** to leave it as it was. **New formula instead** keeps it and goes back to adding a new one. After a save, **Undo** under the body takes it back.
 
-A formula the steps can't show, such as one using `datespan`, opens as a box with the formula in it instead: change it and click **Save**. If it can't work, for example a bracket is never closed, the box says what to fix. An Interest formula has no **Edit**, because its answers only work together: remove it and add it again.
+A formula the steps can't show, such as one using `datespan`, opens as a box with the formula in it instead: change it and click **Save**. If it can't work, for example a bracket is never closed, the box says what to fix. An Interest formula or a Break-even point has no **Edit**, because its answers only work together: remove it and add it again.
 
 **Remove** takes a formula out, and **Undo** under the list puts it back. Removing a saved value that another line still reads asks first: **Remove anyway** or **Keep it**.
 

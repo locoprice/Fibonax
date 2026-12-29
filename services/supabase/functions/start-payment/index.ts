@@ -33,6 +33,7 @@ import {
   isFoundingMember,
   isPlanId,
   LIVE_SUBSCRIPTION_STATUSES,
+  PAST_DUE_SUBSCRIPTION_STATUSES,
   PLANS,
   priceLookupKey,
   RETURN_PAGES,
@@ -123,7 +124,11 @@ Deno.serve(async (req: Request) => {
         status: 'all',
         limit: 20,
       });
-      if (running.data.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))) {
+      const live = running.data.filter((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status));
+      if (live.length > 0) {
+        if (live.every((s) => PAST_DUE_SUBSCRIPTION_STATUSES.includes(s.status))) {
+          return json({ error: 'payment_past_due' }, 409);
+        }
         return json({ error: 'already_subscribed' }, 409);
       }
     }

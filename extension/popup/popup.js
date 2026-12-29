@@ -461,6 +461,10 @@ function sbApplyCompanyFavicon(meta) {
 
 // ── CHANGELOG ─────────────────────────────────────────────────────
 var CHANGELOG = [
+  { version:'v3.184.0', date:'2026-12-28', label:'Save a whole page to a Brain',
+    changes:[
+      {type:'new', text:'Right-click any web page and choose Save page to Fibonax, or open the Brains tab here and click Save. Fibonax keeps the main text, without menus and adverts, and suggests the Brain it belongs in.'}
+    ]},
   { version:'v3.122.0', date:'2026-11-11', label:'Pomodoro timer starts by itself',
     changes:[
       {type:'new', text:'Tick Start automatically in the Pomodoro timer and you never have to press Start again. The timer starts when Chrome opens, when you come back to your computer, and with a new block after the long break. It never starts by itself on your detox day, and after Stop it waits 30 minutes.'}
@@ -1446,15 +1450,20 @@ function detailBody(s, lang, vars){
 //
 // Degrades to an empty form when the module is missing rather than throwing
 // inside a popup that would then render nothing at all.
-function detailForm(body, lang){
-  var M=window.SBFillForm;
-  if(!M||!body) return { fields:[], buttons:[], preview:body||'', errors:[], sections:[], layout:'flat', steps:[] };
+// What is typed in each ticked Other box of the open form.
+function detailOthers(){
   var other = {};
   var current=document.querySelector('.d-fields[data-fid="'+expandedId+'"]');
   (current?current.querySelectorAll('[data-other]:checked'):[]).forEach(function(ctrl) {
     var box = ctrl.closest('.d-fields').querySelector('.d-othertxt[data-otherkey="' + ctrl.getAttribute('data-fkey') + '"]');
     other[ctrl.getAttribute('data-fkey')] = box ? box.value : '';
   });
+  return other;
+}
+function detailForm(body, lang){
+  var M=window.SBFillForm;
+  if(!M||!body) return { fields:[], buttons:[], preview:body||'', errors:[], sections:[], layout:'flat', steps:[] };
+  var other=detailOthers();
   var open=findSnip(expandedId);
   var layout=open ? detailLayout(open, lang, findVariants(open)) : '';
   // A snippet inside it ({import: ::sig}) is put in place first, from this
@@ -1487,10 +1496,19 @@ function detailActiveLang(s){
 function detailActiveBody(s){
   return detailBody(s, detailActiveLang(s), findVariants(s));
 }
+// The form of the open row: a snippet's, in the language on show, or the blanks
+// of a prompt (shared/fill-form.js, promptForm). Null when the row is gone.
+function openDetailForm(id){
+  var s=findSnip(id);
+  if(s) return detailForm(detailActiveBody(s), detailActiveLang(s));
+  var p=findPrompt(id);
+  return p ? window.SBFillForm.promptForm(p.content, detailFieldVals, { fieldFmt:detailFieldFmts, other:detailOthers() }) : null;
+}
 // Live-update the open detail's preview from the current field inputs.
 function updateDetailPreview(id){
-  var s=findSnip(id); if(!s) return;
-  var vm=detailForm(detailActiveBody(s), detailActiveLang(s));
+  var vm=openDetailForm(id); if(!vm) return;
+  // A prompt's Brain is read when it is copied, so here it shows by name.
+  if(!findSnip(id)) vm.preview=SBMemoryPack.labelBrainTokens(vm.preview);
   var wrap=document.querySelector('.detail[data-detail="'+id+'"]');
   var pv=wrap?wrap.querySelector('.d-body'):null;
   if(wrap) window.SBFillFormUI.refresh(wrap.querySelector('.d-fields'), vm);
@@ -1813,6 +1831,68 @@ function usageNote(s, variants){
   return '';
 }
 
+// The boxes of a fill form, for a snippet or a prompt: what each one is comes from
+// shared/fill-form.js, and this draws it.
+function detailFieldsHtml(vm, id){
+  var form='<div class="d-fields" data-fid="'+esc(id)+'">';
+  vm.fields.forEach(function(f){
+    var k=f.key, label=k.replace(/_/g,' '), hint=f.hint||label, val=(f.value!=null?f.value:''), inp;
+    if(f.type==='dd'){
+      var wide=f.cols?' style="width:'+f.cols+'ch;max-width:100%"':'';
+      // Every option is on screen, for both kinds of menu. A <select> hid
+      // the choices behind a control most people did not read as a menu.
+      // Checkboxes for a multiple menu, radios for a single one; both are
+      // block-level, so the prose around the token goes above and below.
+      var oType=f.multiple?'checkbox':'radio';
+      // Radios need a group name or two menus in one form share a group.
+      var oName=f.multiple?'':' name="d-'+esc(k)+'"';
+      inp='<div class="d-multi"'+wide+'>'+f.options.map(function(o){
+        return '<label class="d-opt"><input type="'+oType+'"'+oName+' data-fkey="'+esc(k)+'" value="'+esc(o)+'"'+(f.picks.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>';
+      }).join('')+detailOtherHtml(f, oType, oName)+'</div>';
+    } else if(f.long){
+      // A long text: several lines. Enter starts a new line in it.
+      inp='<textarea rows="3" data-fkey="'+esc(k)+'" placeholder="'+esc(hint)+'">'+esc(val)+'</textarea>';
+    } else {
+      // A number is a text box with the number keypad. type="number" lets
+      // the browser drop a comma or a second dot as it is typed ("1,5"
+      // became 15), so the engine never saw what was written.
+      var itype=(f.type==='date'||f.type==='time')?f.type
+               :(f.type==='datetime'?'datetime-local':'text');
+      var keypad=f.type==='number'?' inputmode="decimal"':'';
+      var ordAttr='';
+      /* A closing date may not open before its opening one. The value comes
+         from the shared fill-form module; only the markup is local. */
+      if(f.notBefore) ordAttr+=' data-after="'+esc(f.notBefore)+'"';
+      if(f.min) ordAttr+=' min="'+esc(f.min)+'"';
+      inp='<input type="'+itype+'"'+keypad+' data-fkey="'+esc(k)+'"'+ordAttr+' placeholder="'+esc(hint)+'" value="'+esc(val)+'">';
+    }
+    // Reads like the snippet — "Rate Plan: [ Refundable ] per night". The
+    // key label survives only for a field with no prose around it, which
+    // is otherwise noise: an unnamed menu's key is a hash.
+    var pre=f.before?'<span class="d-ctx">'+esc(f.before)+'</span>':'';
+    var post=f.after?'<span class="d-ctx">'+esc(f.after)+'</span>':'';
+    // A caption the author gave the box wins; otherwise only a box with no
+    // prose around it falls back to its key.
+    var lbl=f.label?'<label>'+esc(f.label)+'</label>':((pre||post)?'':'<label>'+esc(label)+'</label>');
+    // What the last link read found for this field; absent from every
+    // field the author never pointed at a page.
+    var mark=f.link?detailLinkMarkHtml(k, f.fromLink):'';
+    form+='<div class="d-frow">'+lbl+(f.block
+      ? (pre?'<div class="d-ctxline">'+pre+'</div>':'')+inp+
+        (post?'<div class="d-ctxline">'+post+'</div>':'')
+      : '<div class="d-row">'+pre+inp+post+'</div>')+mark+detailAdjustHtml(f)+'</div>';
+  });
+  // {button} controls — they set field values, they never print.
+  var dBtns=vm.buttons;
+  if(dBtns.length){
+    form+='<div class="d-btnrow">'+dBtns.map(function(b){
+      return '<button class="d-actbtn" type="button" data-btn="'+esc(b.id)+'">'+esc(b.label)+'</button>';
+    }).join('')+'</div><div class="d-btnerr" hidden></div>';
+  }
+  form+='</div>';
+  return form;
+}
+
 function renderDetailHtml(s){
   var vars=findVariants(s);
   var order=detailLangOrder(vars);
@@ -1842,62 +1922,7 @@ function renderDetailHtml(s){
 
   if(isDynamic){
     if(hasFields){
-      var form='<div class="d-fields" data-fid="'+esc(s.id)+'">';
-      vm.fields.forEach(function(f){
-        var k=f.key, label=k.replace(/_/g,' '), val=(f.value!=null?f.value:''), inp;
-        if(f.type==='dd'){
-          var wide=f.cols?' style="width:'+f.cols+'ch;max-width:100%"':'';
-          // Every option is on screen, for both kinds of menu. A <select> hid
-          // the choices behind a control most people did not read as a menu.
-          // Checkboxes for a multiple menu, radios for a single one; both are
-          // block-level, so the prose around the token goes above and below.
-          var oType=f.multiple?'checkbox':'radio';
-          // Radios need a group name or two menus in one form share a group.
-          var oName=f.multiple?'':' name="d-'+esc(k)+'"';
-          inp='<div class="d-multi"'+wide+'>'+f.options.map(function(o){
-            return '<label class="d-opt"><input type="'+oType+'"'+oName+' data-fkey="'+esc(k)+'" value="'+esc(o)+'"'+(f.picks.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>';
-          }).join('')+detailOtherHtml(f, oType, oName)+'</div>';
-        } else if(f.long){
-          // A long text: several lines. Enter starts a new line in it.
-          inp='<textarea rows="3" data-fkey="'+esc(k)+'" placeholder="'+esc(label)+'">'+esc(val)+'</textarea>';
-        } else {
-          // A number is a text box with the number keypad. type="number" lets
-          // the browser drop a comma or a second dot as it is typed ("1,5"
-          // became 15), so the engine never saw what was written.
-          var itype=(f.type==='date'||f.type==='time')?f.type
-                   :(f.type==='datetime'?'datetime-local':'text');
-          var keypad=f.type==='number'?' inputmode="decimal"':'';
-          var ordAttr='';
-          /* A closing date may not open before its opening one. The value comes
-             from the shared fill-form module; only the markup is local. */
-          if(f.notBefore) ordAttr+=' data-after="'+esc(f.notBefore)+'"';
-          if(f.min) ordAttr+=' min="'+esc(f.min)+'"';
-          inp='<input type="'+itype+'"'+keypad+' data-fkey="'+esc(k)+'"'+ordAttr+' placeholder="'+esc(label)+'" value="'+esc(val)+'">';
-        }
-        // Reads like the snippet — "Rate Plan: [ Refundable ] per night". The
-        // key label survives only for a field with no prose around it, which
-        // is otherwise noise: an unnamed menu's key is a hash.
-        var pre=f.before?'<span class="d-ctx">'+esc(f.before)+'</span>':'';
-        var post=f.after?'<span class="d-ctx">'+esc(f.after)+'</span>':'';
-        // A caption the author gave the box wins; otherwise only a box with no
-        // prose around it falls back to its key.
-        var lbl=f.label?'<label>'+esc(f.label)+'</label>':((pre||post)?'':'<label>'+esc(label)+'</label>');
-        // What the last link read found for this field; absent from every
-        // field the author never pointed at a page.
-        var mark=f.link?detailLinkMarkHtml(k, f.fromLink):'';
-        form+='<div class="d-frow">'+lbl+(f.block
-          ? (pre?'<div class="d-ctxline">'+pre+'</div>':'')+inp+
-            (post?'<div class="d-ctxline">'+post+'</div>':'')
-          : '<div class="d-row">'+pre+inp+post+'</div>')+mark+detailAdjustHtml(f)+'</div>';
-      });
-      // {button} controls — they set field values, they never print.
-      var dBtns=vm.buttons;
-      if(dBtns.length){
-        form+='<div class="d-btnrow">'+dBtns.map(function(b){
-          return '<button class="d-actbtn" type="button" data-btn="'+esc(b.id)+'">'+esc(b.label)+'</button>';
-        }).join('')+'</div><div class="d-btnerr" hidden></div>';
-      }
-      form+='</div>';
+      var form=detailFieldsHtml(vm, s.id);
       // The Link box sits above the fields it fills, outside their scroll, so
       // it stays in view however long the form is.
       h+=(vm.linkable?detailLinkHtml(s.id):'')+form;
@@ -2016,8 +2041,40 @@ function statBadgeHtml(kind,title){
 var ROW_ICON={
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   ready:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>',
-  fill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+  fill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  info:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
 };
+// The usage description beside a name, on snippet and prompt rows alike: its
+// first words only, then an "i" whose tooltip holds the whole note. A note short
+// enough to show whole has no "i".
+var NOTE_WORDS=4, NOTE_CHARS=28;
+function noteExcerpt(note){
+  var text=String(note||'').trim().replace(/\s+/g,' ');
+  var cut=text.split(' ').slice(0,NOTE_WORDS).join(' ');
+  if(cut.length>NOTE_CHARS){
+    var chars=Array.from(cut.slice(0,NOTE_CHARS+1));
+    cut=chars.slice(0,-1).join('');
+    // Back to the last whole word, unless the first word alone is too long.
+    var space=cut.lastIndexOf(' ');
+    if(space>0 && chars[chars.length-1]!==' ') cut=cut.slice(0,space);
+  }
+  return cut===text ? text : cut.replace(/[\s.,;:!?\-\u2013\u2014]+$/,'')+'\u2026';
+}
+function noteHtml(note){
+  var full=String(note||'').trim();
+  if(!full) return '';
+  var short=noteExcerpt(full);
+  // A long name can still squeeze a short note, so that one keeps a tooltip.
+  if(short===full) return '<span class="r-note"><span class="r-note-txt" title="'+esc(full)+'">'+esc(full)+'</span></span>';
+  return '<span class="r-note"><span class="r-note-txt">'+esc(short)+'</span>'
+    +'<button class="r-info" type="button" title="'+esc(full)+'" aria-label="When to use it: '+esc(full)+'">'+ROW_ICON.info+'</button></span>';
+}
+// The "i" only shows its tooltip: a click on it never opens or copies the row.
+function wireNotes(el){
+  el.querySelectorAll('.r-info').forEach(function(btn){
+    btn.addEventListener('click',function(e){ e.stopPropagation(); });
+  });
+}
 // The snippet's own language, read through the shared fill form with nothing
 // typed yet: whether it has text, and how many boxes it asks for. Kept per
 // body, so a list redrawn on every click does not read every snippet again.
@@ -2112,20 +2169,22 @@ function renderList(){
     // A fault in any language breaks the snippet, including one this row is
     // not showing \u2014 exactly the case a user cannot spot on their own.
     var issue=snipIssue(s,variants);
-    var statHtml=issue
-      ? statBadgeHtml('broken','Broken template \u2014 '+issue.message)
-      : (isTopByUsage(groupUses,libMax) ? statBadgeHtml('top','Top snippet \u2014 expanded '+groupUses+' times') : '');
+    // The wrench sits by the name it warns about, the trophy by the count that
+    // earned it. A fault outranks the trophy, so only one ever shows.
+    var faultHtml=issue ? statBadgeHtml('broken','Broken template \u2014 '+issue.message) : '';
+    var topHtml=!issue && isTopByUsage(groupUses,libMax)
+      ? statBadgeHtml('top','Top snippet \u2014 expanded '+groupUses+' times') : '';
     var base=String(s.title||'').replace(/\s*(EN|ES|IT|FR)$/,'');
     var rowNote=usageNote(s, variants);
     var open=expandedId===s.id;
     h+='<div class="item'+(open?' open':'')+'" data-id="'+esc(s.id)+'" tabindex="-1" role="button" aria-expanded="'+(open?'true':'false')+'" aria-label="'+esc(base)+' \u2014 show details">'
       +'<div class="i-main">'
         +'<div class="i-r1"><span class="iname">'+esc(base)+'</span>'
-          +(rowNote?'<span class="i-desc" title="'+esc(rowNote)+'">'+esc(rowNote)+'</span>':'')
-          +reviewChipHtml(s.review_status)+statHtml
+          +noteHtml(rowNote)
+          +reviewChipHtml(s.review_status)+faultHtml
           +'<span class="isc"><span class="isc-pfx">'+esc(trig)+'</span>'+esc(shortWord(s.shortcut))+'</span></div>'
         // usesHtml and kindHtml are built from coerced Numbers plus literals — safe unescaped.
-        +'<div class="i-r2">'+kindHtml+langHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
+        +'<div class="i-r2">'+kindHtml+langHtml+topHtml+'<span class="i-uses">'+usesHtml+'</span></div>'
       +'</div>'
       +actHtml
       +'<button class="chev" type="button" data-chev="'+esc(s.id)+'" title="Details" aria-label="Show languages and body" aria-expanded="'+(open?'true':'false')+'"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>'
@@ -2165,6 +2224,7 @@ function reorderDetailDates(el, edited){
 }
 
 function wireListRows(el){
+  wireNotes(el);
   el.querySelectorAll('.item').forEach(function(row){
     row.addEventListener('click',function(){ toggleDetail(row.dataset.id); });
   });
@@ -2189,6 +2249,17 @@ function wireListRows(el){
   el.querySelectorAll('[data-editdash]').forEach(function(btn){
     btn.addEventListener('click',function(e){ e.stopPropagation(); openDashboard(); });
   });
+  wireDetailForm(el);
+  bindDetailLink(el);
+  // The open snippet's pictures are drawn into its preview once it is on screen.
+  el.querySelectorAll('.detail[data-detail]').forEach(function(wrap){
+    if(wrap.querySelector('.ff-picnote,.d-season')) updateDetailPreview(wrap.getAttribute('data-detail'));
+    mountDetailNext(wrap);
+  });
+}
+
+// The boxes of the open form, a snippet's or a prompt's.
+function wireDetailForm(el){
   // Fill-form inputs: live-resolve the preview in place (no re-render → focus kept).
   el.querySelectorAll('.d-fields [data-fkey]').forEach(function(inp){
     var box=inp.closest('.d-fields'); var did=box?box.getAttribute('data-fid'):null;
@@ -2220,18 +2291,12 @@ function wireListRows(el){
     btn.addEventListener('click',function(e){ e.stopPropagation(); runDetailButton(btn); });
   });
   el.querySelectorAll('.d-fields').forEach(function(form) {
-    var snip=findSnip(form.getAttribute('data-fid')); if(!snip) return;
-    window.SBFillFormUI.enhance(form, detailForm(detailActiveBody(snip), detailActiveLang(snip)), {
+    var vm=openDetailForm(form.getAttribute('data-fid')); if(!vm) return;
+    window.SBFillFormUI.enhance(form, vm, {
       prefix: 'popup', row: '.d-frow', caption: '.d-frow>label,.d-ctx,.d-ctxline', menu: '.d-multi', control: '[data-fkey],.d-othertxt'
     });
   });
   bindDetailAdjust(el);
-  bindDetailLink(el);
-  // The open snippet's pictures are drawn into its preview once it is on screen.
-  el.querySelectorAll('.detail[data-detail]').forEach(function(wrap){
-    if(wrap.querySelector('.ff-picnote,.d-season')) updateDetailPreview(wrap.getAttribute('data-detail'));
-    mountDetailNext(wrap);
-  });
 }
 
 // What one field holds right now, read off its control. A menu is every
@@ -2575,7 +2640,8 @@ function loadTeamLastUse(){
   DB.loadTeamLastUse().then(function(res){
     if(!res) return;
     teamLastUse=res;
-    if(activeMode==='prompts') renderPrompts();
+    // Not under an open form: drawing the list again would take the caret out of it.
+    if(activeMode==='prompts'){ if(!expandedId) renderPrompts(); }
     else paintTeamLastUse();
   });
 }
@@ -2671,22 +2737,91 @@ function renderPrompts() {
       : '';
     // A prompt in a team folder says who used it last, under its badges.
     var luLine = promptLastUseLineFor(p);
-    h += '<div class="p-item" data-pid="'+esc(p.id)+'" tabindex="-1" role="button" aria-label="'+esc(p.name||'Untitled')+' — copy prompt">'
+    // A prompt with blanks opens its form, as a snippet's row does.
+    var asks = promptAsks(p);
+    var open = !!asks && expandedId === p.id;
+    var kindHtml = asks ? '<span class="i-kind fill">'+ROW_ICON.fill+(asks===1?'1 thing to fill in':asks+' things to fill in')+'</span>' : '';
+    h += '<div class="p-item'+(open?' open':'')+'" data-pid="'+esc(p.id)+'" tabindex="-1" role="button"'+(asks?' aria-expanded="'+open+'"':'')+' aria-label="'+esc(p.name||'Untitled')+(asks?' — fill in and copy':' — copy prompt')+'">'
       + '<div class="p-body">'
       + '<div class="p-head">'
         + '<div class="p-name" id="pname-'+esc(p.id)+'">'+esc(p.name||'Untitled')+reviewChipHtml(p.review_status)+'</div>'
-        + (p.usage_description ? '<span class="p-desc" title="'+esc(p.usage_description)+'">'+esc(p.usage_description)+'</span>' : '')
+        + noteHtml(p.usage_description)
       + '</div>'
-      + '<div class="p-meta">'+stratHtml+scHtml+'</div>'
+      + '<div class="p-meta">'+kindHtml+stratHtml+scHtml+'</div>'
       + (luLine ? '<div class="p-lastuse">'+esc(luLine)+'</div>' : '')
       + '</div>'
-      + '<button class="i-act" type="button" aria-label="Copy '+esc(p.name||'prompt')+'">'+ROW_ICON.copy+'Copy</button>'
+      + '<button class="i-act" type="button" aria-label="'+(asks?'Fill in ':'Copy ')+esc(p.name||'prompt')+'">'+(asks?'Fill in':ROW_ICON.copy+'Copy')+'</button>'
       + '</div>';
+    if (open) h += promptDetailHtml(p);
   });
   el.innerHTML = h;
+  wireNotes(el);
   el.querySelectorAll('.p-item').forEach(function(row) {
-    row.addEventListener('click', function() { copyPrompt(row.dataset.pid); });
+    row.addEventListener('click', function() { usePromptRow(row.dataset.pid); });
   });
+  el.querySelectorAll('[data-copyprompt]').forEach(function(btn) {
+    btn.addEventListener('click', function() { copyFilledPrompt(btn.dataset.copyprompt); });
+  });
+  el.querySelectorAll('[data-editprompt]').forEach(function(btn) {
+    btn.addEventListener('click', function() { searchOpenInDashboard({ kind: 'prompt', id: btn.dataset.editprompt }); });
+  });
+  wireDetailForm(el);
+}
+
+// ── A PROMPT'S BLANKS ──────────────────────────────────────────────
+// A prompt that asks for something opens the form a snippet does, under its
+// row, and is copied filled in. One without blanks is copied as before.
+// How many things it asks for, 0 when none.
+function promptAsks(p){
+  var M = window.SBFillForm;
+  return M && M.promptHasBlanks(p.content) ? SBMemoryPack.promptBlanks(p.content).length : 0;
+}
+
+function promptDetailHtml(p){
+  var vm = openDetailForm(p.id);
+  return '<div class="detail" data-detail="'+esc(p.id)+'">'
+    + detailFieldsHtml(vm, p.id)
+    + '<div class="d-body">'+esc(SBMemoryPack.labelBrainTokens(vm.preview))+'</div>'
+    + '<div class="d-note">Fill in the blanks, then <b>Copy prompt</b>.</div>'
+    + '<div class="d-acts">'
+      + '<button class="d-btn pri" type="button" data-copyprompt="'+esc(p.id)+'">'+ROW_ICON.copy+'Copy prompt</button>'
+      + '<button class="d-edit" type="button" data-editprompt="'+esc(p.id)+'">Edit in dashboard</button>'
+    + '</div>'
+  + '</div>';
+}
+
+// What a click on the row does: the form opens or closes, or the prompt is copied.
+function usePromptRow(pid){
+  var p = findPrompt(pid); if (!p) return;
+  if (promptAsks(p) && expandedId === pid) { closePromptForm(); return; }
+  copyPrompt(pid);
+}
+
+function openPromptForm(pid){
+  if (expandedId !== pid) {
+    expandedId = pid; detailFieldVals = {}; detailFieldFmts = {};
+    renderPrompts();
+  }
+  pRows().forEach(function(row, i){ if (row.dataset.pid === pid) setPSel(i); });
+  var form = document.querySelector('.d-fields[data-fid="'+pid+'"]');
+  var first = form ? form.querySelector('.ff-menu > summary,[data-fkey]') : null;
+  if (first) first.focus();
+}
+
+function closePromptForm(){
+  var pid = expandedId;
+  expandedId = null; detailFieldVals = {}; detailFieldFmts = {};
+  renderPrompts();
+  pRows().forEach(function(row, i){ if (row.dataset.pid === pid) setPSel(i); });
+}
+
+function copyFilledPrompt(pid){
+  var vm = openDetailForm(pid);
+  var form = document.querySelector('.d-fields[data-fid="'+pid+'"]');
+  if (!vm || !form || !window.SBFillFormUI.validate(form, vm)) return;
+  // Square brackets in a prompt are meant for the AI, so only its empty boxes
+  // are asked about.
+  checkThenCopy({}, '', vm, form, function(){ copyPrompt(pid, vm.preview); });
 }
 
 // Mirrors the Prompts tab switch, wired below with the other local prefs.
@@ -2716,16 +2851,20 @@ function promptBrainText(p, cb){
   } catch(e) { unread(); }
 }
 
-function copyPrompt(pid){
+// `filled` is the prompt with its blanks answered. Without it, a prompt that has
+// any opens its form instead.
+function copyPrompt(pid, filled){
   var p = findPrompt(pid); if (!p) return;
   searchNote('prompt:'+p.id);
-  promptBrainText(p, function(content, note){
+  if (typeof filled !== 'string' && promptAsks(p)) { openPromptForm(pid); return; }
+  var written = typeof filled === 'string' ? filled : (p.content || '');
+  promptBrainText({ content: written }, function(content, note){
     var text = SBInteractiveSteps.apply(content, interactiveStepsOn);
     var withBrain = SBMemoryPack.brainWentIn(p.content, content);
     var msg = text !== content ? 'Prompt copied with Interactive Steps' : 'Prompt copied';
     if (note) msg += '. ' + note;
     // What the Brain added, against the note Copy whole Brain shows past BRAIN_LONG_TOKENS.
-    else if (SBMemoryPack.estimateTokens(content) - SBMemoryPack.estimateTokens(p.content || '') > BRAIN_LONG_TOKENS) msg += '. Long Brain: check the paste';
+    else if (SBMemoryPack.estimateTokens(content) - SBMemoryPack.estimateTokens(written) > BRAIN_LONG_TOKENS) msg += '. Long Brain: check the paste';
     function copied(){
       // A copy is a use: the shared counter and the use log, as the """ menu does.
       try { chrome.runtime.sendMessage({ type: 'log_prompt_use', prompt_id: p.id, brain: withBrain }); }
@@ -3498,7 +3637,7 @@ function searchItems(){
       place:searchFolderName(p.folder_id), placeKey:p.folder_id ? 'folder:'+p.folder_id : '',
       byName:searchPerson(p.user_id), edited:searchWhen(p.updated_at),
       labels:searchLabelsOf('promptLabels', p.id),
-      keywords:p.intent_category ? [p.intent_category] : [], text:p.usage_description ? [p.usage_description, p.content||''] : [p.content||'']
+      keywords:p.intent_category ? [p.intent_category] : [], text:searchOnce([p.usage_description||'', SBMemoryPack.labelPrompt(p.content)])
     });
   });
   brains.forEach(function(b){
@@ -3667,6 +3806,7 @@ document.addEventListener('keydown', function(e){
     if(k==='ArrowDown'){ e.preventDefault(); setPSel(pSelIdx+1); }
     else if(k==='ArrowUp'){ e.preventDefault(); setPSel(pSelIdx-1); }
     else if(k==='Enter'){ if(pSelIdx<0 && pRows().length) setPSel(0); var pr=pRows()[pSelIdx]; if(pr){ e.preventDefault(); copyPrompt(pr.dataset.pid); } }
+    else if(k==='Escape' && expandedId){ e.preventDefault(); closePromptForm(); }
     return;
   }
 
@@ -3954,6 +4094,28 @@ var SB_DASHBOARD_LINK_URL = 'https://app.fibonax.com/extension-link';
       .catch(function(err) { done(err, index); });
   }
 
+  // Save this page, at the top of the Brains tab. The page reads itself and
+  // shows its own Save to Brain card, so this only asks for it and gets out of
+  // the way. Opened from inside a Brain, that Brain comes preselected.
+  function initPageSave(tab) {
+    var card = document.getElementById('page-card');
+    var btn  = document.getElementById('page-save');
+    if (!card || !btn || card._wired) return;
+    card._wired = true;
+    document.getElementById('page-meta').textContent = tab.title || '';
+    card.style.display = '';
+    btn.addEventListener('click', function() {
+      btn.disabled = true;
+      chrome.tabs.sendMessage(tab.id, { type: 'SB_SAVE_PAGE', spaceId: openBrainId }, function(res) {
+        if (!chrome.runtime.lastError && res && res.ok) { window.close(); return; }
+        btn.disabled = false;
+        document.getElementById('page-note').textContent =
+          'Could not read this page. Reload it and try again.';
+        document.getElementById('page-note').className = 'cap-note err';
+      });
+    });
+  }
+
   function initCapture() {
     var card = document.getElementById('cap-card');
     if (!card || card._wired) return;
@@ -3976,8 +4138,10 @@ var SB_DASHBOARD_LINK_URL = 'https://app.fibonax.com/extension-link';
 
       chrome.tabs.sendMessage(tab.id, { type: 'SB_CAPTURE_CHAT' }, function(res) {
         // Not a supported chat, no thread on screen, or no content script here.
-        // In every case the right answer is to show nothing.
-        if (chrome.runtime.lastError || !res || !res.ok || !res.data) return;
+        // In every case this card stays hidden; a page that did answer can be
+        // saved whole instead.
+        if (chrome.runtime.lastError || !res) return;
+        if (!res.ok || !res.data) { initPageSave(tab); return; }
 
         var meta   = res.data.meta;
         var blocks = res.data.blocks || [];

@@ -44,8 +44,11 @@ describe('the packs match the server', () => {
     expect(phone).toContain(`var FOUNDING_DEADLINE='${FOUNDING_DEADLINE}';`);
   });
 
-  it('the phone buys through start-payment and comes back to its own page', () => {
-    expect(phone).toContain("/functions/v1/start-payment");
+  it('the phone buys through start-payment, opens billing-portal, and comes back to its own page', () => {
+    expect(phone).toContain('/functions/v1/start-payment');
+    expect(phone).toContain('/functions/v1/billing-portal');
+    expect(phone).toContain('sb-pro-upgrade');
+    expect(phone).toContain('sb-billing-manage');
     expect(phone).toContain("from:'mobile'");
     expect(phone).toContain('/rest/v1/rpc/fibotoken_status');
     expect(phone).toMatch(/sayBillingReturn\(\);/);

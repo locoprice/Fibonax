@@ -242,8 +242,8 @@
       "count": 1
     },
     {
-      "find": "          Keep facts, decisions and notes in a <b>Brain</b>. Add the right ones to the message you're\n          writing in an AI chat, and save a page selection with a right-click.",
-      "replace": "          Conserva fatti, decisioni e note in un <b>Brain</b>. Aggiungi quelli giusti al messaggio che stai\n          scrivendo in una chat con l'AI e salva una selezione della pagina con il tasto destro.",
+      "find": "          Keep facts, decisions and notes in a <b>Brain</b>. Add the right ones to the message you're\n          writing in an AI chat, and save a web page or a selection with a right-click.",
+      "replace": "          Conserva fatti, decisioni e note in un <b>Brain</b>. Aggiungi quelli giusti al messaggio che stai\n          scrivendo in una chat con l'AI e salva una pagina web o una selezione con il tasto destro.",
       "count": 1
     },
     {
@@ -622,8 +622,8 @@
       "count": 1
     },
     {
-      "find": "detail:'<strong>Saving</strong>Right-click a selection on any page and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'",
-      "replace": "detail:'<strong>Salvataggio</strong>Fai clic destro su una selezione in qualsiasi pagina e salvala in un Brain, oppure incolla il testo dal telefono. Fibonax ti suggerisce in quale Brain va.'",
+      "find": "detail:'<strong>Saving</strong>Right-click any page, or a selection on it, and save it to a Brain, or paste text on your phone. Fibonax suggests which Brain it belongs in.'",
+      "replace": "detail:'<strong>Salvataggio</strong>Fai clic destro su qualsiasi pagina, o su una parte selezionata, e salvala in un Brain, oppure incolla il testo dal telefono. Fibonax ti suggerisce in quale Brain va.'",
       "count": 1
     },
     {
@@ -1092,8 +1092,8 @@
       "count": 1
     },
     {
-      "find": "What changes on January 1, 2027?",
-      "replace": "Cosa cambia dal 1° gennaio 2027?",
+      "find": "<span data-before-packs-open>What changes on January 1, 2027?</span><span data-after-packs-open hidden>How pricing works</span>",
+      "replace": "<span data-before-packs-open>Cosa cambia dal 1° gennaio 2027?</span><span data-after-packs-open hidden>Come funzionano i prezzi</span>",
       "count": 1
     },
     {
@@ -1102,8 +1102,8 @@
       "count": 1
     },
     {
-      "find": "<strong>Your free daily allowance stays free, for life.</strong> Daily free allowances and FiboToken packs start on January 1, 2027, and Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.",
-      "replace": "<strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027, mentre l'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
+      "find": "<strong>Your free daily allowance stays free, for life.</strong> <span data-before-packs-open>Daily free allowances and FiboToken packs start on January 1, 2027. </span>Founding Member sign-up stays open through February 28, 2027. Beyond your daily allowance, buy FiboTokens once or choose the unlimited monthly plan.",
+      "replace": "<strong>La tua quota giornaliera gratuita resta gratuita, a vita.</strong> <span data-before-packs-open>Le quote gratuite giornaliere e i pacchetti di FiboToken partono dal 1° gennaio 2027. </span>L'iscrizione come Founding Member resta aperta fino al 28 febbraio 2027. Oltre la quota giornaliera, acquista FiboToken una sola volta o scegli il piano mensile illimitato.",
       "count": 1
     },
     {
@@ -1519,13 +1519,18 @@
       "count": 1
     },
     {
+      "find": "Fibonax is free every day: 20 snippets, 15 prompts and 10 Brains.",
+      "replace": "Fibonax è gratis ogni giorno: 20 snippet, 15 prompt e 10 Brain.",
+      "count": 1
+    },
+    {
       "find": "Beyond that, buy FiboTokens once and keep them forever, or go unlimited with a small monthly plan. Founding Members who join by February 28, 2027 keep their benefits for life.",
       "replace": "Oltre a questo, compri FiboToken una volta e li tieni per sempre, oppure passi all’illimitato con un piccolo piano mensile. I Founding Member iscritti entro il 28 febbraio 2027 tengono i vantaggi a vita.",
       "count": 1
     },
     {
-      "find": "Every day you get 15 snippets, 10 prompts and 5 Brains for free.",
-      "replace": "Ogni giorno hai 15 snippet, 10 prompt e 5 Brain gratis.",
+      "find": "Every day you get 20 snippets, 15 prompts and 10 Brains for free.",
+      "replace": "Ogni giorno hai 20 snippet, 15 prompt e 10 Brain gratis.",
       "count": 1
     },
     {
@@ -1604,8 +1609,8 @@
       "count": 2
     },
     {
-      "find": "Packs open on January 1, 2027. Founding Members get <span",
-      "replace": "I pacchetti aprono il 1º gennaio 2027. I Founding Member hanno il <span",
+      "find": "<span data-before-packs-open>Packs open on January 1, 2027. </span>Founding Members get <span",
+      "replace": "<span data-before-packs-open>I pacchetti aprono il 1º gennaio 2027. </span>I Founding Member hanno il <span",
       "count": 1
     },
     {
@@ -1744,8 +1749,8 @@
       "count": 1
     },
     {
-      "find": "All prices include VAT. The monthly plan is open now. Packs open on January 1, 2027. The free allowance applies today.",
-      "replace": "Tutti i prezzi sono IVA inclusa. Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. La quota gratuita vale da oggi.",
+      "find": "All prices include VAT. <span data-before-packs-open>The monthly plan is open now. Packs open on January 1, 2027. </span><span data-after-packs-open hidden>FiboToken packs and the monthly plan are open now. </span>The free allowance applies today.",
+      "replace": "Tutti i prezzi sono IVA inclusa. <span data-before-packs-open>Il piano mensile è aperto adesso. I pacchetti aprono il 1º gennaio 2027. </span><span data-after-packs-open hidden>I pacchetti di FiboToken e il piano mensile sono aperti adesso. </span>La quota gratuita vale da oggi.",
       "count": 1
     },
     {
@@ -1989,8 +1994,8 @@
       "count": 1
     },
     {
-      "find": "15 snippets, 10 prompts and 5 Brains every day, for life.",
-      "replace": "15 snippet, 10 prompt e 5 Brain ogni giorno, a vita.",
+      "find": "20 snippets, 15 prompts and 10 Brains every day, for life.",
+      "replace": "20 snippet, 15 prompt e 10 Brain ogni giorno, a vita.",
       "count": 1
     },
     {
@@ -2099,8 +2104,8 @@
       "count": 1
     },
     {
-      "find": "Balance and history in your account",
-      "replace": "Saldo e cronologia nel tuo account",
+      "find": "Balance and daily uses left in your account",
+      "replace": "Saldo e usi gratuiti rimasti oggi nel tuo account",
       "count": 1
     },
     {
@@ -2234,8 +2239,8 @@
       "count": 1
     },
     {
-      "find": "Your balance and every use are listed in your account, so you always know what you have left and what it went on.",
-      "replace": "Saldo e ogni uso sono elencati nel tuo account, così sai sempre quanto ti resta e per cosa è andato.",
+      "find": "Your balance and today’s free uses left are shown in your account, so you always know where you stand.",
+      "replace": "Il tuo saldo e gli usi gratuiti rimasti oggi sono mostrati nel tuo account, così sai sempre a che punto sei.",
       "count": 1
     },
     {
@@ -2289,8 +2294,8 @@
       "count": 1
     },
     {
-      "find": "Start with 15 snippets, 10 prompts and 5 Brains a day, and buy FiboTokens only when you need more.",
-      "replace": "Parti con 15 snippet, 10 prompt e 5 Brain al giorno e compra FiboToken solo quando ti serve di più.",
+      "find": "Start with 20 snippets, 15 prompts and 10 Brains a day, and buy FiboTokens only when you need more.",
+      "replace": "Parti con 20 snippet, 15 prompt e 10 Brain al giorno e compra FiboToken solo quando ti serve di più.",
       "count": 1
     },
     {

@@ -19,22 +19,48 @@ import {
   type PackId,
 } from '@/lib/fiboTokenPacks';
 import { cn } from '@/lib/utils';
+import { startTokenUse } from '@/lib/tokenUse';
 import { useAuthStore } from '@/stores/authStore';
+import { useUiStore } from '@/stores/uiStore';
 
 /** After paying, Stripe's call to the server adds the FiboTokens: read the balance a few times, two seconds apart. */
 const WAIT_TRIES = 8;
 const WAIT_MS = 2000;
+const PACK_RETURN_BALANCE_KEY = 'sb_pack_return_balance';
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+function readSavedBalance(): number | null {
+  try {
+    const raw = sessionStorage.getItem(PACK_RETURN_BALANCE_KEY);
+    sessionStorage.removeItem(PACK_RETURN_BALANCE_KEY);
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePrePurchaseBalance(balance: number | undefined): void {
+  if (typeof balance !== 'number' || !Number.isFinite(balance)) return;
+  try {
+    sessionStorage.setItem(PACK_RETURN_BALANCE_KEY, String(Math.trunc(balance)));
+  } catch {
+    // Storage blocked: polling falls back to comparing against the first read on return.
+  }
+}
 
 /**
  * Settings > Plan & billing: the FiboToken balance and the three packs, each one
  * a button to Stripe's payment page. Until packs go on sale (`packsFrom`) the
  * packs show with the day they open and cannot be bought. Back from a paid pack
- * (`?billing=done&plan=pack…`) the balance is read again until it moves.
+ * (`?billing=done&plan=pack…`) the balance is compared with its pre-payment
+ * value and polled briefly until it moves.
  */
 export function FiboTokenPanel() {
   const createdAt = useAuthStore((s) => s.user?.created_at);
+  const showToast = useUiStore((s) => s.showToast);
   const [params, setParams] = useSearchParams();
   const founding = isFoundingMember(createdAt);
   const open = BILLING_OPEN && packsOpen();
@@ -73,23 +99,37 @@ export function FiboTokenPanel() {
     next.delete('plan');
     setParams(next, { replace: true });
 
+    const saved = readSavedBalance();
     void (async () => {
       setWaiting(true);
       const first = await load();
+      const baseline = saved ?? first?.balance ?? null;
+      if (first && baseline !== null && first.balance > baseline) {
+        setWaiting(false);
+        showToast(FIBOTOKEN_TEXT.added);
+        void startTokenUse();
+        return;
+      }
       for (let i = 0; i < WAIT_TRIES; i += 1) {
         await pause(WAIT_MS);
         const now = await load();
-        if (first && now && now.balance > first.balance) break;
+        if (now && baseline !== null && now.balance > baseline) {
+          showToast(FIBOTOKEN_TEXT.added);
+          void startTokenUse();
+          break;
+        }
       }
       setWaiting(false);
     })();
-  }, [params, setParams, load]);
+  }, [params, setParams, load, showToast]);
 
   async function buy(pack: PackId) {
     setBusy(pack);
     setError(null);
     try {
-      window.location.assign(await billingApi.packCheckoutUrl(pack));
+      const url = await billingApi.packCheckoutUrl(pack);
+      savePrePurchaseBalance(status?.balance);
+      window.location.assign(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : FIBOTOKEN_TEXT.failed);
       setBusy(null);

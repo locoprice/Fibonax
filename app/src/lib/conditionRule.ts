@@ -43,7 +43,7 @@
  */
 
 import { isValidFieldName } from '@/lib/formNumberToken';
-import { isProgressionBlock } from '@/lib/progressionMessages';
+import { isAnswerWithMessages } from '@/lib/progressionMessages';
 
 export type RuleOperator =
   | 'eachOption'
@@ -355,12 +355,12 @@ function parseRuleBlock(condition: string, inner: string): ConditionRule | null 
 
 /**
  * A guard a formula window wrote around its answer, `{if: NUM_2 != 0}{=…}%{endif}`:
- * a formula and signs, no words, or a Geometric progression block with its
- * messages. It belongs to the formula, which the formula
+ * a formula and signs, no words, or a Geometric progression or Break-even
+ * point block with its messages. It belongs to the formula, which the formula
  * windows list and remove, so it is not offered as a rule.
  */
 function isFormulaGuard(inner: string): boolean {
-  if (isProgressionBlock(inner)) return true;
+  if (isAnswerWithMessages(inner)) return true;
   return /\{=/.test(inner) && !/\p{L}/u.test(inner.replace(/\{[^}]*\}/g, ''));
 }
 

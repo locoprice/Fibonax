@@ -478,25 +478,26 @@
   // Only a whole line containing exclusively unanswered optional fields is
   // omitted. Mixed answered/empty lines and lines carrying rules or formulas
   // stay intact: removing them would discard independent content or logic.
-  function omitEmptyLines(E, src, values, required) {
-    var removed = false;
-    var lines = src.split('\n').filter(function(line) {
-      var keys = fieldKeys(E, line);
-      if (!keys.length) return true;
-      var prose = line.replace(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}|\{(?:formtext:|formdate:|formmenu:)[^{}]*\}|\{[A-Za-z_][A-Za-z0-9_]*\}/gi, '');
-      if (/[{}]/.test(prose)) return true;
-      var first = line.indexOf('{'), last = line.lastIndexOf('}');
-      var prefix = trim(line.slice(0, first)), suffix = trim(line.slice(last + 1));
-      // A labelled row is safe to omit; a paragraph such as "Hello {NAME},
-      // here are the instructions" may contain independent information.
-      if ((prefix && !/[:：]$/.test(prefix)) || suffix.length > 40 || /[.!?]/.test(suffix)) return true;
-      var empty = keys.every(function(k) {
-        return Object.prototype.hasOwnProperty.call(values, k) && !required[k] && trim(values[k]) === '';
-      });
-      if (empty) removed = true;
-      return !empty;
+  function isEmptyLine(E, line, values, required) {
+    var keys = fieldKeys(E, line);
+    if (!keys.length) return false;
+    var prose = line.replace(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}|\{(?:formtext:|formdate:|formmenu:)[^{}]*\}|\{[A-Za-z_][A-Za-z0-9_]*\}/gi, '');
+    if (/[{}]/.test(prose)) return false;
+    var first = line.indexOf('{'), last = line.lastIndexOf('}');
+    var prefix = trim(line.slice(0, first)), suffix = trim(line.slice(last + 1));
+    // A labelled row is safe to omit; a paragraph such as "Hello {NAME},
+    // here are the instructions" may contain independent information.
+    if ((prefix && !/[:：]$/.test(prefix)) || suffix.length > 40 || /[.!?]/.test(suffix)) return false;
+    return keys.every(function(k) {
+      return Object.prototype.hasOwnProperty.call(values, k) && !required[k] && trim(values[k]) === '';
     });
-    return removed ? lines.join('\n').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').replace(/^\n+|\n+$/g, '') : src;
+  }
+
+  function omitEmptyLines(E, src, values, required) {
+    var all = src.split('\n');
+    var lines = all.filter(function(line) { return !isEmptyLine(E, line, values, required); });
+    if (lines.length === all.length) return src;
+    return lines.join('\n').replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n').replace(/^\n+|\n+$/g, '');
   }
 
   // Trace the values actually read by active calculations, through saved
@@ -931,6 +932,136 @@
       layout: layout,
       steps: buildSteps(shown, layout)
     };
+  }
+
+  // ── A PROMPT'S BLANKS ───────────────────────────────────────────
+  // A prompt is filled in by the same form as a snippet, but its text is not a
+  // snippet's: it is instructions to an AI, full of characters the engine would
+  // read as its own (JSON and code in braces, {{…}}, **bold**, [notes],
+  // "item(s)"). So a prompt is read more narrowly. Its blanks are the declared
+  // fields ({formtext:}, {formmenu:}, {formdate:}) and {NAME} repeating one of
+  // them. Everything else, and everything typed into a box, goes in exactly as
+  // it was written: held behind stand-ins while the engine works, then released.
+  //
+  // A blank of any kind may carry `label=`, the words the author named it with
+  // when its name cannot hold them ("Città", "Who's reading?"). The label is
+  // read here and never reaches the engine, whose menus know no such setting.
+  //
+  // The stand-ins are U+FDD0 to U+FDD5, code points Unicode keeps out of text
+  // for good so that a program can use them for itself.
+  var HELD_CHARS = '{}*[(';
+  var HELD_FROM = 0xFDD0;
+  // Four of these stand before every blank while the engine prints. A snippet's
+  // greeting takes the gender of the name after it ("Estimado {NAME}"); a
+  // prompt's words are the author's, and the engine never reads past four.
+  var HELD_GUARD = '\uFDD5\uFDD5\uFDD5\uFDD5';
+  var BLANK_RE = /\{\s*(?:formtext|formdate|formmenu):[^{}]*\}/gi;
+  var BLANK_LABEL_RE = /;\s*label\s*=([^;{}]*)/i;
+
+  function holdText(s) {
+    return String(s).replace(/[{}*[(]/g, function(ch) { return String.fromCharCode(HELD_FROM + HELD_CHARS.indexOf(ch)); });
+  }
+  function releaseText(s) {
+    return String(s).replace(/\uFDD5/g, '').replace(/[\uFDD0-\uFDD4]/g, function(ch) {
+      return HELD_CHARS.charAt(ch.charCodeAt(0) - HELD_FROM);
+    });
+  }
+  // The name a blank was given, as the words above its box: MEETING_DAY asks
+  // for "Meeting day". A name nobody chose (TEXT_1, or an unnamed menu's) says
+  // nothing, so that box keeps the words around it, as in a snippet.
+  function blankLabel(key) {
+    if (/^(?:TEXT|NUM|DATE|TIME)_\d+$|^MENU_[0-9a-z]+$/i.test(key)) return '';
+    var words = trim(key.replace(/_+/g, ' ')).toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  // The prompt with only its blanks left for the engine to read, and the label
+  // each one carries. null when the prompt has no blanks.
+  function holdPrompt(E, src) {
+    var declared = {}, labels = {}, found = false;
+    (src.match(BLANK_RE) || []).forEach(function(token) {
+      var label = BLANK_LABEL_RE.exec(token);
+      var plain = token.replace(BLANK_LABEL_RE, '');
+      var key = E.extractFields(plain)[0];
+      if (!key || Object.prototype.hasOwnProperty.call(declared, key)) return;
+      declared[key] = plain;
+      labels[key] = label ? trim(label[1]) : '';
+      found = true;
+    });
+    if (!found) return null;
+    var out = '', at = 0, seen = {}, m;
+    var re = /\{\s*(?:(?:formtext|formdate|formmenu):[^{}]*|([A-Za-z_][A-Za-z0-9_]*)\s*)\}/gi;
+    while ((m = re.exec(src)) !== null) {
+      // A field with no name asks for nothing, and {word} that repeats no
+      // blank is the author's own text.
+      var key = m[1] || E.extractFields(m[0].replace(BLANK_LABEL_RE, ''))[0] || '';
+      var blank = key !== '' && Object.prototype.hasOwnProperty.call(declared, key);
+      // The first place holds the settings, wherever the author put them. Every
+      // other place only prints the value, spelled so that a blank called
+      // GREETING or TIME is never read as the engine's own word.
+      out += holdText(src.slice(at, m.index)) +
+        (!blank ? holdText(m[0]) : seen[key] ? '{formtext: name=' + key + '}' : declared[key]);
+      if (blank) seen[key] = true;
+      at = m.index + m[0].length;
+    }
+    return { text: out + holdText(src.slice(at)), labels: labels };
+  }
+
+  /** Whether a prompt asks for anything before it is used. */
+  function promptHasBlanks(text) {
+    var E = engine();
+    return !!E && holdPrompt(E, text === null || text === undefined ? '' : String(text)) !== null;
+  }
+
+  /**
+   * The form a prompt opens before it is handed out: fillForm's own shape, so a
+   * renderer draws it as it draws a snippet's, with `preview` the finished
+   * prompt. null for a prompt with no blanks, which goes out as it is written.
+   *
+   * A labelled line whose blanks were all left empty ("Audience: {WHO}") goes,
+   * as it does in a snippet; no other line changes.
+   *
+   * @param {string} text    the prompt as saved, its Brain tokens still in it
+   * @param {Object} values  what has been entered so far, keyed by blank
+   * @param {Object} [opts]  fieldFmt, other, lang and now, as fillForm takes them
+   */
+  function promptForm(text, values, opts) {
+    var E = engine();
+    var held = E ? holdPrompt(E, text === null || text === undefined ? '' : String(text)) : null;
+    if (held === null) return null;
+    var o = opts || {};
+    var vm = fillForm(held.text, values, { fieldFmt: o.fieldFmt, other: o.other, lang: o.lang, now: o.now });
+    var vals = {};
+    vm.fields.forEach(function(f) {
+      vals[f.key] = trim(f.value) === '' ? '' : holdText(f.value);
+      f.label = held.labels[f.key] || blankLabel(f.key);
+      // The grey words in an empty box: never the blank's name in the code.
+      f.hint = f.label;
+      f.before = trim(releaseText(f.before).replace(/\*\*/g, '').replace(/^#+\s+/, ''));
+      f.after = trim(releaseText(f.after).replace(/\*\*/g, ''));
+      // Filling from a pasted link is a snippet's.
+      f.link = null;
+      f.error = releaseText(f.error || '');
+    });
+    vm.errors.forEach(function(e) { e.message = releaseText(e.message); });
+    vm.linkable = false;
+
+    var lines = [], gone = false;
+    held.text.split('\n').forEach(function(line) {
+      if (isEmptyLine(E, line, vals, {})) { gone = true; return; }
+      var blank = trim(line) === '';
+      // The empty line under one that went would stand beside the one above it.
+      if (gone && blank && (!lines.length || trim(lines[lines.length - 1]) === '')) return;
+      if (!blank) gone = false;
+      lines.push(line);
+    });
+    var body = lines.join('\n').replace(/\{([^{}]*)\}/g, function(token, inner) {
+      // A text's default is compared with what the box holds, so both are held.
+      return HELD_GUARD + (/^\s*formtext:/i.test(inner) ? '{' + holdText(inner) + '}' : token);
+    });
+    vm.preview = releaseText(E.resolveBody(body, vals, { lang: o.lang || '', fmtOverride: vm.fmtOverride }));
+    vm.cursor = -1;
+    return vm;
   }
 
   /**
@@ -1889,6 +2020,8 @@
 
   var API = {
     fillForm: fillForm,
+    promptForm: promptForm,
+    promptHasBlanks: promptHasBlanks,
     IMPORT_DEPTH: IMPORT_DEPTH,
     hasImports: hasImports,
     bareShortcut: bareShortcut,

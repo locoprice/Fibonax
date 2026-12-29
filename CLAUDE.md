@@ -64,7 +64,7 @@ Any change requested for one of the three is a change to all three. This include
 Parity governs the interface, never the nature of each section. These differences are intended and must be preserved:
 
 - **The organising model.** Snippets organise into **folders** (a rail plus a breadcrumb), prompts filter by those same folders as chips, memory organises into its own **spaces**. Never push spaces onto snippets or prompts, and never push folders onto memory.
-- **Capabilities that only make sense for one content type.** Snippet form-field dialogs, trigger and expansion settings, version history, language variants, prompt block editing, memory shards and steps. These belong where they belong.
+- **Capabilities that only make sense for one content type.** Snippet form-field dialogs (a prompt has its own four blanks, below), trigger and expansion settings, version history, language variants, prompt block editing, memory shards and steps. These belong where they belong.
 - **What a surface deliberately does not carry.** Prompts are read-only on the extension; mobile edits the name, folder and text of a snippet, a prompt and a Brain item but builds, creates and deletes nothing, and its Brains section does not manage Brains (see 📱 Mobile: what a snippet *is and does* is fully synchronised there, what *organises* snippets and Brains is not). Standing decisions, not drift.
 
 Everything else is shared: if a capability is generic (search, filter, sort, select, rename, duplicate, delete, share, export, an item menu), it belongs in all three.
@@ -131,11 +131,13 @@ What a fill form **is** (which fields, of what kind, what each control offers, w
 
 A new token in `extension/formula-engine.js` needs a renderer on every surface in the same task. A surface that has not caught up does not show a broken field, it shows **no field at all**, and the snippet quietly prints the wrong thing.
 
+**Prompts have blanks (Alessandro, 2026-12-28).** A prompt asks for text, a choice, a number or a date before it is used, with a snippet's own field tokens; everything else in it, other braces included, goes out as written. The form is `promptForm` in `extension/shared/fill-form.js`; what a blank is called wherever there is no form, and how one survives an edit, is in `extension/shared/memory-pack.js` (`promptBlanks`, `labelPrompt`, `promptPieces`, `keepBlanks`). The order at use is fixed: blanks, then the Brain, then Interactive Steps, so nothing inside a Brain is ever taken for a blank. A prompt is used from the in-page overlay (`"""` menu, shortcut, Context button), the popup, the dashboard's Use window, the phone and an AI app: a change to its blanks reaches them all in the same task. `scripts/check-prompt-form.js` and `app/src/__tests__/promptBlanks.test.ts` hold them to it. No surface prints a blank's code: a list, a card or a search result reads it through `labelPrompt`.
+
 ### 3. Mind the surfaces that keep their own copy
 `app/public/mobile/index.html` cannot load `extension/`: it carries a generated copy of the shared module (`node scripts/sync-fill-form.js`) plus **its own parser**, so any engine change that alters output has to be ported there by hand.
 
 ### 4. Name the gaps, never invent one
-Where a surface deliberately does not carry something (prompts expand raw and have no fill form; memory has no body fields; the popup is read-only), that decision stands and is stated in the summary. If a change genuinely cannot reach a surface, stop and ask Valentina or Alessandro before shipping the partial version.
+Where a surface deliberately does not carry something (a prompt runs no formulas, rules or buttons; memory has no body fields; the popup is read-only), that decision stands and is stated in the summary. If a change genuinely cannot reach a surface, stop and ask Valentina or Alessandro before shipping the partial version.
 
 ### 5. Verification
 Before declaring done, the summary names each expansion surface and says it was **opened and exercised**, not just compiled. Expansion is verified by expanding: fire the trigger, fill the form, insert, and read what landed in the field.
@@ -182,12 +184,13 @@ The phone **edits** a snippet, a prompt and a Brain item: **Edit** in each one's
 
 - **Saves go through the dashboard's own save**, so history, review status and shared-folder access behave the same: `save_snippet_with_revision`, `save_prompt_with_version`, `memory_save_shard`. Everything the window does not show is handed back as it was.
 - **A snippet's fields, formulas and rules are chips** in the text: typing cannot break them, and the window asks the moment one is taken out, putting it back where it left from or leaving it out (`editFillRich`, `editReadRich`, `editWatchChips`, `editPutBack`). Save never goes ahead with that question open. A snippet with several languages opens the language that was open, with the snippet page's language tiles above the text: a tap keeps what was typed in each language (`editBodies`, `editSwitchLang`), and one Save writes them all.
+- **A prompt's blanks and its Brain are chips too**, with the same question when one is taken out.
 - **A prompt made of parts gets one box per part** that is switched on, and its text is rebuilt as the dashboard builds it (`editAssembleBlocks`, a copy of `assembleBlocks` in `app/src/lib/promptUtils.ts`). `app/src/__tests__/mobileEdit.test.ts` holds the phone's copies to the dashboard's: a change to how a prompt is assembled reaches the phone in the same task.
 - **Left to the dashboard, and said so on the phone:** a snippet with a layout (formatted or email), and a prompt with a part the phone does not know.
 - **Its look is written down** in `docs/DESIGN_SYSTEM.md` (Phone edit window): the Save pill the three windows share, the chip, the question about a removed field, text boxes that grow instead of scrolling inside the page.
 
 ### Still deliberately absent (and not a gap)
-Mobile is a **quick-access companion, not a management surface**. It creates and deletes nothing among snippets and prompts, builds no fields, formulas, rules or layouts, changes no trigger, label or language set, and has no folder rename or delete and no Brain management: creating, renaming and trashing Brains, moving or deleting items, uploading files, history and trash stay on the dashboard. Those are standing decisions, not backlog. Do not build them, and do not propose "closing the parity gap" on them. If one is genuinely needed, ask Valentina first. (The Brains section itself was opened on 2026-10-02, approved for reading, copying and adding text. Creating new snippets and prompts on the phone was set aside on 2026-11-15 until editing has been tried.)
+Mobile is a **quick-access companion, not a management surface**. It creates and deletes nothing among snippets and prompts, builds no fields, blanks, formulas, rules or layouts, changes no trigger, label or language set, and has no folder rename or delete and no Brain management: creating, renaming and trashing Brains, moving or deleting items, uploading files, history and trash stay on the dashboard. Those are standing decisions, not backlog. Do not build them, and do not propose "closing the parity gap" on them. If one is genuinely needed, ask Valentina first. (The Brains section itself was opened on 2026-10-02, approved for reading, copying and adding text. Creating new snippets and prompts on the phone was set aside on 2026-11-15 until editing has been tried.)
 
 The line: **what a snippet is and does, using a Brain, and fixing the words of what is already there, are synchronised; what builds and organises snippets and Brains stays on the dashboard.**
 
@@ -383,15 +386,7 @@ At the end of every **successfully completed** task, prepare a push to `develop`
 3. Wait for a one-word confirmation (`go` / `confirm`).
 4. On confirm: `git add <specific files>`, `git commit`, `git push origin develop`; report each result and the commit hash.
 
-⛔ The only valid branch is `develop`, with one exception: payment work lives on `payment-feature` (see below). Never create any other branch. ⛔ Never push without the quick confirmation in step 3.
-
-### Payments: `payment-feature` (Valentina, 2026-11-21)
-Payment work is built on the `payment-feature` branch, not on `develop`, so it stays offline until Valentina ships it. Payment work means Stripe checkout, the Stripe webhook, the customer portal, and buying FiboTokens and Pro. Everything else stays on `develop`.
-
-- **Start of every payment session:** `git fetch`, check out `payment-feature`, merge `origin/develop` into it. Merging often keeps conflicts small.
-- **No version bump on `payment-feature`.** Its version stamps stay as `develop` has them. The number is given once, by `node scripts/bump-version.js`, when the branch is merged into `develop`.
-- **The `develop` gates before every push**, run by hand: CI covers `develop` only. Every push still waits for the quick confirmation.
-- **Never merge `payment-feature` into `develop` or `main`** until Valentina asks. Then the End-of-Task Auto-Push workflow above applies.
+⛔ The only valid branch is `develop`, payment work included (its separate branch was merged and deleted on 2026-12-26). Never create any other branch. ⛔ Never push without the quick confirmation in step 3.
 
 ---
 

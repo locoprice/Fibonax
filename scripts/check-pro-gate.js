@@ -63,8 +63,8 @@ const BILLING = read('app/src/lib/billing.ts');
 const billingOpen = (BILLING.match(/export const BILLING_OPEN: boolean = (true|false);/) || [])[1];
 check('the dashboard declares BILLING_OPEN', billingOpen !== undefined);
 check('the phone\'s BILLING_OPEN is the dashboard\'s', MOBILE.includes('var BILLING_OPEN=' + billingOpen + ';'));
-check('the phone points a locked feature at the dashboard once billing is open',
-  MOBILE.includes("var PRO_UPGRADE_LABEL='Upgrade to Pro at app.fibonax.com';") &&
+check('the phone points a locked feature at My Account once billing is open',
+  MOBILE.includes("var PRO_UPGRADE_LABEL='Upgrade to Pro in My Account';") &&
   MOBILE.includes('function proLockLabel(){return BILLING_OPEN?PRO_UPGRADE_LABEL:PRO_SOON_LABEL;}'));
 check('the dashboard points a locked feature at Settings once billing is open',
   BILLING.includes("export const PRO_UPGRADE_LABEL = 'Upgrade to Pro in Settings';") &&
@@ -186,9 +186,11 @@ check('the phone sends Read a picture from one place, readPicture', (MOBILE.matc
   && fnBody('function readPicture(file){').includes('/functions/v1/read-picture'));
 // Free server functions the phone may call without a switch. Not AI: adding a
 // name here is a statement that the function never calls the AI service.
-const PHONE_FREE_FUNCTIONS = ['read-link', 'start-payment'];
-check('the phone opens a pack payment from one place, buyPack', (MOBILE.match(/\/functions\/v1\/start-payment/g) || []).length === 1
+const PHONE_FREE_FUNCTIONS = ['read-link', 'start-payment', 'billing-portal'];
+check('the phone opens a pack or Pro payment from one place, buyPack', (MOBILE.match(/\/functions\/v1\/start-payment/g) || []).length === 1
   && fnBody('function buyPack(plan,btn){').includes('/functions/v1/start-payment'));
+check('the phone opens the billing portal from one place, openBillingPortal', (MOBILE.match(/\/functions\/v1\/billing-portal/g) || []).length === 1
+  && fnBody('function openBillingPortal(btn){').includes('/functions/v1/billing-portal'));
 const PHONE_AI_FUNCTIONS = ['ask-sprintbrain', 'read-picture'];
 const phoneCalls = (MOBILE.match(/\/functions\/v1\/[a-z-]+/g) || []).map((u) => u.slice('/functions/v1/'.length));
 check('the phone sends Fill from link from one place, fillFromLink', (MOBILE.match(/\/functions\/v1\/read-link/g) || []).length === 1

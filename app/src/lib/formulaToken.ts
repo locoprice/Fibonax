@@ -42,7 +42,7 @@ import {
   isValidFieldName,
   nextNumberName,
 } from '@/lib/formNumberToken';
-import { PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
+import { BREAK_EVEN_MESSAGES, PROGRESSION_MESSAGES } from '@/lib/progressionMessages';
 
 export type FormulaOperation =
   | 'add'
@@ -553,6 +553,12 @@ export function buildPriceAdjustToken(cfg: PriceAdjustConfig): string {
 // Compound interest and present value call pow(), which only the engine from
 // v3.52.0 knows. An older extension prints the working and no answer until it
 // updates.
+//
+// Break-even point is not interest, and its button sits on the Calculator
+// toggle, but it is built the same way: boxes with a part each, the working,
+// then the answers. So it is one more entry here, with the same window.
+//
+//   10000 / (50 - 30) = 500 (500 × 50 = 25000)
 
 /**
  * How often the payments of an amortization are made, as the menu offers them.
@@ -562,7 +568,7 @@ export function buildPriceAdjustToken(cfg: PriceAdjustConfig): string {
 export const AMORTIZATION_FREQUENCIES: readonly string[] = ['Yearly', 'Twice a year', 'Quarterly', 'Monthly'];
 const AMORTIZATION_DEFAULT_FREQUENCY = 'Yearly';
 
-export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric' | 'amortization';
+export type InterestKind = 'simple' | 'compound' | 'annuity' | 'geometric' | 'amortization' | 'breakEven';
 
 export interface InterestSpec {
   id: InterestKind;
@@ -621,14 +627,32 @@ export const INTEREST_SPECS: Record<InterestKind, InterestSpec> = {
     defaults: ['', '', '', AMORTIZATION_DEFAULT_FREQUENCY],
     sample: ['10000', '2', '5', AMORTIZATION_DEFAULT_FREQUENCY],
   },
+  breakEven: {
+    id: 'breakEven',
+    label: 'Break-even point',
+    roles: ['Fixed costs', 'Variable cost per unit', 'Selling price per unit'],
+    baseNames: ['FIXED_COSTS', 'VARIABLE_COST', 'SELLING_PRICE'],
+    defaults: ['', '', ''],
+    sample: ['10000', '30', '50'],
+  },
 };
+
+/**
+ * Whether the answer is a chain of `{if:}`, `{elseif:}` and `{else}` that
+ * prints a message when the numbers cannot give one. The engine ends an `{if:}`
+ * at the first `{endif}`, so such a block cannot sit inside another condition.
+ */
+export function printsMessages(kind: InterestKind): boolean {
+  return kind === 'geometric' || kind === 'breakEven';
+}
 
 export interface InterestConfig {
   kind: InterestKind;
   /**
    * Principal, rate, years and, for compound, times a year. For present value:
    * payment, rate a period, periods. For a geometric progression: payment,
-   * rate a period, periods, growth a period.
+   * rate a period, periods, growth a period. For a break-even point: fixed
+   * costs, variable cost, selling price.
    */
   names: string[];
   decimals: FormulaDecimals;
@@ -659,9 +683,7 @@ export function isValidInterest(cfg: InterestConfig): boolean {
   const { names } = cfg;
   if (names.length !== INTEREST_SPECS[cfg.kind].roles.length) return false;
   if (!names.every(isValidFieldName)) return false;
-  // Its answer is a chain of `{if:}`, `{elseif:}` and `{else}`, and the engine
-  // ends an `{if:}` at the first `{endif}`, so it cannot sit inside another.
-  if (cfg.kind === 'geometric' && cfg.inCondition) return false;
+  if (printsMessages(cfg.kind) && cfg.inCondition) return false;
   return !hasDuplicateNames(names);
 }
 
@@ -699,6 +721,36 @@ function progressionAnswer(cfg: InterestConfig, [c, r, n, g]: string[]): string 
   );
 }
 
+/**
+ * The answers of a Break-even point, as one chain like the one above: the units
+ * to sell, fixed costs / (price - variable cost), then what they bring in.
+ *
+ *   - a box left empty                       → asks for all three numbers
+ *   - any number below 0                     → says so
+ *   - price above the variable cost          → the answers
+ *   - price at or below the variable cost    → says so: no number of units would do
+ *   - anything else (words in a box)         → asks for numbers
+ *
+ * A whole number of units is rounded up, never to the nearest: 33 units of a
+ * needed 33.33 are still a loss. The inner round() drops the dust of decimal
+ * arithmetic, so an exact 3 never becomes 4. The money keeps its cents.
+ */
+function breakEvenAnswer(cfg: InterestConfig, [fixed, variable, price]: string[]): string {
+  const m = BREAK_EVEN_MESSAGES;
+  const exact = `${fixed} / (${price} - ${variable})`;
+  const whole = cfg.decimals === 0;
+  const units = whole ? `ceil(round(${exact} * 1000000) / 1000000)` : exact;
+  const answer = (expr: string) => `{=${whole ? expr : withRounding(expr, cfg.decimals)}}`;
+  return (
+    [fixed, variable, price].map((name, i) => `{${i === 0 ? 'if' : 'elseif'}: ${name} = ""}${m.missing}`).join('') +
+    `{elseif: min(${fixed}, ${variable}, ${price}) < 0}${m.negative}` +
+    `{elseif: min(${fixed} + 1, ${price} - ${variable}) > 0}` +
+    `${answer(units)} (${answer(units)} × {${price}} = ${answer(`${units} * ${price}`)})` +
+    `{elseif: min(${fixed} + 1, ${variable} - ${price} + 1) > 0}${m.price}` +
+    `{else}${m.notNumber}{endif}`
+  );
+}
+
 /** Writes the block: the boxes, the working, then ` = ` and the answers. */
 export function buildInterestToken(cfg: InterestConfig): string {
   const spec = INTEREST_SPECS[cfg.kind];
@@ -730,6 +782,10 @@ export function buildInterestToken(cfg: InterestConfig): string {
       `Loan ${box(0)} over ${box(1)} year(s) at ${box(2)}% a year. Payments: ${how}\n` +
       `{amortization: principal=${loan}; rate=${rate}; years=${years}; frequency=${frequency}}`
     );
+  }
+
+  if (cfg.kind === 'breakEven') {
+    return `${box(0)} / (${box(2)} - ${box(1)}) = ${breakEvenAnswer(cfg, cfg.names)}`;
   }
 
   let working: string;
@@ -909,9 +965,9 @@ const BOX = String.raw`\{formtext:[^}]*\}`;
 const REF = String.raw`\{[A-Za-z_][A-Za-z0-9_]*\}`;
 const ANS = String.raw`\{=[^}]*\}`;
 const GUARD = String.raw`(\{if:[^}]*\})?`;
-// A geometric progression ends in the whole chain, which holds no brace but
-// its own `{elseif:}`, `{else}` and answers.
-const CHAIN = String.raw`\{if:[^}]*\}(?:[^{}]|\{(?:elseif:[^}]*|else|=[^}]*)\})*\{endif\}`;
+// A geometric progression or a break-even point ends in the whole chain, which
+// holds no brace but its own `{elseif:}`, `{else}`, answers and box names.
+const CHAIN = String.raw`\{if:[^}]*\}(?:[^{}]|\{(?:elseif:[^}]*|=[^}]*|(?!endif\})[A-Za-z_][A-Za-z0-9_]*)\})*\{endif\}`;
 const INTEREST_BLOCKS: readonly {
   kind: InterestKind;
   re: RegExp;
@@ -942,6 +998,12 @@ const INTEREST_BLOCKS: readonly {
     ),
     describe: ([c, r, n, g]) => `Geometric progression: ${c} at ${r}% growing ${g}% for ${n}`,
   },
+  {
+    kind: 'breakEven',
+    // Group 1 is empty here too.
+    re: new RegExp(`${BOX} / \\(${BOX} - ${BOX}\\) = ()(${CHAIN})`, 'g'),
+    describe: ([f, p, v]) => `Break-even point: ${f} at price ${p} and cost ${v}`,
+  },
 ];
 
 // An amortization block as `buildInterestToken` writes it: the sentence with
@@ -964,9 +1026,9 @@ function interestBlocks(body: string): InterestBlock[] {
     const all = new RegExp(re.source, 'g');
     let m: RegExpExecArray | null;
     while ((m = all.exec(body)) !== null) {
-      // The chain of a geometric progression closes itself, with no guard.
-      const guard = kind === 'geometric' ? undefined : m[1];
-      const endif = kind === 'geometric' ? undefined : m[3];
+      // A chain with messages closes itself, with no guard.
+      const guard = printsMessages(kind) ? undefined : m[1];
+      const endif = printsMessages(kind) ? undefined : m[3];
       // An `{if:}` opened here and not closed here is not one the window wrote.
       if (guard !== undefined && endif === undefined) continue;
       const start = m.index;

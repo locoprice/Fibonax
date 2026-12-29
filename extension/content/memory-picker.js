@@ -652,6 +652,8 @@
    *   snippetInfo(id)           {groupKey, lang, variants} or null: the local library's view of a snippet
    *   preferredLangs()          language codes, best first: the order context should arrive in
    *   getBodies(items, cb)      cb(err, rows): bodies for accepted {id, kind} pairs only
+   *   asksFor(text)             whether a prompt has blanks to fill in first
+   *   fillPrompt(el, prompt, cb) opens the form for {name, text, brains, more}; cb(text|null)
    *   insertText(el, text, prev) writes into the composer; the surface's own inserter
    *   loadBudget(host, cb)      cb(tokens|null) — the user's override for this site
    *   saveBudget(host, tokens)  persists that override
@@ -1313,49 +1315,86 @@
           byKey[rows[j].kind + ':' + rows[j].id] = rows[j];
         }
 
-        // Bodies are in hand, so the engine can do the real work: floor,
-        // deduplicate on actual text, budget, and compress to a summary when a
-        // body will not fit. An item whose body did not come back is dropped by
-        // the engine and reported below, never inserted as an empty heading.
-        var candidates = [];
-        for (var k = 0; k < picked.length; k++) {
-          var c = picked[k];
-          var row = byKey[c.kind + ':' + (c.variantId || c.id)];
-          // One translation, read the way expansion reads it: a translation
-          // can live inside another row's `bodies` map.
-          var body = !row ? '' : (c.lang ? PACK.bodyForLang(row, c.lang) : row.body);
-          candidates.push({
-            id: c.id, kind: c.kind, name: c.name, summary: c.summary,
-            // A prompt carrying a Brain comes back finished and counted again:
-            // its search count was the reference, not the Brain.
-            body: body || '', tokens: (row && typeof row.tokens === 'number') ? row.tokens : c.tokens,
-            pinned: false, rank: c.rank, contentHash: ''
-          });
-        }
-
-        // No relevance floor here. Everything in this list was ticked in the
-        // panel, in plain sight. The floor is for a package nobody chose, and
-        // it used to drop a fact ticked from the recent list as soon as it
-        // went in beside one found by a search, under "did not fit".
-        var pack = PACK.buildContext({ candidates: candidates, budget: budget, minRank: 0 });
-
-        var unavailable = 0;
-        for (var n = 0; n < pack.dropped.length; n++) {
-          if (pack.dropped[n].reason === 'no-body') unavailable++;
-        }
-
-        if (!pack.items.length) {
-          // Two different failures, and conflating them sends someone to change
-          // a budget that was never the problem.
-          toast(unavailable
-            ? 'That content could not be loaded. Try refreshing.'
-            : 'Nothing fitted in the budget.', null);
-          return;
-        }
-
-        var kinds = usesOf(pack.items, byKey, picked);
-        deps.ifUsesAllowed(composer, kinds, function () { insertPack(pack, kinds, unavailable); });
+        fillPrompts(picked, byKey, function () { insertRows(picked, byKey); });
       });
+    }
+
+    // Every ticked prompt with blanks is filled in first, one form after the
+    // other, in the order they are listed. Closing a form stops the insert, and
+    // the panel stays as it was. The uses are asked about before the first
+    // form, so nobody fills one in and is turned away after.
+    function fillPrompts(picked, byKey, go) {
+      var asking = [];
+      for (var i = 0; i < picked.length; i++) {
+        var row = byKey[picked[i].kind + ':' + picked[i].id];
+        if (picked[i].kind === 'prompt' && row && row.written && deps.asksFor(row.written)) {
+          asking.push({ name: picked[i].name, row: row });
+        }
+      }
+      if (!asking.length) { go(); return; }
+      var target = composer;
+      function next(at) {
+        if (at === asking.length) { go(); return; }
+        var row = asking[at].row;
+        deps.fillPrompt(target, {
+          name: asking[at].name, text: row.written, brains: row.brains || {}, more: at < asking.length - 1
+        }, function (text) {
+          if (text === null || !composer) return;
+          row.body = text;
+          row.tokens = PACK.estimateTokens(text);
+          row.filled = true;
+          next(at + 1);
+        });
+      }
+      deps.ifUsesAllowed(target, usesOf(picked, byKey, picked), function () { next(0); });
+    }
+
+    function insertRows(picked, byKey) {
+      // Bodies are in hand, so the engine can do the real work: floor,
+      // deduplicate on actual text, budget, and compress to a summary when a
+      // body will not fit. An item whose body did not come back is dropped by
+      // the engine and reported below, never inserted as an empty heading.
+      var candidates = [];
+      for (var k = 0; k < picked.length; k++) {
+        var c = picked[k];
+        var row = byKey[c.kind + ':' + (c.variantId || c.id)];
+        // One translation, read the way expansion reads it: a translation
+        // can live inside another row's `bodies` map.
+        var body = !row ? '' : (c.lang ? PACK.bodyForLang(row, c.lang) : row.body);
+        candidates.push({
+          id: c.id, kind: c.kind, name: c.name,
+          // A filled-in prompt goes in whole or is reported as not fitting:
+          // its first line alone would lose the answers without a word.
+          summary: row && row.filled ? '' : c.summary,
+          // A prompt carrying a Brain comes back finished and counted again:
+          // its search count was the reference, not the Brain.
+          body: body || '', tokens: (row && typeof row.tokens === 'number') ? row.tokens : c.tokens,
+          pinned: false, rank: c.rank, contentHash: ''
+        });
+      }
+
+      // No relevance floor here. Everything in this list was ticked in the
+      // panel, in plain sight. The floor is for a package nobody chose, and
+      // it used to drop a fact ticked from the recent list as soon as it
+      // went in beside one found by a search, under "did not fit".
+      var pack = PACK.buildContext({ candidates: candidates, budget: budget, minRank: 0 });
+
+      var unavailable = 0;
+      for (var n = 0; n < pack.dropped.length; n++) {
+        if (pack.dropped[n].reason === 'no-body') unavailable++;
+      }
+
+      if (!pack.items.length) {
+        // Two different failures, and conflating them sends someone to change
+        // a budget that was never the problem.
+        toast(unavailable
+          ? 'That content could not be loaded. Try refreshing.'
+          : 'Nothing fitted in the budget.', null);
+        return;
+      }
+
+      var kinds = usesOf(pack.items, byKey, picked);
+      deps.ifUsesAllowed(composer, kinds, function () { insertPack(pack, kinds, unavailable); });
     }
 
     // What an insert uses: each prompt is a prompt use, and the Brain text that

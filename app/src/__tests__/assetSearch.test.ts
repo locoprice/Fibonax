@@ -154,16 +154,20 @@ describe('the menus on a page read the module', () => {
   type Look = { rank: number; why: Why } | null;
 
   const textMin = Number(/var PICKER_TEXT_MIN = (\d+);/.exec(CONTENT)?.[1]);
-  const menu = new Function(
+  const pack = loadModule<object>(read('extension', 'shared', 'memory-pack.js'));
+  const menuOf = (mode: 'snippet' | 'prompt') => new Function(
     'SBAssetSearch',
     'PICKER_TEXT_MIN',
+    'SBMemoryPack',
+    'triggerPickerMode',
     ['function _pickerLook(item, q) {', 'function _pickerNamed(look) {']
       .map((signature) => sliceFunction(CONTENT, signature))
       .join('\n') + '\nreturn { _pickerLook, _pickerNamed };',
-  )(S, textMin) as {
+  )(S, textMin, pack, mode) as {
     _pickerLook: (item: Row, q: string) => Look;
     _pickerNamed: (look: NonNullable<Look>) => boolean;
   };
+  const menu = menuOf('snippet');
 
   const snippet: Row = { id: 's1', title: 'Arrival', shortcut: '::arr', body: BODY, bodies: { IT: 'Vi aspettiamo al parcheggio' }, alternative_queries: ['welcome note'] };
 
@@ -181,6 +185,13 @@ describe('the menus on a page read the module', () => {
     expect(textMin).toBe(4);
     expect(menu._pickerLook(snippet, 'par')).toBeNull();
     expect(menu._pickerLook(snippet, 'park')?.why?.kind).toBe('Text');
+  });
+
+  it('the prompt menu finds a blank by the words it asks with, never by its code', () => {
+    const prompt: Row = { id: 'p1', title: 'Reply', body: 'Write about {formtext: name=MAIN_TOPIC; label=Main topic} today.' };
+    const prompts = menuOf('prompt');
+    expect(prompts._pickerLook(prompt, 'topic')?.why).toEqual({ kind: 'Text', before: 'Write about [Main ', hit: 'topic', after: '] today.' });
+    expect(prompts._pickerLook(prompt, 'formtext')).toBeNull();
   });
 
   it('is loaded before the code that calls it', () => {

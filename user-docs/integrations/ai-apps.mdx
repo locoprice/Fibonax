@@ -9,7 +9,7 @@ An AI app such as Claude or ChatGPT can work with your Fibonax prompts and Brain
 ## What the AI app can do
 
 - **Find** your prompts and Brain items by words, and list them.
-- **Read a prompt**, ready to use. If the prompt carries a Brain, the Brain's items come with it.
+- **Read a prompt**, ready to use. If the prompt carries a Brain, the Brain's items come with it. If it has [blanks](/prompts/create-prompts#blanks-to-fill-in), the app sees their names, such as `[Topic]`, and is told to take each answer from what you wrote or to ask you for it.
 - **Read a Brain item**, or a whole Brain.
 - **Save a new item to a Brain**, but only if you turned saving on for that link. It never changes or deletes anything, and what it saves is marked **AI generated** so you can check it. See [Review status](/review/overview).
 
@@ -53,6 +53,17 @@ AI apps keep this in their settings, usually under **Connectors**. Some apps cal
 Then just ask. For example: "Use my Fibonax prompt for the weekly report", or "Check my Fibonax Brain about our prices before you answer."
 
 Apps that show prompts as commands, such as Claude, also list your Fibonax prompts there once the link is added.
+
+## Teach Claude to use Fibonax
+
+Once Claude is connected, you can also add the Fibonax skill: a small file that teaches Claude when to look in your prompts and Brains, and how to save to a Brain neatly. Without it, Claude can still use Fibonax, but you may have to ask for it by name more often.
+
+1. [Download the Fibonax skill](https://app.fibonax.com/downloads/fibonax-skill.zip). You can also get it in the dashboard: **Settings**, **Integrations**, on the **AI apps** card, once Claude is connected. Leave the file zipped.
+2. In Claude, open **Settings**, then **Capabilities**, and check that code execution and file creation is on. Skills need it.
+3. Click **Plugins** in Claude's sidebar, then **Add**, then **Upload plugin**, and choose the file. If your sidebar says **Customize** instead, open it, choose **Skills**, click **+**, then **Create skill**, then **Upload a skill**.
+4. Start a new chat and ask, for example: "What do my Brains say about our refund policy?"
+
+The skill holds instructions only. It has no key and none of your content, so it does nothing until Claude is connected to Fibonax. Claude sometimes moves its menus: if a name differs, look for **Skills** in Claude's help.
 
 ## Uses
 

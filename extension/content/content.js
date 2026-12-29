@@ -456,6 +456,15 @@ function _promptInsertText(item) {
   return SBInteractiveSteps.apply(item.body || '', interactiveStepsOn);
 }
 
+// ── A PROMPT'S BLANKS ─────────────────────────────────────────────
+// A prompt that asks for something ("Write to [Person] about [Topic]") opens
+// the same form a snippet does before it goes in. Which blanks it has and what
+// it reads like filled in are decided in shared/fill-form.js (promptForm); a
+// prompt with none goes in as it is written.
+function _promptAsks(item) {
+  return !!_SBFF && _SBFF.promptHasBlanks(item.body || '');
+}
+
 // ── A BRAIN INSIDE A PROMPT ───────────────────────────────────────
 // A prompt whose Context block holds a `{brain: …}` token (shared/memory-pack.js)
 // is finished by the service worker, which reads the Brain and puts its items
@@ -469,6 +478,10 @@ function _promptInsertText(item) {
 // with one visible line in place of each Brain rather than a hole nobody
 // noticed; a failed answer is kept only until the menu opens again, which asks
 // afresh.
+//
+// A prompt with blanks is filled in first and its Brain put in after, so an
+// answer never lands inside the Brain and nothing in the Brain is taken for a
+// blank. Its Brain references are asked for one by one instead of the whole text.
 var PROMPT_BRAIN_FRESH_MS = 60000;
 var _promptBrainCache = {};    // prompt text -> { text: finished text, at: time, failed: bool }
 var _promptBrainWaiting = {};  // prompt text -> callbacks waiting for it
@@ -518,13 +531,26 @@ function _askPromptBrains(texts) {
   }
 }
 
-// The finished text of `item`, handed to `cb`: at once when it is kept,
-// otherwise when the worker answers.
+// What the worker finishes for `item`: its whole text, or each Brain reference
+// in it when it has blanks.
+function _promptBrainTexts(item) {
+  return _promptAsks(item) ? SBMemoryPack.brainTokens(item.body || '') : [item.body || ''];
+}
+
+function _promptBrainsReady(item) {
+  return _promptBrainTexts(item).every(_promptBrainCached);
+}
+
+// Calls `cb` when everything `item` needs from the worker is kept: at once when
+// it already is.
 function _whenPromptBrains(item, cb) {
-  var t = item.body || '';
-  if (_promptBrainCached(t)) { cb(_promptBrainCache[t].text); return; }
-  (_promptBrainWaiting[t] = _promptBrainWaiting[t] || []).push(cb);
-  _askPromptBrains([t]);
+  var missing = _promptBrainTexts(item).filter(function(t) { return !_promptBrainCached(t); });
+  var left = missing.length;
+  if (!left) { cb(); return; }
+  missing.forEach(function(t) {
+    (_promptBrainWaiting[t] = _promptBrainWaiting[t] || []).push(function() { if (--left === 0) cb(); });
+  });
+  _askPromptBrains(missing);
 }
 
 // Asked when the prompt menu opens. Answers older than a minute, and failed
@@ -539,7 +565,7 @@ function _prefetchPromptBrains() {
   var texts = [];
   var list = promptTemplates();
   for (var i = 0; i < list.length; i++) {
-    if (_promptHasBrain(list[i])) texts.push(list[i].body || '');
+    if (_promptHasBrain(list[i])) texts = texts.concat(_promptBrainTexts(list[i]));
   }
   _askPromptBrains(texts);
 }
@@ -549,9 +575,27 @@ function _prefetchPromptBrains() {
 // Steps block in front when the switch is on.
 function _promptText(item, cb) {
   if (!_promptHasBrain(item)) { cb(_promptInsertText(item)); return; }
-  _whenPromptBrains(item, function(text) {
-    cb(SBInteractiveSteps.apply(text, interactiveStepsOn));
+  _whenPromptBrains(item, function() {
+    cb(SBInteractiveSteps.apply(_promptBrainCache[item.body || ''].text, interactiveStepsOn));
   });
+}
+
+// What the fill form works on for a prompt from the menu. `finish` turns the
+// filled-in text into what goes into the field: the Brain in its place, then
+// the Interactive Steps block, in the order _promptText puts them.
+function _promptSnip(item) {
+  var brains = {};
+  if (_promptHasBrain(item)) {
+    _promptBrainTexts(item).forEach(function(t) { if (_promptBrainCached(t)) brains[t] = _promptBrainCache[t].text; });
+  }
+  return {
+    title: item.title,
+    body: item.body || '',
+    prompt: item,
+    finish: function(filled) {
+      return SBInteractiveSteps.apply(SBMemoryPack.putBrains(filled, brains), interactiveStepsOn);
+    }
+  };
 }
 
 // A pick of a prompt whose Brain has not arrived yet. The menu stays open and
@@ -711,7 +755,7 @@ var triggerPendingMode = null;   // 'snippet' | 'prompt'
 var triggerAffix = '';
 var triggerDebounceTimer = null;
 var TRIGGER_MIN_CHARS = 1;     // show suggestions after ::x (non-destructive, so safe)
-var TRIGGER_DEBOUNCE_MS = 120; // short — the picker never touches the field anymore
+var TRIGGER_DEBOUNCE_MS = 400; // the menu waits for a real pause, so a trigger being typed is never covered
 
 // ── MATCH SETTLE WINDOW (v2.148.1) ────────────────────────────────
 // A shortcut that is also the start of a longer word used to fire the instant
@@ -2587,7 +2631,7 @@ function _sbBindLink(el, snip) {
         // Read against the form as it is now, not as it opened: a closing date
         // is checked against the opening date the form holds now, which the
         // operator may have changed since.
-        var now = _SBFF.fillForm(snip.body, getVals(), { fieldCfg: snip.fieldCfg || {}, lang: snip.lang, formatted: snip.bodyHtml || null });
+        var now = _fillFormFor(snip, getVals(), {});
         apply(_SBFF.readFromPage(now.fields, res.pieces));
         settle(true);
       });
@@ -2603,6 +2647,23 @@ function _sbBindLink(el, snip) {
   btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); fill(); });
   return { input: inp, fill: fill };
 }
+
+// The form of what is being filled in: a snippet's, or a prompt's, whose
+// preview is the text exactly as it goes in.
+function _fillFormFor(snip, values, opts) {
+  if (!snip.prompt) {
+    return _SBFF.fillForm(snip.body, values, Object.assign({ fieldCfg: snip.fieldCfg || {}, lang: snip.lang, formatted: snip.bodyHtml || null }, opts));
+  }
+  var vm = _SBFF.promptForm(snip.body, values, opts);
+  vm.preview = snip.finish(vm.preview);
+  return vm;
+}
+
+// The words around the form.
+var FILL_WORDS = {
+  snippet: { title: 'Fill in your snippet: ', views: 'Snippet view', intro: 'Fill in the fields, then insert your message.', preview: 'Message preview', insert: 'Insert message' },
+  prompt:  { title: 'Fill in your prompt: ',  views: 'Prompt view',  intro: 'Fill in the blanks, then insert your prompt.', preview: 'Prompt preview',  insert: 'Insert prompt' }
+};
 
 function showOverlay(targetEl, snip, scLen, done) {
   overlayTriggerLen = scLen || 0;
@@ -2630,14 +2691,14 @@ function showOverlay(targetEl, snip, scLen, done) {
   // arrived as a bare field name and rendered as a plain text box, so the
   // choices could not be picked at all. Keeping it inside means no future entry
   // point can forget.
-  var vm = _SBFF
-    ? _SBFF.fillForm(snip.body, {}, { fieldCfg: snip.fieldCfg || {}, lang: snip.lang, formatted: snip.bodyHtml || null })
-    : { fields: [], buttons: [] };
+  var vm = _SBFF ? _fillFormFor(snip, {}, {}) : { fields: [], buttons: [] };
+  var words = FILL_WORDS[snip.prompt ? 'prompt' : 'snippet'];
 
   var fhtml = '';
   for (var i = 0; i < vm.fields.length; i++) {
     var cfg = vm.fields[i];
     var key = cfg.key;
+    var hint = xesc(cfg.hint || key.replace(/_/g, ' '));
     var opts = cfg.options;
     var inp;
     // A checkbox group is block-level, so it cannot sit inside an inline
@@ -2677,12 +2738,12 @@ function showOverlay(targetEl, snip, scLen, done) {
       // A long text: several lines, the row's whole width. Enter starts a new
       // line in it and never inserts the message.
       blockControl = true;
-      inp = '<textarea class="sb-inp" rows="3" data-key="'+key+'" placeholder="'+key.replace(/_/g,' ')+'">'+xesc(cfg.value)+'</textarea>';
+      inp = '<textarea class="sb-inp" rows="3" data-key="'+key+'" placeholder="'+hint+'">'+xesc(cfg.value)+'</textarea>';
     } else {
       // A number is a text box with the number keypad. type="number" lets the
       // browser drop a comma or a second dot as it is typed ("1,5" became 15),
       // so the engine never saw what was written.
-      inp = '<input type="text"'+(cfg.type==='number'?' inputmode="decimal"':'')+' class="sb-inp" data-key="'+key+'" placeholder="'+key.replace(/_/g,' ')+'" value="'+xesc(cfg.value)+'">';
+      inp = '<input type="text"'+(cfg.type==='number'?' inputmode="decimal"':'')+' class="sb-inp" data-key="'+key+'" placeholder="'+hint+'" value="'+xesc(cfg.value)+'">';
     }
     // Presentation-only naming: answer keys, defaults and handlers stay intact.
     var fieldId = 'sb-fill-' + i;
@@ -2732,13 +2793,13 @@ function showOverlay(targetEl, snip, scLen, done) {
   el.setAttribute('aria-describedby', 'sb-fill-description');
   el.innerHTML =
     '<div class="sb-hdr">' +
-      '<h2 class="sb-function-name" id="sb-fill-title">Fill in your snippet: '+xesc(snip.title)+'</h2>' +
+      '<h2 class="sb-function-name" id="sb-fill-title">'+words.title+xesc(snip.title)+'</h2>' +
       '<button type="button" class="sb-close" aria-label="Cancel insertion"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>' +
     '</div>' +
-    '<nav class="sb-view-switch" aria-label="Snippet view"><button type="button" data-pane="fields" aria-pressed="true">Fill in</button><button type="button" data-pane="preview" aria-pressed="false">Preview</button></nav>' +
+    '<nav class="sb-view-switch" aria-label="'+words.views+'"><button type="button" data-pane="fields" aria-pressed="true">Fill in</button><button type="button" data-pane="preview" aria-pressed="false">Preview</button></nav>' +
     '<div class="sb-form-content"><div class="sb-input-pane">' +
       '<div class="sb-heading">' +
-        '<p id="sb-fill-description">Fill in the fields, then insert your message.</p></div>' +
+        '<p id="sb-fill-description">'+words.intro+'</p></div>' +
       (reviewWarning(snip) ? '<div class="sb-revwarn" role="alert">' + xesc(reviewWarning(snip)) + '</div>' : '') +
       (vm.linkable ? _sbLinkHtml() : '') +
       '<div class="sb-fields">'+fhtml+'</div>' +
@@ -2746,7 +2807,7 @@ function showOverlay(targetEl, snip, scLen, done) {
       // season and the snippet carries the seasonal line.
       '<div id="sb-season" hidden></div></div>' +
       '<section class="sb-preview" aria-labelledby="sb-preview-label">' +
-        '<div class="sb-preview-heading"><h3 id="sb-preview-label">Message preview</h3><span>Live preview</span></div>' +
+        '<div class="sb-preview-heading"><h3 id="sb-preview-label">'+words.preview+'</h3><span>Live preview</span></div>' +
         '<div class="sb-prev" id="sb-prev"></div>' +
         // Only where the pictures cannot go: said before Insert, not after.
         (_takesFormatting(targetEl) ? '' : '<p class="ff-picnote" id="sb-picnote" role="status" hidden></p>') +
@@ -2754,7 +2815,7 @@ function showOverlay(targetEl, snip, scLen, done) {
     '</div>' +
     '<div class="sb-foot">' +
       '<span class="sb-tip">Enter \u00b7 Esc to cancel</span>' +
-      '<button type="button" class="sb-insert">Insert message <span aria-hidden="true">\u21b5</span></button>' +
+      '<button type="button" class="sb-insert">'+(snip.insertLabel || words.insert)+' <span aria-hidden="true">\u21b5</span></button>' +
     '</div>';
 
   el.style.cssText =
@@ -3150,7 +3211,7 @@ function overlayForm(snip) {
     var box = overlayEl.querySelector('.sb-othertxt[data-otherkey="' + ctrl.dataset.key + '"]');
     other[ctrl.dataset.key] = box ? box.value : '';
   });
-  return _SBFF.fillForm(snip.body, getVals(), { fieldCfg: snip.fieldCfg || {}, lang: snip.lang, fieldFmt: getFmts(), other: other, formatted: snip.bodyHtml || null, seasonOff: overlayEl._sbSeasonOff === true });
+  return _fillFormFor(snip, getVals(), { fieldFmt: getFmts(), other: other, seasonOff: overlayEl._sbSeasonOff === true });
 }
 function updatePrev(snip) {
   var box = document.getElementById('sb-prev');
@@ -3186,7 +3247,9 @@ function doInsert(targetEl, snip, checked, allowed) {
   }
   var note = typeof checked === 'string' ? checked : '';
   if (typeof checked !== 'string') {
-    var found = _unfinishedFor(snip, vm.preview, vm.fields);
+    // A prompt is full of [square brackets] meant for the AI, so only its
+    // empty boxes are asked about.
+    var found = _unfinishedFor(snip, snip.prompt ? '' : vm.preview, vm.fields);
     if (found.length && window.SBFillFormUI && window.SBFillFormUI.unfinishedDialog) {
       // Fix it only where a box can fix it. A gap written in the snippet
       // itself is fixed in the editor.
@@ -3217,8 +3280,14 @@ function doInsert(targetEl, snip, checked, allowed) {
       return;
     }
   }
+  // Filled in for the Context panel, which puts it in with the rest it holds.
+  if (snip.onFilled) {
+    snip.onFilled(vm.preview);
+    closeOverlay();
+    return;
+  }
   if (!allowed) {
-    var uses = ['snippet'].concat((overlayEl && overlayEl._sbNext ? overlayEl._sbNext.picked() : []).map(function() { return 'snippet'; }));
+    var uses = snip.prompt ? _pickKinds(snip.prompt, 'prompt') : ['snippet'].concat((overlayEl && overlayEl._sbNext ? overlayEl._sbNext.picked() : []).map(function() { return 'snippet'; }));
     // Used up: the form stays open with everything typed in it.
     var form = overlayEl;
     _ifUsesAllowed(targetEl, uses, function() { if (overlayEl === form) doInsert(targetEl, snip, note, true); }, function() {});
@@ -3267,6 +3336,13 @@ function doInsert(targetEl, snip, checked, allowed) {
     );
   }
 
+  // A prompt goes in as one without blanks does: at once, with no card after it.
+  function insertPrompt() {
+    insertText(targetEl, text);
+    logPromptUse(snip.prompt, _promptHasBrain(snip.prompt) && SBMemoryPack.brainWentIn(snip.prompt.body, text));
+  }
+  var insertOverTrigger = snip.prompt ? insertPrompt : insertSyncCE;
+
   if (isCE && overlayTriggerLen > 0) {
     // CE field overlay: the trigger was never actually deleted (deleteChars only
     // set a selection at match time, which this overlay's focus then wiped).
@@ -3280,9 +3356,9 @@ function doInsert(targetEl, snip, checked, allowed) {
     // found nothing and the trigger stayed in the field. deleteChars remains the
     // fallback for editors whose DOM offsets we could not read.
     if (_ceRestoreTriggerRange(targetEl, overlayCaretCO, overlayTriggerLen)) {
-      insertSyncCE();
+      insertOverTrigger();
     } else {
-      deleteChars(targetEl, overlayTriggerLen, insertSyncCE);
+      deleteChars(targetEl, overlayTriggerLen, insertOverTrigger);
     }
   } else if (isCE) {
     // The form also takes focus when opened from the picker or context menu.
@@ -3290,7 +3366,9 @@ function doInsert(targetEl, snip, checked, allowed) {
     if (overlaySelectionStartCO >= 0) {
       _ceRestoreTriggerRange(targetEl, overlayCaretCO, overlayCaretCO - overlaySelectionStartCO);
     }
-    insertSyncCE();
+    insertOverTrigger();
+  } else if (snip.prompt) {
+    insertPrompt();
   } else {
     // Textarea/input: the trigger was already stripped before the overlay opened.
     // Defer insertion to confirm so Undo can simply skip it — identical to the
@@ -3309,7 +3387,10 @@ function closeOverlay() {
   if (overlayEl) { overlayEl.remove(); overlayEl = null; }
   var bd = document.getElementById('sb-bd');
   if (bd) bd.remove();
-  if (overlayDone) { overlayDone(); overlayDone = null; }
+  // Cleared first: what comes next may open another form.
+  var done = overlayDone;
+  overlayDone = null;
+  if (done) done();
 }
 
 function removeOverlay() { closeOverlay(); }
@@ -4297,7 +4378,8 @@ function _pickerLook(item, q) {
     // The note on when to use it comes first: a match there is shown as that
     // line under the row, before any piece of the body.
     if (item.usage_description) text.push(item.usage_description);
-    text.push(item.body || '');
+    // A prompt's blanks and Brain read by name, as the menu shows them.
+    text.push(triggerPickerMode === 'prompt' ? SBMemoryPack.labelPrompt(item.body || '') : item.body || '');
     if (bodies && typeof bodies === 'object') {
       for (lang in bodies) { if (typeof bodies[lang] === 'string') text.push(bodies[lang]); }
     }
@@ -4560,7 +4642,7 @@ function selectTriggerItem(idx) {
   // The folded "Built-in prompts" row inserts nothing: it opens, menu open.
   if (item._fold) { _openBuiltIns(idx); return; }
   // A prompt whose Brain is still on its way waits, menu open (_holdPromptPick).
-  if (triggerPickerMode === 'prompt' && _promptHasBrain(item) && !_promptBrainCached(item.body || '')) {
+  if (triggerPickerMode === 'prompt' && _promptHasBrain(item) && !_promptBrainsReady(item)) {
     _holdPromptPick(item);
     return;
   }
@@ -4660,6 +4742,9 @@ function _insertPicked(item, el, mode, dLen) {
       } else {
         showOverlay(el, item, dLen, function() { processing = false; });
       }
+    } else if (_promptAsks(item)) {
+      processing = true;
+      showOverlay(el, _promptSnip(item), dLen, function() { processing = false; });
     } else {
       _promptText(item, function(text) {
         insertText(el, text);
@@ -5434,6 +5519,20 @@ function sbMemoryPreferredLangs(preferred) {
     recordUses: function(kinds) {
       try { chrome.runtime.sendMessage({ type: 'token_uses', kinds: kinds }); }
       catch(e) { /* extension context lost during reload, silent */ }
+    },
+    // A ticked prompt with blanks is filled in before the block goes in. `cb`
+    // gets the finished text, or null when the person closed the form.
+    asksFor: function(text) { return _promptAsks({ body: text }); },
+    fillPrompt: function(el, prompt, cb) {
+      var filled = null;
+      showOverlay(el, {
+        title: prompt.name,
+        body: prompt.text,
+        prompt: { body: prompt.text },
+        insertLabel: prompt.more ? 'Next' : '',
+        finish: function(text) { return SBMemoryPack.putBrains(text, prompt.brains); },
+        onFilled: function(text) { filled = text; }
+      }, 0, function() { cb(filled); });
     },
     preferredLangs: function() { return sbMemoryPreferredLangs(defaultLang); },
     insertText: sbMemorySetComposer,

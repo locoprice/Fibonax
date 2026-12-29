@@ -30,7 +30,7 @@ const mod = { exports: {} as TokenUse };
 new Function('module', 'exports', readFileSync(resolve(__dirname, '../../../extension/shared/token-use.js'), 'utf8'))(mod, mod.exports);
 const uses = mod.exports;
 
-const FREE: Record<Kind, number> = { snippet: 15, prompt: 10, brain: 5 };
+const FREE: Record<Kind, number> = { snippet: 20, prompt: 15, brain: 10 };
 const JAN_2 = new Date(2027, 0, 2, 12).getTime();
 const DEC_30 = new Date(2026, 11, 30, 12).getTime();
 const STARTS = '2026-12-31T23:00:00+00:00';
@@ -91,12 +91,12 @@ describe('counting uses', () => {
   it('spends the free uses first, then one FiboToken per use, then stops', async () => {
     const w = world(2);
     await w.counter.sync();
-    for (let i = 0; i < 17; i += 1) {
+    for (let i = 0; i < FREE.snippet + 2; i += 1) {
       expect(w.may('snippet').ok).toBe(true);
       await w.counter.record(['snippet']);
     }
-    expect([w.paid('free'), w.paid('token'), w.server.balance]).toEqual([15, 2, 0]);
-    expect(w.may('snippet')).toEqual({ ok: false, kind: 'snippet', free: 15, balance: 0, needed: 1 });
+    expect([w.paid('free'), w.paid('token'), w.server.balance]).toEqual([FREE.snippet, 2, 0]);
+    expect(w.may('snippet')).toEqual({ ok: false, kind: 'snippet', free: FREE.snippet, balance: 0, needed: 1 });
     // The other two have free uses of their own.
     expect(w.may('prompt').ok).toBe(true);
     expect(w.may('brain').ok).toBe(true);
@@ -105,7 +105,7 @@ describe('counting uses', () => {
   it('counts a prompt that carries a Brain as one of each', async () => {
     const w = world();
     await w.counter.sync();
-    for (let i = 0; i < 5; i += 1) await w.counter.record(['prompt', 'brain']);
+    for (let i = 0; i < FREE.brain; i += 1) await w.counter.record(['prompt', 'brain']);
     expect(w.may('prompt', 'brain')).toMatchObject({ ok: false, kind: 'brain' });
     expect(w.may('prompt').ok).toBe(true);
   });
@@ -113,12 +113,12 @@ describe('counting uses', () => {
   it('gives the free uses back on the next day without asking the server', async () => {
     const w = world();
     await w.counter.sync();
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     expect(w.may('snippet').ok).toBe(false);
     vi.setSystemTime(JAN_2 + 24 * 60 * 60 * 1000);
     expect(w.may('snippet').ok).toBe(true);
     await w.counter.record(['snippet']);
-    expect(w.paid('free')).toBe(16);
+    expect(w.paid('free')).toBe(FREE.snippet + 1);
   });
 
   it('counts nothing before January 1 and starts by itself', async () => {
@@ -128,7 +128,7 @@ describe('counting uses', () => {
     for (let i = 0; i < 40; i += 1) await w.counter.record(['snippet']);
     expect([w.may('snippet').ok, w.server.calls.length, w.state().queue.length]).toEqual([true, 0, 0]);
     vi.setSystemTime(JAN_2);
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     expect(w.may('snippet').ok).toBe(false);
   });
 
@@ -139,14 +139,14 @@ describe('counting uses', () => {
     for (let i = 0; i < 30; i += 1) await w.counter.record(['snippet']);
     expect([w.may('snippet').ok, w.server.spent.size]).toEqual([true, 0]);
     w.server.pro = false;
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     expect(w.may('snippet').ok).toBe(false);
   });
 
   it('never blocks a use without a connection, and counts it later on its own day', async () => {
     const w = world(1);
     await w.counter.sync();
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     w.device.online = false;
     for (let i = 0; i < 3; i += 1) {
       expect(w.may('snippet').ok).toBe(true);
@@ -184,7 +184,7 @@ describe('counting uses', () => {
     const w = world();
     await w.counter.sync();
     w.server.down = true;
-    for (let i = 0; i < 5; i += 1) await w.counter.record(['brain']);
+    for (let i = 0; i < FREE.brain; i += 1) await w.counter.record(['brain']);
     expect(w.may('brain').ok).toBe(false);
   });
 
@@ -192,15 +192,15 @@ describe('counting uses', () => {
     const w = world();
     await w.counter.sync();
     w.server.down = true;
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     w.server.down = false;
     w.device.user = 'u2';
     expect(w.may('snippet').ok).toBe(true);
     await w.counter.sync();
-    expect([w.server.spent.size, w.state().queue.length]).toEqual([0, 15]);
+    expect([w.server.spent.size, w.state().queue.length]).toEqual([0, FREE.snippet]);
     w.device.user = 'u1';
     await w.counter.sync();
-    expect(w.paid('free')).toBe(15);
+    expect(w.paid('free')).toBe(FREE.snippet);
   });
 
   it('lets go of a use the server will never take, and of one older than a week', async () => {
@@ -223,7 +223,7 @@ describe('asking before a use', () => {
   async function usedUp() {
     const w = world();
     await w.counter.sync();
-    for (let i = 0; i < 15; i += 1) await w.counter.record(['snippet']);
+    for (let i = 0; i < FREE.snippet; i += 1) await w.counter.record(['snippet']);
     return w;
   }
   const ask = (w: ReturnType<typeof world>) =>
@@ -251,22 +251,22 @@ describe('asking before a use', () => {
     expect(await ask(w)).toBe('late');
   });
 
-  it('uses the same plain words everywhere, and the phone sends no one to a page it cannot open', () => {
-    const blocked = { ok: false, kind: 'brain' as const, free: 5, balance: 0, needed: 1 };
+  it('uses the same plain words everywhere, including on the phone where My Account offers Get Pro', () => {
+    const blocked = { ok: false, kind: 'brain' as const, free: FREE.brain, balance: 0, needed: 1 };
     expect(uses.notice(blocked)).toEqual({
       title: 'Today’s free Brains are used up',
-      text: 'You have used your 5 free Brains for today, and you have no FiboTokens left. Your free uses come back tomorrow. To keep going now, buy FiboTokens or get Pro, which has no limit.',
+      text: 'You have used your 10 free Brains for today, and you have no FiboTokens left. Your free uses come back tomorrow. To keep going now, buy FiboTokens or get Pro, which has no limit.',
       buy: 'Buy FiboTokens',
       pro: 'Get Pro',
     });
-    expect(uses.notice(blocked, true).pro).toBe('Not now');
+    expect(uses.notice(blocked, true).pro).toBe('Get Pro');
     expect(uses.notice({ ...blocked, balance: 1, needed: 3 }).title).toBe('Not enough FiboTokens');
   });
 });
 
 describe('the free uses left', () => {
   it('reads the same on the phone and the dashboard', () => {
-    const row = (left: number) => ({ free: 15, left });
+    const row = (left: number) => ({ free: FREE.snippet, left });
     const raw = { counting: true, pro: false, balance: 0, snippets: row(12), prompts: row(1), brains: row(0) };
     expect(uses.leftLine(raw)).toBe('Free uses left today: 12 snippets, 1 prompt, 0 Brains.');
     for (const data of [raw, { ...raw, pro: true }, { ...raw, counting: false }]) {

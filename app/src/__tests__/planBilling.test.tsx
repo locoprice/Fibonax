@@ -67,6 +67,7 @@ describe('the page Stripe returns to', () => {
 
   it('says what each server answer means in plain words', () => {
     expect(billingErrorMessage('already_subscribed')).toBe(BILLING_TEXT.alreadySubscribed);
+    expect(billingErrorMessage('payment_past_due')).toBe(BILLING_TEXT.paymentPastDue);
     expect(billingErrorMessage('payments_unavailable')).toBe(BILLING_TEXT.unavailable);
     expect(billingErrorMessage('no_customer')).toBe(BILLING_TEXT.noCustomer);
     expect(billingErrorMessage('stripe_failed')).toBe(BILLING_TEXT.failed);
@@ -83,12 +84,19 @@ describe('the panel', () => {
     if (!BILLING_OPEN) expect(html).toMatch(/<button[^>]*disabled[^>]*>Upgrade is coming soon/);
   });
 
-  it('shows Pro with its end date, and no Upgrade', () => {
+  it('shows Pro with its end date, Manage billing, and no Upgrade', () => {
     const html = render({ plan: 'pro', pro_until: '2099-03-13T00:00:00Z', stripe_customer_id: 'cus_1' });
     expect(html).toContain('Pro');
     expect(html).toContain('13 March 2099');
+    expect(html).toContain(BILLING_TEXT.manage);
     expect(html).not.toContain(BILLING_TEXT.upgradeSoon);
     expect(html).not.toContain(BILLING_TEXT.upgrade);
+  });
+
+  it('hides Manage billing for Pro accounts without a Stripe customer id', () => {
+    const html = render({ plan: 'pro', pro_until: '2099-03-13T00:00:00Z' });
+    expect(html).toContain('Pro');
+    expect(html).not.toContain(BILLING_TEXT.manage);
   });
 
   it('says a lapsed plan ended, and offers to upgrade again', () => {

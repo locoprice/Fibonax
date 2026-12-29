@@ -361,6 +361,174 @@
     });
   }
 
+  /** The Brain tokens of a prompt as written, once each: what a surface asks for one by one. */
+  function brainTokens(text) {
+    var out = [];
+    var found = String(text == null ? '' : text).match(BRAIN_TOKEN_RE) || [];
+    for (var i = 0; i < found.length; i++) if (out.indexOf(found[i]) === -1) out.push(found[i]);
+    return out;
+  }
+
+  /**
+   * A prompt whose blanks were just filled in, with each Brain token swapped
+   * for its finished text from `byToken` (what resolvePromptBrains made of the
+   * token alone). The Brain goes in last, so nothing in a Brain's own items is
+   * ever taken for a blank. A token with no text yet stays as it is.
+   */
+  function putBrains(text, byToken) {
+    return String(text == null ? '' : text).replace(BRAIN_TOKEN_RE, function (token) {
+      return Object.prototype.hasOwnProperty.call(byToken, token) ? byToken[token] : token;
+    });
+  }
+
+  // ── A BLANK INSIDE A PROMPT ───────────────────────────────────────────────
+  //
+  // A prompt can hold blanks, filled in each time it is used. A blank is the
+  // snippet editor's own field, written the same way:
+  //
+  //   {formtext: name=TOPIC}    {formmenu: friendly,formal; name=TONE}
+  //   {formdate: name=DAY}      {TOPIC} repeats one already asked for
+  //
+  // Any of them may carry `label=`, the author's own words for it when the name
+  // cannot hold them.
+  //
+  // The form that asks for them is promptForm in shared/fill-form.js, drawn by
+  // the same surfaces that fill a snippet. What is here serves every place that
+  // shows or hands out a prompt WITHOUT a form (a card, a search result, the
+  // history, an AI app): none of them may ever show the code.
+  //
+  // Only these tokens count. A prompt is full of braces that mean something
+  // else (JSON, code, {{...}}), so every other brace is text and stays as it is.
+  //
+  // MIRRORED in app/src/lib/promptBlanks.ts, which the dashboard needs while it
+  // draws; app/src/__tests__/promptBlanks.test.ts holds the two together, and
+  // scripts/check-prompt-form.js holds the names read here to the engine's.
+  var BLANK_TOKEN_RE = /\{\s*form(text|date|menu):([^{}]*)\}/gi;
+  var BLANK_REPEAT_RE = /\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g;
+  // What opens a menu's named setting; any other piece of it is choices.
+  var BLANK_MENU_SETTING_RE = /^\s*(?:name|label|default|multiple|cols|link|print|other)\s*=/i;
+
+  /** MEETING_DAY as a person reads it: "Meeting day". */
+  function blankTitle(name) {
+    var words = String(name).replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  /** One token as { name, title, choices }, or null when it asks for nothing. */
+  function readBlank(kind, settings) {
+    var menu = kind.toLowerCase() === 'menu';
+    var name = '', label = '', choices = [];
+    settings.split(';').forEach(function (piece) {
+      if (menu && !BLANK_MENU_SETTING_RE.test(piece)) {
+        piece.split(',').forEach(function (choice) {
+          var c = choice.trim();
+          if (c && choices.indexOf(c) === -1) choices.push(c);
+        });
+        return;
+      }
+      var set = /^\s*(name|label)\s*=\s*([\s\S]*?)\s*$/i.exec(piece);
+      if (!set) return;
+      if (set[1].toLowerCase() === 'label') label = label || set[2];
+      else name = name || (/^[A-Za-z_][A-Za-z0-9_]*/.exec(set[2]) || [''])[0];
+    });
+    if (!name && !(menu && choices.length)) return null;
+    return { name: name, title: label || (name ? blankTitle(name) : 'Choice'), choices: choices };
+  }
+
+  /** The blanks a prompt asks for, once each, in order: [{ name, title, choices }]. */
+  function promptBlanks(text) {
+    var out = [];
+    String(text == null ? '' : text).replace(BLANK_TOKEN_RE, function (token, kind, settings) {
+      var blank = readBlank(kind, settings);
+      if (blank && !(blank.name && out.some(function (b) { return b.name === blank.name; }))) out.push(blank);
+      return token;
+    });
+    return out;
+  }
+
+  /**
+   * The prompt with each blank as words in square brackets: [Topic]. With
+   * `choices`, a menu names what can be picked, [Tone: friendly or formal], for
+   * a reader that has to choose without a form.
+   */
+  function labelBlanks(text, choices) {
+    var titles = {};
+    promptBlanks(text).forEach(function (blank) { if (blank.name) titles[blank.name] = blank.title; });
+    return String(text == null ? '' : text)
+      .replace(BLANK_TOKEN_RE, function (token, kind, settings) {
+        var blank = readBlank(kind, settings);
+        if (!blank) return token;
+        return '[' + blank.title + (choices && blank.choices.length ? ': ' + blank.choices.join(' or ') : '') + ']';
+      })
+      .replace(BLANK_REPEAT_RE, function (token, name) {
+        return Object.prototype.hasOwnProperty.call(titles, name) ? '[' + titles[name] + ']' : token;
+      });
+  }
+
+  /**
+   * A text cut into its words and the pieces typing must not break: { text }
+   * for the words, { raw, title } for a blank or a Brain, in order. `whole` is
+   * the prompt the text is one part of, because a part can repeat a blank that
+   * another part asks for. Every other brace stays in the words.
+   */
+  function promptPieces(text, whole) {
+    var src = String(text == null ? '' : text);
+    var titles = {}, out = [], at = 0;
+    promptBlanks(whole === undefined ? src : whole).forEach(function (blank) { if (blank.name) titles[blank.name] = blank.title; });
+    src.replace(/\{[^{}]*\}/g, function (raw, start) {
+      var repeat = /^\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}$/.exec(raw);
+      var blank = promptBlanks(raw)[0];
+      var title = blank ? blank.title
+        : repeat && Object.prototype.hasOwnProperty.call(titles, repeat[1]) ? titles[repeat[1]]
+        : promptBrainRefs(raw).length ? labelBrainTokens(raw) : '';
+      if (!title) return raw;
+      if (start > at) out.push({ text: src.slice(at, start) });
+      out.push({ raw: raw, title: title });
+      at = start + raw.length;
+      return raw;
+    });
+    if (at < src.length) out.push({ text: src.slice(at) });
+    return out;
+  }
+
+  /**
+   * The parts of a prompt after an edit, with every blank still standing
+   * somewhere still asked for: when the place that held its settings is gone,
+   * the first of its other places takes them over, rather than staying behind
+   * as a bare word in braces.
+   */
+  function keepBlanks(before, after) {
+    var asked = {}, texts = after.slice();
+    function has(name) { return Object.prototype.hasOwnProperty.call(asked, name); }
+    promptBlanks(after.join('\n')).forEach(function (blank) { asked[blank.name] = true; });
+    (before.join('\n').match(BLANK_TOKEN_RE) || []).forEach(function (raw) {
+      var blank = promptBlanks(raw)[0];
+      if (!blank || !blank.name || has(blank.name)) return;
+      asked[blank.name] = true;
+      var given = false;
+      texts = texts.map(function (text) {
+        return text.replace(BLANK_REPEAT_RE, function (token, name) {
+          if (given || name !== blank.name) return token;
+          given = true;
+          return raw;
+        });
+      });
+    });
+    return texts;
+  }
+
+  // A blank or a Brain cut in half, at the end of an excerpt.
+  var CUT_TOKEN_RE = /\{\s*(?:fo?r?|form[a-z]*|br?a?i?|brain)(?::[^{}]*)?$/i;
+
+  /**
+   * The prompt as a list, a card or a search result reads: no code, blanks and
+   * Brains by name. A first line the database cut short can end inside one,
+   * which then reads as the cut it is.
+   */
+  function labelPrompt(text) {
+    return labelBlanks(labelBrainTokens(text)).replace(CUT_TOKEN_RE, '\u2026');
+  }
+
   /**
    * A knowledge_search row folded into a ContextCandidate.
    *
@@ -381,7 +549,7 @@
       id: row.source_id,
       kind: row.kind,
       name: row.title,
-      summary: row.summary || '',
+      summary: row.kind === 'prompt' ? labelPrompt(row.summary) : row.summary || '',
       body: '',
       tokens: typeof row.tokens === 'number' ? row.tokens : 0,
       pinned: false,
@@ -741,6 +909,13 @@
     promptBrainGaps: promptBrainGaps,
     brainGapNote: brainGapNote,
     labelBrainTokens: labelBrainTokens,
+    brainTokens: brainTokens,
+    putBrains: putBrains,
+    promptBlanks: promptBlanks,
+    labelBlanks: labelBlanks,
+    labelPrompt: labelPrompt,
+    promptPieces: promptPieces,
+    keepBlanks: keepBlanks,
     candidateFromSearchRow: candidateFromSearchRow,
     shardFromRow: shardFromRow,
     stepFromRow: stepFromRow

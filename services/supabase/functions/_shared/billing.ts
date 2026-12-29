@@ -40,6 +40,9 @@ export type PlanId = keyof typeof PLANS;
 /** Subscription states that still bill or may still bill: these are cancelled when an account is deleted. */
 export const LIVE_SUBSCRIPTION_STATUSES: readonly string[] = ['active', 'trialing', 'past_due', 'unpaid', 'paused'];
 
+/** Subscription states where a renewal payment failed and needs the customer portal to recover. */
+export const PAST_DUE_SUBSCRIPTION_STATUSES: readonly string[] = ['past_due', 'unpaid'];
+
 /** Where Stripe sends the person back to. The dashboard opens Settings on the Plan & billing tab. */
 export const RETURN_PAGES = {
   settings: 'https://app.fibonax.com/settings?tab=billing',
@@ -211,6 +214,54 @@ export function invoiceSubscription(invoice: unknown): { subscription: string | 
     subscription: idOf(details?.subscription),
     userId: metadataUserId(details?.metadata),
   };
+}
+
+/**
+ * Validates that a paid Stripe session genuinely paid for one unit of `plan`
+ * (either the standard or Founding Member price). Allows amount_total <=
+ * unit_amount so tax-inclusive EU B2B reverse charge (where VAT is removed at
+ * payment time) is accepted while zero-paid or mismatched sessions fail loudly.
+ */
+export function validatePaidPackSession(
+  session: unknown,
+  plan: unknown,
+): { ok: true } | { ok: false; reason: string } {
+  if (!isPlanId(plan) || PLANS[plan].kind !== 'pack') {
+    return { ok: false, reason: 'invalid_plan' };
+  }
+  const s = obj(session);
+  if (!s) return { ok: false, reason: 'unreadable_session' };
+  if (str(s.currency)?.toLowerCase() !== 'eur') {
+    return { ok: false, reason: 'currency_mismatch' };
+  }
+  const items = obj(s.line_items)?.data;
+  if (!Array.isArray(items) || items.length !== 1) {
+    return { ok: false, reason: 'line_items_mismatch' };
+  }
+  const item = obj(items[0]);
+  if (!item || Number(item.quantity) !== 1) {
+    return { ok: false, reason: 'quantity_mismatch' };
+  }
+  const price = obj(item.price);
+  const lookupKey = str(price?.lookup_key);
+  const allowedKeys = [priceLookupKey(plan, false), priceLookupKey(plan, true)];
+  if (!lookupKey || !allowedKeys.includes(lookupKey)) {
+    return { ok: false, reason: 'lookup_key_mismatch' };
+  }
+  const unitAmount = typeof price?.unit_amount === 'number' ? price.unit_amount : NaN;
+  if (!Number.isFinite(unitAmount) || !packAmountsCents(plan).includes(unitAmount)) {
+    return { ok: false, reason: 'unit_amount_mismatch' };
+  }
+  const total = typeof s.amount_total === 'number' ? s.amount_total : NaN;
+  if (!Number.isFinite(total) || total <= 0 || total > unitAmount) {
+    return { ok: false, reason: 'amount_mismatch' };
+  }
+  return { ok: true };
+}
+
+/** The invoice id associated with a Stripe charge object, if present. */
+export function chargeInvoiceId(charge: unknown): string | null {
+  return idOf(obj(charge)?.invoice);
 }
 
 /**

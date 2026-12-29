@@ -1,7 +1,7 @@
 ---
 title: "Write a prompt"
 sidebarTitle: "Write a prompt"
-description: "Say what the AI should do, add the detail it needs, give the prompt a shortcut, and choose how the AI works with you."
+description: "Say what the AI should do, leave blanks for what changes each time, add the detail the AI needs, and give the prompt a shortcut."
 ---
 
 On the Prompts page, click **New prompt**. The editor opens on the right. To change a prompt later, click its card.
@@ -16,6 +16,40 @@ Two buttons at the top help you start:
 - **Name**: how the prompt appears in lists and menus. Names are in capital letters: whatever you type or paste turns into capitals.
 - **Usage description**: off at first. Switch it on to write a short note, up to 200 characters, on when to use the prompt, for example "Use when a customer is upset and the answer needs to stay calm and clear". The note shows on the prompt's card, in its preview, in the extension popup, in the `"""` menu and on your phone, and the search finds it. Switch it off to remove the note.
 - **What should the AI do?**: the task, in a sentence or two. Start with an action, like "Write", "Summarise" or "Check". This is the one part every prompt has.
+
+## Blanks to fill in
+
+A blank is a detail that changes each time, such as a topic, a tone or a deadline. Write the prompt once with its blanks, and Fibonax asks for them every time you use it. One prompt then covers many cases, and there is no text to hunt for and replace.
+
+To add one:
+
+1. Click in the text where the blank goes. This works in the task and in any part you added.
+2. Under **Blanks to fill in**, click **Text**, **Choice**, **Number** or **Date**.
+3. Say what it should ask for, for example **Topic**. These words sit above its box when you use the prompt.
+4. Click **Add blank**.
+
+The blank shows in the text as a blue piece with its name. You can type around it, but not inside it.
+
+| Kind | What you do when you use the prompt |
+|---|---|
+| **Text** | Type the words. Switch on **Long text** for a taller box. **Starts with** puts words in the box that you can keep or change. |
+| **Choice** | Pick from the list you wrote, one choice on each line. The first one is picked to start with. **Pick more than one** and **Allow another answer** are switches. |
+| **Number** | Type a number. It can read as a plain number, as money or as a percent. |
+| **Date** | Pick a day. The box opens on today. **How it reads** sets the format. |
+
+Already have a prompt with notes such as `[topic]` in it? Select the note, then click a kind: the blank takes its name and its place.
+
+### Change or remove a blank
+
+Every blank in the prompt is listed under **Blanks to fill in**.
+
+- The **pencil** changes it. **Save** updates it everywhere it is in the prompt.
+- The **bin** takes it out of the whole prompt.
+- **Undo** shows under the list after each change.
+
+To ask once and use the answer in several places, add a blank with the same name again and click **Use the same answer here too**. The list then says **in 2 places**.
+
+See [Fill in a prompt](/prompts/overview#fill-in-a-prompt) for what happens when you use it.
 
 ## Add more detail
 
@@ -46,13 +80,41 @@ The [quality score](/prompts/quality-score) counts a Brain as background given.
 
 On by default. The AI asks you clarifying questions before it does the task: one at a time, no more than five, and it asks you to confirm before it gives the final result. Switch it off to skip the questions.
 
-This setting is saved with the prompt.
+To choose what it asks, use **Your own questions** under the switch:
+
+1. Click **+** and type your question. Press Enter, or click **+** again, to add another.
+2. Click a question to change it, or the **✕** beside it to remove it.
+3. Save the prompt.
+
+The AI asks your questions first, in the order you wrote them. It can then ask up to five of its own. With the switch off, your questions stay with the prompt but the AI does not see them.
+
+This setting and your questions are saved with the prompt.
 
 ## Interactive Steps
 
-Off by default. The AI first lists the steps it plans to take, then works one step at a time and waits for your answer before the next.
+Off by default. Switch it on and the AI first lists the steps it plans to take, then works one step at a time and waits for your answer before the next.
 
-This setting isn't saved with the prompt. It applies to every prompt you copy, and is kept per browser: the dashboard and the phone page share it in the same browser. The Chrome extension has its own **Interactive Steps** switch in the popup's Prompts tab, for prompts you copy or insert with the extension.
+To choose the steps, use **Your own steps** under the switch:
+
+1. Click **+** and type what the AI should do first. Press Enter, or click **+** again, to add the next step. While the list is empty, you can also start from an example: **Write**, **Decide** or **Plan**.
+2. Under each step, choose what happens when it is done:
+
+| Choice | What the AI does |
+|---|---|
+| **Then wait for me** | Shows the result and waits for your answer. |
+| **Then let me pick from 3 versions** | Gives you three versions of that step and waits for you to choose. |
+| **Then keep going** | Goes straight on to the next step. |
+
+3. Use the arrow to move a step up, or the **✕** to remove it.
+4. Save the prompt.
+
+The line under **Your own steps** tells you how many times the AI will stop for you. With the switch off, your steps stay with the prompt but the AI does not see them.
+
+The switch and your steps are saved with the prompt, so they work wherever you use it: the dashboard, the Chrome extension and your phone.
+
+### Use it on every prompt
+
+Click **Turn on for all prompts** under the switch. Every prompt you copy then starts with the step-by-step instructions, and a prompt with its own Interactive Steps keeps its own. This choice is kept per browser: the dashboard and the phone page share it in the same browser. The Chrome extension has its own **Interactive Steps** switch in the popup's Prompts tab, for prompts you copy or insert with the extension.
 
 ## Temperature
 
@@ -91,4 +153,4 @@ While you write, Fibonax may suggest an intent and a strategy here. Click **Use 
 
 ## Save and history
 
-Click **Create prompt**, or **Save changes** on a prompt you're editing. On a new prompt, **Preview** shows the full text before you save. Every save is kept: click **History** (the clock button on a narrower screen) to see earlier versions and restore one.
+Click **Create prompt**, or **Save changes** on a prompt you're editing. On a new prompt, **Preview** shows the full text before you save, and you can try its blanks there. Every save is kept: click **History** (the clock button on a narrower screen) to see earlier versions and restore one.

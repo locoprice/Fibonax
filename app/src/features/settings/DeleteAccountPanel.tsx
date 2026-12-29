@@ -103,6 +103,10 @@ export function DeleteAccountPanel() {
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
             <li>Your personal snippets, prompts, folders and Brains are deleted.</li>
             <li>What you added to a team stays with the team. A team admin takes it over.</li>
+            <li>
+              Any running Pro plan is cancelled and any FiboTokens left in your account are
+              permanently deleted.
+            </li>
           </ul>
 
           {loading ? (

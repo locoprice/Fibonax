@@ -141,7 +141,7 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 }
 .item:hover{background:var(--sb-bg-alt)}
 .item.sel{background:var(--sb-bg-alt);box-shadow:inset 2px 0 0 var(--sb-azure)}
-.item.open{background:var(--sb-bg-alt);border-bottom-color:transparent}
+.item.open,.p-item.open{background:var(--sb-bg-alt);border-bottom-color:transparent}
 .item:focus-visible{outline:2px solid var(--sb-azure);outline-offset:-2px}
 .i-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .i-r1{display:flex;align-items:center;gap:8px;min-width:0}
@@ -154,13 +154,17 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 .isc-pfx{opacity:.45;font-weight:400}
 .isc.ok{color:var(--sb-ok);background:var(--sb-ok-bg)}
 .i-r2{display:flex;align-items:center;gap:6px}
-/* The note on when to use a snippet or a prompt: one quiet line under the name. */
-/* The note on when to use a snippet or a prompt: in italics on the right of the
-   name, on the same line, cut with an ellipsis (the full note is its tooltip and
-   sits in the snippet's detail). The name keeps priority when space is short. */
+/* The note on when to use a snippet or a prompt: its first words in italics on
+   the right of the name, then an "i" whose tooltip holds the whole note (which
+   also sits in the snippet's detail). The name keeps priority when space is short. */
 .iname,.p-head .p-name{flex:0 1 auto;min-width:0}
-.i-desc,.p-desc{flex:1 1 0;min-width:48px;font-size:var(--sb-fs-12);font-style:italic;font-weight:400;color:var(--sb-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.p-head{display:flex;align-items:baseline;gap:8px;min-width:0;margin-bottom:3px}
+.r-note{flex:0 9999 auto;min-width:72px;display:inline-flex;align-items:center}
+.r-note-txt{min-width:0;font-size:var(--sb-fs-12);font-style:italic;font-weight:400;color:var(--sb-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-info{flex-shrink:0;width:24px;height:24px;margin:-4px 0;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;border-radius:var(--sb-r-pill);color:var(--sb-ink-muted);cursor:help;transition:color var(--sb-dur-fast)}
+.r-info:hover{color:var(--sb-azure)}
+.r-info:focus-visible{outline:2px solid var(--sb-azure);outline-offset:-2px}
+.r-info svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.p-head{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:3px}
 .p-head .p-name{margin-bottom:0}
 .d-usage{margin:0 0 8px;padding:6px 10px;border-radius:var(--sb-r-sm);background:var(--sb-bg-alt);border:1px solid var(--sb-line);font-size:var(--sb-fs-12);line-height:1.4;color:var(--sb-ink-muted);overflow-wrap:anywhere}
 .d-usage b{color:var(--sb-ink);font-weight:600}
@@ -173,6 +177,9 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
 /* Pushed to the row's trailing edge, under the shortcut chip (which right-aligns
    the same way) — mirrors the dashboard, where Usage is a right-aligned column. */
 .i-uses{font-size:var(--sb-fs-12);color:var(--sb-ink-muted);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+/* The trophy leads the count it was won with, and takes over the push right. */
+.i-r2 .sb-stat{margin-left:auto}
+.i-r2 .sb-stat + .i-uses{margin-left:0}
 /* The count carries the weight; the unit stays muted, so a column of these reads
    as numbers with a label rather than as sentences. */
 .i-usen{font-weight:600;color:var(--sb-ink)}
@@ -795,6 +802,16 @@ body .sbcp{--cp-top:55px;--cp-h:440px}
        only, like the phone's Brains page; Brains are managed in the dashboard.
        renderBrains() in popup.js writes both parts. -->
   <div class="p-main" id="brain-main">
+    <!-- SAVE THIS PAGE: only when the active tab is a page Fibonax can read. An
+         AI chat gets the Save this chat card above instead. -->
+    <div class="cap-card" id="page-card" style="display:none">
+      <div class="cap-row">
+        <span class="cap-title">Save this page</span>
+        <span class="cap-meta" id="page-meta" style="flex:1"></span>
+        <button class="cap-btn" id="page-save" type="button" aria-label="Save this page to a Brain">Save</button>
+      </div>
+      <div class="cap-note" id="page-note" role="status"></div>
+    </div>
     <div class="b-head" id="brain-head" hidden></div>
     <div class="p-list" id="blist" aria-busy="false"></div>
   </div>

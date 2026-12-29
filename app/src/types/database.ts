@@ -233,12 +233,34 @@ export interface PromptBrainRef {
   name: string;
 }
 
+/** What the AI does once a step is done: wait for an answer, offer 3 versions, or carry on. */
+export type PromptStepThen = 'wait' | 'choose' | 'go';
+
+export interface PromptStep {
+  text: string;
+  then: PromptStepThen;
+}
+
+/** A prompt's own Interactive Steps. An empty list leaves the plan to the AI. */
+export interface PromptSteps {
+  on: boolean;
+  list: PromptStep[];
+}
+
 export interface PromptBlock {
   type: PromptBlockType;
   content: string;
   enabled: boolean;
   /** Only on the Context block: the Brain whose items go in where the block's token sits. */
   brain?: PromptBrainRef | null;
+  /**
+   * Only on the Objective block: the person's own questions for "Ask me
+   * questions first", in order (lib/promptQuestions.ts). They stay here while
+   * the switch is off.
+   */
+  questions?: string[];
+  /** Only on the Objective block: this prompt's Interactive Steps (lib/interactiveSteps.ts). */
+  steps?: PromptSteps;
 }
 
 export interface Prompt extends ReviewFields {

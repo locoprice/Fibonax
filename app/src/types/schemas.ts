@@ -55,6 +55,15 @@ const promptBlockSchema = z.object({
   // The Brain the Context block carries (lib/promptBrain.ts). Optional and
   // nullable: a block saved before v3.104.0 has no key at all.
   brain: promptBrainRefSchema.nullable().optional(),
+  // The person's own questions on the Objective block (lib/promptQuestions.ts).
+  questions: z.array(z.string()).optional(),
+  // This prompt's Interactive Steps on the Objective block (lib/interactiveSteps.ts).
+  steps: z
+    .object({
+      on: z.boolean(),
+      list: z.array(z.object({ text: z.string(), then: z.enum(['wait', 'choose', 'go']) })),
+    })
+    .optional(),
 });
 
 export const promptSchema = z.object({

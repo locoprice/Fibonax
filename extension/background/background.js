@@ -447,14 +447,28 @@ function promptTexts(texts, plain) {
  * plain, without the block's own markers: the panel wraps what it inserts in
  * that block already. A finished prompt is counted again: the search counted
  * the token, not the Brain, and the panel budgets on this number.
+ *
+ * A prompt with blanks is filled in by the panel first, so it also comes back
+ * as written, with the text of each Brain reference beside it, for the Brain
+ * to go in after the answers (SBMemoryPack.putBrains).
  */
 function withPromptBrains(rows) {
   var list = rows || [];
   var prompts = list.filter(function(row) { return row.kind === 'prompt'; });
   if (!prompts.length) return Promise.resolve(list);
   var written = prompts.map(function(row) { return row.body; });
-  return promptTexts(written, true).then(function(done) {
+  var refs = [];
+  written.forEach(function(text) {
+    if (SBMemoryPack.promptBlanks(text).length) refs = refs.concat(SBMemoryPack.brainTokens(text));
+  });
+  return promptTexts(written.concat(refs), true).then(function(done) {
+    var brains = {};
+    refs.forEach(function(ref, i) { brains[ref] = done[written.length + i].text; });
     prompts.forEach(function(row, i) {
+      if (SBMemoryPack.promptBlanks(written[i]).length) {
+        row.written = written[i];
+        row.brains = brains;
+      }
       row.body = done[i].text;
       row.tokens = SBMemoryPack.estimateTokens(done[i].text);
       // Its Brain went in with it, which is a Brain use as well.
@@ -938,6 +952,14 @@ function buildContextMenus(data) {
       title: 'Save selection to Fibonax',
       contexts: ['selection']
     });
+    // Shown where nothing is highlighted: Chrome drops 'page' as soon as there
+    // is a selection, so the two never appear together.
+    chrome.contextMenus.create({
+      id: 'sb-save-page',
+      title: 'Save page to Fibonax',
+      contexts: ['page'],
+      documentUrlPatterns: ['http://*/*', 'https://*/*']
+    });
 
     // Root — only in editable fields
     chrome.contextMenus.create({
@@ -1174,6 +1196,16 @@ chrome.contextMenus.onClicked.addListener(function(info, tab) {
       fallbackText: info.selectionText || ''
     }).catch(function() {
       // No content script here (chrome:// page, Web Store, PDF). Nothing to read.
+    });
+    return;
+  }
+
+  // Save page — the page reads itself (content/page-clip.js) and shows the same
+  // card the selection does.
+  if (id === 'sb-save-page') {
+    if (!tab || typeof tab.id !== 'number' || tab.id < 0) return;
+    chrome.tabs.sendMessage(tab.id, { type: 'SB_SAVE_PAGE' }).catch(function() {
+      // No content script here (Web Store, PDF, a tab opened before the install).
     });
     return;
   }

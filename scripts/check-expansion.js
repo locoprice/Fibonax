@@ -184,6 +184,7 @@ async function reset() {
 // SETTLE must outlast MATCH_SETTLE_MS in content.js; read it rather than guess.
 const SETTLE = sandbox.MATCH_SETTLE_MS + 150;
 const FAST = 60;    // a burst well inside the settle window
+const SLOW = sandbox.TRIGGER_DEBOUNCE_MS + 100;   // a gap longer than the menu's wait: it opens between letters
 
 const cases = [
   { name: 'over-typed trigger ("::neobooking") does not fire mid-word',
@@ -247,7 +248,7 @@ const cases = [
     expect: null },
 
   { name: 'the floor also holds when the menu is already open (slow typing)',
-    run: async () => { await typeText('::ne', 260); await wait(SETTLE); },
+    run: async () => { await typeText('::ne', SLOW); await wait(SETTLE); },
     expect: null },
 
   { name: 'space after a prefix closes the menu and keeps the text',
@@ -298,7 +299,7 @@ async function runPickerEnterCase() {
   await reset();
   // The menu path celebrates directly; the card's DOM is not modelled here.
   sandbox.showCelebration = noop;
-  await typeText('::ti', 260);   // slow enough for the menu to open
+  await typeText('::ti', SLOW);   // slow enough for the menu to open
   if (!sandbox.triggerPickerEl) fail('picker case: the suggestion menu did not open for "::ti"');
   if (!key('Enter')) fail('picker case: Enter on the open menu was not consumed');
   if (!stopped) fail('picker case: Enter picked from the menu but still reached the page\'s editor');
@@ -307,6 +308,34 @@ async function runPickerEnterCase() {
     fail('picker case: Enter on the menu -> ' + JSON.stringify(fired) + ', expected the 4-character "::ti" removed');
   }
   return 1;
+}
+
+// The suggestion menu waits for a pause. Typing "::ti" at an ordinary pace used
+// to open the menu between letters (a 120 ms wait is shorter than many people's
+// gap between keys), covering the page while the trigger was still being typed.
+async function runTypingPauseCases() {
+  let count = 0;
+
+  // 1. Typing at a normal pace keeps the menu shut; the pause then opens it
+  //    already narrowed to what was typed.
+  await reset();
+  await typeText('::ti', 180);
+  if (sandbox.triggerPickerEl) fail('pause case: the menu opened while "::ti" was still being typed at an ordinary pace');
+  await wait(sandbox.TRIGGER_DEBOUNCE_MS + 150);
+  if (!sandbox.triggerPickerEl) fail('pause case: the menu did not open once typing paused after "::ti"');
+  if (sandbox.triggerPickerQuery !== 'ti') {
+    fail('pause case: the menu opened with the filter ' + JSON.stringify(sandbox.triggerPickerQuery) + ', expected "ti"');
+  }
+  count++;
+
+  // 2. The bare trigger alone opens nothing: the menu follows a first letter.
+  await reset();
+  await typeText('::', 180);
+  await wait(sandbox.TRIGGER_DEBOUNCE_MS + 150);
+  if (sandbox.triggerPickerEl) fail('pause case: the bare trigger "::" opened the menu on its own');
+  count++;
+
+  return count;
 }
 
 // A snippet or a prompt saved a moment ago must be in the menu. The page works
@@ -335,7 +364,7 @@ async function runLibraryRefreshCases() {
   count++;
 
   // 2. The menu is open on "No matches"; the new snippet arrives and is listed.
-  await typeText('air', 260);
+  await typeText('air', SLOW);
   if (!sandbox.triggerPickerEl) fail('refresh case: the suggestion menu did not open for "::air"');
   if (ids().length !== 0) fail('refresh case: fixture drift, "::air" should match nothing before the refresh');
   stored({ snippets: { newValue: LIBRARY.concat([NEW]) } });
@@ -349,7 +378,7 @@ async function runLibraryRefreshCases() {
   // 3. The highlighted row stays the highlighted row when the list grows above it.
   await reset();
   stored({ snippets: { newValue: LIBRARY } });
-  await typeText('::for', 260);
+  await typeText('::for', SLOW);
   key('ArrowDown');
   const heldId = ids()[sandbox.triggerPickerIdx];
   stored({ snippets: { newValue: [{ id: 'fora', shortcut: 'fora', title: 'FORA', lang: 'EN', body: 'B' }].concat(LIBRARY) } });
@@ -652,7 +681,7 @@ async function runAutoInsertCases() {
     n++;
 
     await reset();
-    await typeText('::neo', 260);   // letters arrive through the open menu
+    await typeText('::neo', SLOW);   // letters arrive through the open menu
     await wait(WAIT);
     inserted('slow typing', 5, '');
     n++;
@@ -976,7 +1005,7 @@ function runFormInsertionCases() {
       '  Confirming from the suggestion menu would clip the wrong characters and\n' +
       '  leave part of the trigger in the message.');
   }
-  const extra = runFormInsertionCases() + (await runPickerEnterCase()) + (await runAutoInsertCases()) + (await runPlaceholderCases()) + (await runLexicalDeleteCases()) +
+  const extra = runFormInsertionCases() + (await runPickerEnterCase()) + (await runTypingPauseCases()) + (await runAutoInsertCases()) + (await runPlaceholderCases()) + (await runLexicalDeleteCases()) +
     (await runLibraryRefreshCases()) + (await runPromptMenuCases()) + (await runRetypeCases()) + (await runWorkerRefreshCases());
   console.log('OK Trigger expansion passed all ' + (cases.length + spanCases.length + 1 + extra) + ' cases');
 })();
