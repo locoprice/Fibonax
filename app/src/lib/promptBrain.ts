@@ -55,6 +55,8 @@ export interface SbMemoryPackApi {
     plain?: boolean,
   ): string;
   labelBrainTokens(text: string): string;
+  brainTokens(text: string): string[];
+  putBrains(text: string, byToken: Readonly<Record<string, string>>): string;
   promptBrainGaps(
     text: string,
     lookup: Record<string, SbBrainLookupEntry>,
@@ -151,6 +153,11 @@ export interface ResolvedPrompt {
   text: string;
   /** The Brains that were not handed out, with the reason, for the surface to say so. */
   unavailable: SbBrainGap[];
+  /**
+   * Each Brain token with the text that takes its place, so a prompt with
+   * blanks can be filled in first and take its Brains last (`putBrains`).
+   */
+  byToken: Record<string, string>;
 }
 
 /**
@@ -160,7 +167,18 @@ export interface ResolvedPrompt {
  */
 export async function resolvePromptBrains(text: string): Promise<ResolvedPrompt> {
   const refs = promptBrainRefs(text);
-  if (!refs.length) return { text, unavailable: [] };
+  if (!refs.length) return { text, unavailable: [], byToken: {} };
   const [pack, lookup] = await Promise.all([loadMemoryPack(), brainLookup(refs)]);
-  return { text: pack.resolvePromptBrains(text, lookup), unavailable: pack.promptBrainGaps(text, lookup) };
+  return {
+    text: pack.resolvePromptBrains(text, lookup),
+    unavailable: pack.promptBrainGaps(text, lookup),
+    byToken: Object.fromEntries(
+      pack.brainTokens(text).map((token) => [token, pack.resolvePromptBrains(token, lookup)]),
+    ),
+  };
+}
+
+/** A filled-in prompt with its Brains put in, from what `resolvePromptBrains` answered. */
+export function putBrains(text: string, byToken: Readonly<Record<string, string>>): string {
+  return installedPack()?.putBrains(text, byToken) ?? text;
 }

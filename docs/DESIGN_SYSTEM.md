@@ -725,7 +725,7 @@ The card under the page header of Prompts and Brains is one component, `app/src/
 - **The action** (`#sb-modal-save`, `#sb-mem-save`, `#sb-cap-save`) is a white pill on the bar: `mobile-card` ground, `mobile-primary-copy` text, `r-pill`, 36 px tall with a 44 px touch target, `mobile-primary-bg` while pressed, 55% opacity while saving. One per window.
 - **Fields** stack in one column with the frame's 14 px gap. The error line takes room only when it speaks.
 - **Text grows, the window scrolls.** A snippet's text and a prompt's boxes grow with what is written (233 px floor for the main text, 89 px for a prompt part), so there is never a box that scrolls inside a page that scrolls.
-- **Field chip** (`.sb-edit-chip`): the dashboard's body chip, `r-sm` (6 px), `mobile-primary-bg` ground, `mobile-primary-copy` text, 13 px bold. Not editable. The line above the text shows one of the snippet's own chips beside its words, so the meaning never rests on colour.
+- **Field chip** (`.sb-edit-chip`): the dashboard's body chip, `r-sm` (6 px), `mobile-primary-bg` ground, `mobile-primary-copy` text, 13 px bold. Not editable. A prompt's blanks and its Brain are the same chips. The line above the text shows one of the item's own chips beside its words, so the meaning never rests on colour.
 - **What stays as it is** (`.sb-edit-note`): one `mobile-primary-bg` line with the Brain icon, `r-in`, 13 px semibold `mobile-primary-copy`. A prompt's Brain above its Context box; an item's Brain and kind at the top of its window, in place of two menus that could not be changed.
 - **Removed field** (`.sb-edit-guard`): asked the moment a chip leaves the text, pinned to the top of the window until answered. `mobile-warning-bg` ground, 1 px `mobile-warning` border, the warning triangle beside a bold sentence in `mobile-ink`, a `mobile-muted` line under it, then two 44 px buttons: **Put it back** filled Azure (the safe one), **Leave it out** on `mobile-card`. Icon and words carry the meaning, not the amber.
 - **Language** (a snippet in several languages): the snippet page's `.lang-tile` grid under Folder, the open language pressed in its own colour, then one `.sb-edit-hint` line naming the languages changed and not saved yet ("Changed: Italiano, Español. Save keeps them all."), so the state is said in words.
@@ -751,6 +751,8 @@ The side panel that writes and edits a prompt (`features/prompts/PromptBlockEdit
 | Top | **New prompt** / **Edit prompt** at 16 px semibold `ink`; About, review status and close on the right. A new prompt adds two chips under it: **Draft from text** and **See an example** (h-8, `r-in`, 1 px `line`, `card`, 12 px medium `ink-muted`, `primary` when hovered). A `line` rule closes the top |
 | Fields | Labels 13 px semibold `ink`, "· optional" in `ink-subtle`. Inputs and selects are the standard `Input` look (h-10, 12 px radius, `line`, `primary` focus ring); text boxes the same and grow with their text |
 | Name and task | **Name**, then **What should the AI do?** (the objective, always on). The only two things every prompt needs, so they come first |
+| Blanks to fill in | Under the task box: a 13 px semibold title with "· optional", a 12 px `ink-muted` line, then four chips, **Text**, **Choice**, **Number**, **Date** (h-8, 10 px radius, 1 px `line`, `card`, 12 px medium `ink-muted`, 14 px icon, `primary` when hovered). The blanks in the prompt follow in one `card` list, 12 px radius, a `line` rule between rows: the name in 13 px medium `ink`, what it asks in 12 px `ink-muted`, then a 32 px pencil and bin. The note with **Undo** sits under the list. In a text box a blank is a chip: 6 px radius, `primary-light` ground, `primary` text, 12 px semibold |
+| Blank window | The standard `Dialog` at 440 px. **What should it ask for?** first, then **What goes in it?** as a `Segmented` of the four kinds, then only what that kind needs. Errors under their box in `danger`, in words |
 | Add more detail | The four optional parts as rows: a 16 px `ink-subtle` icon, the part's name in 14 px `ink`, a 12 px `ink-muted` line saying what it is for, and **+ Add** in 13 px semibold `primary`. Added, a part is its label, a **Remove** ghost button and its text box. Order: Who the AI is, Background (with the Brain menu), An example, Rules |
 | Settings | **Ask me questions first** and **Interactive Steps**, each a 14 px label, a 12 px `ink-muted` line and the standard `Switch` |
 | Your own questions | Under **Ask me questions first** while it is on, set in by a 1 px `line` rule and 12 px. A 13 px semibold label with "· optional", a 12 px `ink-muted` line, and an icon-only **+** (32 px, 10 px radius, `line`, `card`, `primary` icon) on the right. Each question is a one-line text box that grows, with a 32 px ghost **✕** beside it. Enter opens the next one; a blank box is not saved |
@@ -761,6 +763,19 @@ The side panel that writes and edits a prompt (`features/prompts/PromptBlockEdit
 | Footer | `bg-alt` with a `line` rule; standard `Button`s: ghost Use or Preview on the left, ghost History and a danger-text Delete, primary Create prompt / Save changes on the right |
 
 The saved text keeps its `## Role` / `## Objective` / `## Context` / `## Examples` / `## Constraints` headings: the new names are for people, the headings for the AI. The phone's edit window labels each part with the same names.
+
+### Filling in a prompt (2026-12)
+
+A prompt with blanks is filled in with the snippet form's own parts on every surface: same boxes, progress line, warning and buttons, with the noun changed (**Fill in your prompt**, **Insert prompt**, **Copy prompt**). No new tokens.
+
+| Surface | Value |
+| --- | --- |
+| In-page overlay | The snippet overlay. From the Context button, the button reads **Next** while another prompt is waiting |
+| Popup | The row says **2 things to fill in** and its button **Fill in**, as a snippet's does; the form opens under the row |
+| Dashboard Use window | 960 px wide instead of 672: **Fill in** on the left, **Your prompt** on the right (5 to 8, `line` rule between), each scrolling by itself up to 480 px. One column on a narrow screen. A prompt with no blanks keeps the narrow window with its text alone |
+| Phone | The snippet page, headed **Fill in the blanks**, with **Fill in** / **Preview** |
+
+Where there is no form (a card, a list, a search result, version history), a blank reads as its name in square brackets, `[Topic]`, never as code.
 
 ### Language check in the snippet editor
 

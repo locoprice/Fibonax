@@ -272,6 +272,9 @@ export interface SbFillFormOptions {
   occasions?: readonly StoredOccasion[];
 }
 
+/** The answers a prompt's form takes: a prompt has no layout, links or seasonal line. */
+export type SbPromptFormOptions = Pick<SbFillFormOptions, 'fieldFmt' | 'other' | 'lang' | 'now'>;
+
 /** Why a pasted link was refused before anything was sent. */
 export type SbLinkProblem = 'link-empty' | 'link-invalid' | 'link-not-secure';
 
@@ -384,6 +387,12 @@ interface SbFillFormApi {
     values: Record<string, string>,
     opts: SbFillFormOptions,
   ): SbFillFormViewModel;
+  /** The form a prompt opens before it is handed out, or null when it has no blanks. */
+  promptForm(
+    text: string,
+    values: Record<string, string>,
+    opts: SbPromptFormOptions,
+  ): SbFillFormViewModel | null;
   /** A menu's value from its ticked options and, when Other is ticked, its text. */
   menuValue(multiple: boolean, picks: readonly string[], other: string | null): string;
   /** The hint inside the Other box, the same on every surface. */
@@ -521,6 +530,18 @@ export function fillForm(
   const api = window.SBFillForm;
   if (!api) return null;
   return api.fillForm(body, values, opts);
+}
+
+/**
+ * A prompt's own form: `fields` are its blanks, `preview` the finished prompt.
+ * null when the prompt has none, or until the engine has loaded.
+ */
+export function promptForm(
+  text: string,
+  values: Record<string, string>,
+  opts: SbPromptFormOptions = {},
+): SbFillFormViewModel | null {
+  return window.SBFillForm?.promptForm(text, values, opts) ?? null;
 }
 
 /**

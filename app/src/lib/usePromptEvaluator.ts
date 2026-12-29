@@ -8,6 +8,7 @@ import type {
   OutputType,
   IntentCategory,
 } from '@/types/database';
+import { labelBlanks } from '@/lib/promptBlanks';
 import { assembleBlocks, foldReasoningIntoConstraints } from '@/lib/promptUtils';
 import { scoreCriteria, type EvalCriterion, type EvalResult } from '@/lib/qualityScore';
 
@@ -112,7 +113,8 @@ const BLOCK_SPECS: BlockSpec[] = [
 function gradeBlock(blocks: PromptBlock[], spec: BlockSpec): EvalCriterion {
   const block = blocks.find((b) => b.type === spec.type);
   const enabled = block?.enabled ?? false;
-  const content = block?.content?.trim() ?? '';
+  // A blank is read by its name: its code is not writing, and must not score as it.
+  const content = labelBlanks(block?.content ?? '').trim();
 
   const base = {
     id: spec.type,

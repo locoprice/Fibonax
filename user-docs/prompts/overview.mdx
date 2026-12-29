@@ -14,13 +14,33 @@ A prompt is a longer instruction for an AI assistant: who it should be, what it 
 - **From the AI app itself.** Give Claude, ChatGPT or another AI app a private link, and it can find and use your prompts when you ask. See [Connect an AI app](/integrations/ai-apps).
 - **By copying it.** On the Prompts page, click **Use** on a prompt card to open it, then **Copy**. On your phone, use **Copy text** or **Use now**.
 
-A prompt goes in as plain text. Unlike a snippet, it has no fill form.
+A prompt goes in as plain text. If it has [blanks](/prompts/create-prompts#blanks-to-fill-in), Fibonax asks for them first.
 
 A prompt you saved a moment ago is in the menu as soon as you type `"""`. You don't need to open the Fibonax popup first.
 
 A prompt that uses a [Brain](/prompts/create-prompts#use-a-brain-as-context) goes in with everything in that Brain, as the Brain is at that moment, whichever way you insert or copy it. From the `"""` menu, the menu says **Adding your Brain…** for a moment while it reads the Brain. When a Brain cannot be added, a line in the prompt says so, and so does the message after copying.
 
 `"""` is the default prompt trigger. You can change it in [Triggers](/settings/triggers).
+
+## Fill in a prompt
+
+A prompt can have blanks: a topic, a tone, a deadline. When you use it, Fibonax shows a short form with one box for each blank. Fill in the boxes and watch the finished prompt change as you type.
+
+| Where you use it | What to do |
+|---|---|
+| `"""` menu or shortcut | The form opens over the page. Fill it in and click **Insert prompt**. |
+| **Context** button | After you click **Insert**, the form opens for each prompt that has blanks, one after the other. |
+| Extension popup | Click **Fill in** on the prompt, then **Copy prompt**. |
+| Dashboard | Click **Use** on the prompt card, then **Copy**. |
+| Phone | Tap the prompt, then **Copy** or **Share**. |
+
+If you leave a box empty, **This text may not be finished** names it. **Fix it** takes you to the box. **Insert anyway** or **Copy anyway** uses the prompt with that place left empty.
+
+Your answers go only into that one use. The saved prompt keeps its blanks, and the form starts fresh the next time. Filling in a prompt uses no AI and costs nothing extra.
+
+<Note>
+  The form needs the current version of the extension. Chrome updates it by itself. See [Updates](/install-extension#updates).
+</Note>
 
 ## Built-in prompts
 
@@ -44,7 +64,7 @@ A prompt of your own with the same name as a built-in one takes its place in the
 
 <CardGroup cols={2}>
   <Card title="Write a prompt" icon="pen-to-square" href="/prompts/create-prompts">
-    Build a prompt from blocks, and choose whether the AI asks you questions first.
+    Say what the AI should do, and leave blanks for what changes each time.
   </Card>
   <Card title="Quality score" icon="gauge" href="/prompts/quality-score">
     See how complete a prompt is, and fix what's missing in one click.

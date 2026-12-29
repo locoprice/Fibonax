@@ -23,6 +23,7 @@ import {
   brainTokenName,
   labelBrainTokens,
   promptBrainRefs,
+  putBrains,
   resolvePromptBrains,
   type SbMemoryPackApi,
 } from '@/lib/promptBrain';
@@ -83,11 +84,11 @@ describe('the dashboard twins match the module', () => {
     }
   });
 
-  it('keeps the Notion push on the same pattern', () => {
+  it('sends Notion the prompt through the module, never its own copy of the rule', () => {
     const push = read('services', 'supabase', 'functions', 'notion-prompt-push', 'index.ts');
-    const pattern = String.raw`/\{brain:\s*id=([0-9a-fA-F-]{36})\s*(?:;\s*name=([^}]*))?\}/g`;
-    expect(push).toContain(pattern);
-    expect(PACK_SRC).toContain(pattern);
+    expect(push).toContain("import '../_shared/memory-pack.js';");
+    expect(push).toContain("labelPrompt(prompt.content ?? '')");
+    expect(push).not.toContain('{brain:');
   });
 });
 
@@ -269,6 +270,17 @@ describe('the dashboard reads the Brain', () => {
     expect(memoryApi.listPromptBrainItems).toHaveBeenCalledWith([ID]);
   });
 
+  it('puts the same Brain into a filled-in prompt, byte for byte', async () => {
+    vi.mocked(memoryApi.listSpaces).mockResolvedValue([space(ID, 'Marketing')]);
+    vi.mocked(memoryApi.listPromptBrainItems).mockResolvedValue([
+      { space_id: ID, name: 'Tone', body: `Costs $1, $& and ${TOKEN}.` },
+    ]);
+    const prompt = `Before\n${TOKEN}\nAfter ${TOKEN}`;
+    const resolved = await resolvePromptBrains(prompt);
+    expect(putBrains(prompt, resolved.byToken)).toBe(resolved.text);
+    expect(putBrains('No Brain here', resolved.byToken)).toBe('No Brain here');
+  });
+
   it("names a Brain it cannot see as not available, and reads no items for it", async () => {
     vi.mocked(memoryApi.listSpaces).mockResolvedValue([space(OTHER, 'Mine')]);
     vi.mocked(memoryApi.listPromptBrainItems).mockResolvedValue([]);
@@ -297,7 +309,7 @@ describe('the dashboard reads the Brain', () => {
 
   it('leaves a prompt without a Brain alone, and asks for nothing', async () => {
     const resolved = await resolvePromptBrains('## Objective\nPlain.');
-    expect(resolved).toEqual({ text: '## Objective\nPlain.', unavailable: [] });
+    expect(resolved).toEqual({ text: '## Objective\nPlain.', unavailable: [], byToken: {} });
     expect(memoryApi.listSpaces).not.toHaveBeenCalled();
   });
 });

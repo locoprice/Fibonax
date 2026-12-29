@@ -89,6 +89,9 @@ jobs:
       - name: Brain inside a prompt check
         run: node scripts/check-prompt-brain.js
 
+      - name: Fill-in form for prompts check
+        run: node scripts/check-prompt-form.js
+
       - name: AI app link (MCP) check
         run: node scripts/check-mcp-link.js
 

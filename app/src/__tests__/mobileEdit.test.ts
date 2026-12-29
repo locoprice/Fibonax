@@ -6,21 +6,25 @@ import { brainToken } from '@/lib/promptBrain';
 import { assembleBlocks, type AssemblableBlock } from '@/lib/promptUtils';
 import { loadStepsModule } from './phoneSteps';
 
+const pack: { exports: Record<string, unknown> } = { exports: {} };
+new Function('module', readFileSync(resolve(process.cwd(), '../extension/shared/memory-pack.js'), 'utf8'))(pack);
+
 // The phone's edit window keeps its own copy of two rules, because the page
 // cannot load the dashboard's code: how a prompt's text is built from its
 // parts, and which pieces of a snippet's text are fields. These tests read
 // that copy out of the page and hold it to the dashboard's.
 const html = readFileSync(resolve(process.cwd(), 'public/mobile/index.html'), 'utf8');
-const source = html.slice(html.indexOf('var EDIT_TOKEN='), html.indexOf('function renderEditFolderRow('));
+const source = html.slice(html.indexOf('var editKind='), html.indexOf('function renderEditFolderRow('));
 const api = runInNewContext(
-  source + ';({editAssembleBlocks, editRemovedChips, editWithout, editChipLabel, editPromptBlocks})',
-  { SBMemoryPack: { brainToken }, SBInteractiveSteps: loadStepsModule(), document: {} },
+  source + ';({editAssembleBlocks, editRemovedChips, editWithout, editChipLabel, editPromptBlocks, open(kind, whole) { editKind = kind; editPromptWhole = whole; }})',
+  { SBMemoryPack: { ...pack.exports, brainToken }, SBInteractiveSteps: loadStepsModule(), document: {} },
 ) as {
   editAssembleBlocks: (blocks: AssemblableBlock[], ask: boolean, temperature?: number | string | null) => string;
   editRemovedChips: (before: string, after: string) => string[];
   editWithout: (list: string[], taken: string[]) => string[];
   editChipLabel: (raw: string) => string;
   editPromptBlocks: (prompt: { blocks: unknown }) => unknown;
+  open: (kind: 'snippet' | 'prompt', whole: string) => void;
 };
 
 const blocks: AssemblableBlock[] = [
@@ -84,5 +88,14 @@ describe('phone edit window', () => {
     expect(api.editChipLabel('{formmenu: one; two}')).toBe('Choice');
     expect(api.editChipLabel('{= PRICE * 2 }')).toBe('Formula');
     expect(api.editChipLabel('{endif}')).toBe('End of rule');
+  });
+
+  it("protects a prompt's blanks and its Brain, and leaves its other braces to be typed over", () => {
+    const text = `Write about {formtext: name=TOPIC; label=Città} as {"a": 1}. {TOPIC} {OTHER} ${brainToken({ id: '11111111-2222-3333-4444-555555555555', name: 'Marketing' })}`;
+    api.open('prompt', text);
+    const gone = Array.from(api.editRemovedChips(text, ''));
+    expect(gone.map(api.editChipLabel)).toEqual(['Città', 'Città', 'Brain: Marketing']);
+    api.open('snippet', '');
+    expect(Array.from(api.editRemovedChips(text, ''))).toHaveLength(5);
   });
 });

@@ -315,7 +315,7 @@ function popupCopy(answer) {
   const down = popupCopy((msg, cb) => cb(undefined))(PROMPT);
   check('popup: a worker that does not answer leaves a visible line, and says so', down.got, [FAILED, 'The Brain "Marketing" could not be loaded.']);
 }
-check('popup: Copy goes through the Brain and its note', /promptBrainText\(p, function\(content, note\)/.test(fnSource(POPUP_SRC, 'function copyPrompt(')), true);
+check('popup: Copy goes through the Brain and its note', /promptBrainText\(\{ content: written \}, function\(content, note\)/.test(fnSource(POPUP_SRC, 'function copyPrompt(')), true);
 check('popup: the Brains tab keeps its own order', /order=pinned\.desc,updated_at\.desc,id\.asc/.test(POPUP_SRC), true);
 
 // The phone reads only the Brains its prompts name, into its own lookup. It
@@ -338,7 +338,7 @@ function bootPhone(fetchAll) {
   };
   vm.createContext(sandbox);
   vm.runInContext(PHONE_PACK_SRC, sandbox);
-  vm.runInContext('var promptBrainLookup=null, promptBrainLoading=false, promptBrainFailed=false, promptBrainQueued=false;\n' +
+  vm.runInContext('var curPrompt=null, promptBrainLookup=null, promptBrainLoading=false, promptBrainFailed=false, promptBrainQueued=false;\n' +
     ['function promptBrainIds(', 'function loadPromptBrains(', 'function promptBrainText(', 'function promptBrainNote(',
       'function promptBrainsReady(', 'function promptCopyNote('].map((d) => fnSource(MOBILE_SRC, d)).join('\n'), sandbox);
   return { sandbox, calls, settle: () => new Promise((r) => setTimeout(r, 0)) };
@@ -363,7 +363,7 @@ async function phoneChecks() {
   theirs.sandbox.loadPromptBrains(); await theirs.settle(); await theirs.settle();
   check('phone: none of the Brains is this person\'s: no item read at all', theirs.calls.length, 1);
   check('phone: a Brain it cannot see becomes one visible line', theirs.sandbox.promptBrainText(p), MISSING);
-  check('phone: and the copy says so', theirs.sandbox.promptCopyNote(p, MISSING), ' The Brain "Marketing" is not available here.');
+  check('phone: and the copy says so', theirs.sandbox.promptCopyNote(p, PROMPT, MISSING), ' The Brain "Marketing" is not available here.');
 
   const down = bootPhone(() => Promise.reject(new Error('offline')));
   down.sandbox.loadPromptBrains(); await down.settle(); await down.settle();
@@ -378,10 +378,17 @@ async function phoneChecks() {
   refresh.sandbox.loadPromptBrains(); await refresh.settle(); await refresh.settle();
   check('phone: a refresh that failed keeps the Brains in hand', refresh.sandbox.promptBrainText(p), FINISHED);
 }
-['function promptCopy(', 'function sharePrompt('].forEach((decl) => {
+// Every way out: the tap and the Share of a prompt as it is, and the page that
+// asks for its blanks first.
+[['function promptCopy(', ['promptCopyText(p,']], ['function sharePrompt(', ['promptShareText(p,']],
+  ['function promptPageOut(', ['promptCopyText(p,', 'promptShareText(p,']]].forEach(([decl, hands]) => {
   const src = fnSource(MOBILE_SRC, decl);
   check('phone: ' + decl.slice(9, -1) + ' waits for the Brains, then goes through them',
-    src.indexOf('promptBrainsReady(p)') !== -1 && src.indexOf('promptBrainText(p)') !== -1, true);
+    /promptBrainsReady\((?:p|curPrompt)\)/.test(src) && hands.every((h) => src.indexOf(h) !== -1), true);
+});
+['function promptCopyText(', 'function promptShareText('].forEach((decl) => {
+  check('phone: ' + decl.slice(9, -1) + ' puts the Brain in after the blanks are answered',
+    fnSource(MOBILE_SRC, decl).indexOf('promptBrainText({content:written})') !== -1, true);
 });
 check('phone: the prompts\' Brains are read when the prompts arrive', fnSource(MOBILE_SRC, 'function loadPrompts(').indexOf('loadPromptBrains();') !== -1, true);
 check('phone: and again when the prompts or the page come back into view',

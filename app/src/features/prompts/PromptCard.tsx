@@ -19,7 +19,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useLabelStore } from '@/stores/labelStore';
 import { usePromptStore } from '@/stores/promptStore';
 import { resolveLabels } from '@/lib/labelUtils';
-import { labelBrainTokens } from '@/lib/promptBrain';
+import { labelPrompt } from '@/lib/promptBlanks';
 import { assembleBlocks } from '@/lib/promptUtils';
 import { maxPromptUsage, promptStatus } from '@/lib/statusSignals';
 import { evaluatePrompt, promptToEvaluatorInput } from '@/lib/usePromptEvaluator';
@@ -59,16 +59,15 @@ function getPreviewText(prompt: Prompt): string {
   if (prompt.blocks) {
     const assembled = assembleBlocks(prompt.blocks);
     if (assembled) {
-      // Strip markdown headers for the card preview; a Brain reads as its name.
-      const stripped = labelBrainTokens(assembled.replace(/^##\s+\w+\n/gm, '')).trim();
+      // Strip markdown headers for the card preview; a blank and a Brain read as their names.
+      const stripped = labelPrompt(assembled.replace(/^##\s+\w+\n/gm, '')).trim();
       return stripped.length > PREVIEW_LIMIT
         ? `${stripped.slice(0, PREVIEW_LIMIT).trim()}…`
         : stripped;
     }
   }
-  return prompt.content.length > PREVIEW_LIMIT
-    ? `${prompt.content.slice(0, PREVIEW_LIMIT).trim()}…`
-    : prompt.content;
+  const content = labelPrompt(prompt.content);
+  return content.length > PREVIEW_LIMIT ? `${content.slice(0, PREVIEW_LIMIT).trim()}…` : content;
 }
 
 export const PromptCard = memo(function PromptCard({ prompt }: PromptCardProps) {
