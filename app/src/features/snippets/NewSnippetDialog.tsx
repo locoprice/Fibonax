@@ -67,7 +67,7 @@ import { SnippetQualityButton } from '@/features/snippets/SnippetQualityButton';
 import { SEASONAL_TOKEN } from '@/lib/season';
 import { MY_DETAIL_WORDS, myToken } from '@/lib/myDetails';
 import { otherRowForLanguage, snippetGroupKey } from '@/lib/snippetGrouping';
-import { cn, countWords } from '@/lib/utils';
+import { cn, countCharacters, countWords } from '@/lib/utils';
 import { findMenuTokenAt, nextMenuName } from '@/lib/formMenuToken';
 import {
   bareShortcut,
@@ -967,6 +967,7 @@ export function NewSnippetDialog() {
   // keeping a second copy of the body in sync with it. Counts the active
   // language's body, so it follows the language pill on a translated snippet.
   const bodyWordCount = countWords(form.content);
+  const bodyCharCount = countCharacters(form.content);
 
   // The Quality window's "reads a lot like" note compares against every other
   // snippet, one per group, leaving out this snippet's own translations.
@@ -3067,6 +3068,8 @@ export function NewSnippetDialog() {
                   </button>
                   <span className="text-[11px] tabular-nums text-ink-subtle">
                     {bodyWordCount} {bodyWordCount === 1 ? 'word' : 'words'}
+                    <span aria-hidden="true"> · </span>
+                    {bodyCharCount} {bodyCharCount === 1 ? 'character' : 'characters'}
                   </span>
                 </div>
               </div>

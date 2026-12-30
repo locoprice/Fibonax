@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countWords } from '@/lib/utils';
+import { countCharacters, countWords } from '@/lib/utils';
 
 describe('countWords', () => {
   it('counts nothing in an empty or whitespace-only body', () => {
@@ -51,5 +51,20 @@ describe('countWords', () => {
       'Atentamente,',
     ].join('\n');
     expect(countWords(body)).toBe(12);
+  });
+});
+
+describe('countCharacters', () => {
+  it('counts nothing in an empty body', () => {
+    expect(countCharacters('')).toBe(0);
+  });
+
+  it('counts spaces and line breaks as characters', () => {
+    expect(countCharacters('hello world')).toBe(11);
+    expect(countCharacters('a\nb')).toBe(3);
+  });
+
+  it('counts an emoji as one character', () => {
+    expect(countCharacters('hi 👋')).toBe(4);
   });
 });

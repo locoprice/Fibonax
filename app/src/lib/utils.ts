@@ -34,6 +34,16 @@ export function countWords(text: string): number {
   return trimmed.split(/\s+/).length;
 }
 
+/**
+ * Characters in a snippet body, spaces and line breaks included, the way a
+ * word processor's "characters (with spaces)" counts them. Counts what a person
+ * sees as one character, so an emoji is one, not two. Like countWords, template
+ * syntax is counted as written.
+ */
+export function countCharacters(text: string): number {
+  return Array.from(text).length;
+}
+
 // Compact integer formatter for KPI cards (1.4k, 12k, 1.2M).
 export function formatCompact(value: number): string {
   if (value < 1000) return String(value);
