@@ -655,7 +655,9 @@
   // inflected from the value as typed, across the tags that open around the
   // value ("Querido <b>{NAME}</b>").
   function sbEmitValue(out, value, lock, html) {
-    var s = String(value);
+    // A stray space at either end of what was typed (a phone keyboard adds one
+    // after a suggested word) would print as "Eric , hello".
+    var s = String(value).replace(/^\s+|\s+$/g, '');
     if (!html) return sbInflectGreeting(out, s, lock) + s;
     var tags = /(?:<[^>]*>)+$/.exec(out);
     var cut = tags ? tags.index : out.length;

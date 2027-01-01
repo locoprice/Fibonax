@@ -2251,3 +2251,18 @@ for (const [body, vals, opts] of [
   layoutOk++;
 }
 console.log('OK Formatted layout parity passed all ' + layoutOk + ' cases');
+
+// A stray space typed at either end of a field value must not print before the
+// punctuation that follows it ("Eric , hello"), in the engine and on the phone.
+for (const [body, vals, want] of [
+  ['Hi {formtext: name=N}, ok', { N: 'Eric ' }, 'Hi Eric, ok'],
+  ['Hi {formtext: name=N}, ok', { N: ' Eric' }, 'Hi Eric, ok'],
+  ['Hi {formtext: name=N}, ok', { N: 'Eric' }, 'Hi Eric, ok'],
+]) {
+  const got = engine.resolveBody(body, Object.assign({}, vals));
+  const gotM = mobile.resolveBody(body, Object.assign({}, vals));
+  if (got !== want || gotM !== want) {
+    fail('field value edge spaces: ' + JSON.stringify(vals) + ' -> ' + JSON.stringify(got) + ' / ' + JSON.stringify(gotM) + ', expected ' + JSON.stringify(want));
+  }
+}
+console.log('OK Field values drop stray edge spaces');
