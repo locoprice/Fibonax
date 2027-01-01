@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { LoadErrorCard } from '@/components/shared/LoadErrorCard';
@@ -22,6 +22,7 @@ import { PasswordPanel } from '@/features/settings/PasswordPanel';
 import { SaintOfDayPanel } from '@/features/settings/SaintOfDayPanel';
 import { SecurityPanel } from '@/features/settings/SecurityPanel';
 import { BILLING_TEXT } from '@/lib/billing';
+import type { FiboTokenStatus } from '@/lib/fiboTokenPacks';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 const SECTION_OPTIONS = [
@@ -59,6 +60,10 @@ export function SettingsPage() {
     const match = SECTION_OPTIONS.find((o) => o.value === requested)?.value ?? 'account';
     setSection(match);
   }, [requested]);
+
+  // One read of the balance feeds both billing columns.
+  const [freeUsesLeft, setFreeUsesLeft] = useState('');
+  const showFreeUses = useCallback((status: FiboTokenStatus) => setFreeUsesLeft(status.leftToday), []);
 
   function selectSection(next: SectionKey) {
     setSection(next);
@@ -130,8 +135,8 @@ export function SettingsPage() {
 
       {section === 'billing' ? (
         <div className={GOLDEN_COLUMNS}>
-          <PlanBillingPanel />
-          <FiboTokenPanel />
+          <PlanBillingPanel leftToday={freeUsesLeft} />
+          <FiboTokenPanel onStatus={showFreeUses} />
         </div>
       ) : null}
 

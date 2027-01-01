@@ -441,6 +441,19 @@ How an account shows it is on Pro, after Google One: a ring around the avatar an
 
 No crown, no gold: the brand azure carries the meaning, and the word Pro says it in plain text, so colour is never the only signal.
 
+### Plan & billing page (2027-01)
+
+Settings > Plan & billing on the golden columns (`minmax(0,1.618fr) minmax(0,1fr)` from `xl`, one column below). Main column: `features/settings/PlanBillingPanel.tsx`; second column: the FiboToken Buy window below. Shared parts: `billingParts.tsx`. No new tokens.
+
+| Part | Value |
+| --- | --- |
+| Plan strip (Free, ended Pro) | Standard card. "Your plan" 12 px semibold uppercase, the plan at 18 px extra-bold, a **Founding Member** tag (`primary` on `primary-light`, `r-pill`), today's free uses. An ended Pro adds its date in `ink`: no red, nothing to blame |
+| Pro offer | Card with a `primary` border, 4 px on top, `shadow-md`: PRO badge, headline 21 px, price 34 px, **Upgrade to Pro** 44 px tall (233 px wide at least, full width on a phone), four trust lines at 12 px with 14 px icons, then the two benefit groups |
+| Free and Pro side by side | One table, the Pro column on `bg`. Under 640 px each row stacks with its labels |
+| Pro membership | Card with the 4 px `primary` top: PRO badge, end date, what is active. **Manage billing** follows as its own card, only with a Stripe customer |
+| Azure on a card | `--activity-4` for text and icons, never `primary`: `primary` is about 2:1 on the dark card |
+| Errors | `danger` on `danger-bg`, 10 px radius, `role="alert"` |
+
 ### FiboToken Buy window (2026-12)
 
 **Your FiboTokens** in Settings > Plan & billing, the second golden column beside **Your plan** (`app/src/features/settings/FiboTokenPanel.tsx`); the phone draws the same block in My Account (`.sb-tokens`, `renderTokenPacks()`).
@@ -448,9 +461,9 @@ No crown, no gold: the brand azure carries the meaning, and the word Pro says it
 | Part | Value |
 | --- | --- |
 | Balance tile | Like the plan tile: `line` border with a 4 px `primary` top, `bg`, `r-btn`+2 (12 px). Label 12 px semibold uppercase `ink-subtle`; number 24 px extra-bold, tabular figures; "FiboTokens" in `ink-muted`, `translate="no"`. Loading: a pulse bar |
-| Pack row | One button per pack, 44 px tall at least, `line` border, `bg`, 10 px radius. Price 17 px extra-bold left; FiboTokens right; a trailing arrow. Hover: `primary` border on `primary-light`. Disabled (before packs open): 60% opacity |
+| Pack row | One button per pack, 44 px tall at least, `line` border, `bg`, 10 px radius. Price 17 px extra-bold left; FiboTokens right; a trailing arrow. Hover: `primary` border on `bg-alt`, which keeps the text readable on dark. Disabled (before packs open): 60% opacity |
 | Bonus chip | `+5%` / `+10%`, `primary` on `primary-light`, 12 px bold, `r-pill` |
-| Founding Member | Founding price, the full price struck through in 12 px `ink-subtle`, and a "Founding Member price" line in `primary` |
+| Founding Member | Founding price, the full price struck through in 12 px `ink-subtle`, and a "Founding Member price" line in `--activity-4` |
 | Notes | "FiboToken packs go on sale on …" until `packsFrom`; footer "Prices include VAT. FiboTokens never expire." in 12 px `ink-subtle` |
 | Phone | Same order inside My Account: balance row (22 px number), three 48 px pack rows (`--border`, 12 px radius, `--primary-lt` on press), founding line, notes |
 | Free uses left | "Free uses left today: 12 snippets, 10 prompts, 5 Brains." under the balance, 12 px `ink-subtle`. Hidden on Pro and until counting starts |

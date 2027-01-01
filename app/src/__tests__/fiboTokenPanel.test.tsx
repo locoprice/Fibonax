@@ -6,7 +6,9 @@ vi.mock('@/lib/supabase', () => ({
   supabase: { functions: { invoke: vi.fn() }, rpc: vi.fn(), auth: { refreshSession: vi.fn() } },
 }));
 
-const account = vi.hoisted(() => ({ user: null as { created_at: string } | null }));
+const account = vi.hoisted(() => ({
+  user: null as { created_at: string; app_metadata?: Record<string, unknown> } | null,
+}));
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (select: (state: typeof account) => unknown) => select(account),
 }));
@@ -16,8 +18,8 @@ import { FIBOTOKEN_TEXT } from '@/lib/fiboTokenPacks';
 
 // Settings > Plan & billing > Your FiboTokens (FiboTokenPanel.tsx).
 
-function render(createdAt: string): string {
-  account.user = { created_at: createdAt };
+function render(createdAt: string, appMetadata: Record<string, unknown> = {}): string {
+  account.user = { created_at: createdAt, app_metadata: appMetadata };
   return renderToString(
     <MemoryRouter>
       <FiboTokenPanel />
@@ -28,7 +30,7 @@ function render(createdAt: string): string {
 describe('FiboTokenPanel', () => {
   it('shows the three packs with their FiboTokens', () => {
     const html = render('2027-06-01T00:00:00Z');
-    expect(html).toContain(FIBOTOKEN_TEXT.title);
+    expect(html.replace(/<[^>]*>/g, '')).toContain(FIBOTOKEN_TEXT.title);
     expect(html).toContain('€25');
     expect(html).toContain('€50');
     expect(html).toContain('€100');
@@ -47,6 +49,14 @@ describe('FiboTokenPanel', () => {
     expect(html).toContain('€80');
     expect(html).toContain('line-through');
     expect(html).toContain(FIBOTOKEN_TEXT.founding);
+  });
+
+  it('is the choice without a subscription on Free, and says FiboTokens stay saved on Pro', () => {
+    const free = render('2027-06-01T00:00:00Z').replace(/<[^>]*>/g, '');
+    const pro = render('2027-06-01T00:00:00Z', { plan: 'pro', pro_until: '2099-03-13T00:00:00Z' }).replace(/<[^>]*>/g, '');
+    expect(free).toContain(FIBOTOKEN_TEXT.lead);
+    expect(pro).toContain(FIBOTOKEN_TEXT.proNote);
+    expect(pro).not.toContain(FIBOTOKEN_TEXT.lead);
   });
 
   it('keeps FiboTokens untranslated', () => {

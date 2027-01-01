@@ -32,12 +32,12 @@ export const FOUNDING_DEADLINE = '2027-02-28T23:59:59+01:00';
 
 export const FIBOTOKEN_TEXT = {
   title: 'Your FiboTokens',
-  lead: 'Buy once and keep them forever. After your free daily uses, each use costs one FiboToken.',
+  lead: 'Prefer not to subscribe? Buy FiboTokens once and keep them forever. After your free daily uses, each use costs one FiboToken.',
   balance: 'Your balance',
   unit: 'FiboTokens',
   balanceError: 'Could not load your balance.',
   retry: 'Try again',
-  proNote: 'On Pro nothing is counted, so your FiboTokens wait for you.',
+  proNote: 'Pro uses are never counted, so the FiboTokens you own stay saved.',
   buy: 'Buy FiboTokens',
   founding: 'Founding Member price',
   footer: 'Prices include VAT. FiboTokens never expire.',

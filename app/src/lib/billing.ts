@@ -21,6 +21,22 @@ export const BILLING_OPEN: boolean = true;
 /** Pinned to PRICING (scripts/templates/pricing.html) by scripts/check-billing-config.js. */
 export const PRO_PRICE_TEXT = '€9.90';
 
+/**
+ * What Free gives every day. The server counts it (fibotoken_status); this copy
+ * only prints the comparison, and planBilling.test.tsx keeps it equal to PRICING.
+ */
+export const FREE_DAILY_USES = { snippets: 20, prompts: 15, brains: 10 } as const;
+
+/** The AI tools Pro opens: the ones gated by isProFeatureAvailable (lib/proFeatures.ts). */
+export const PRO_AI_TOOLS = [
+  { name: 'FiboChat', help: 'Ask questions across your library' },
+  { name: 'Draft with AI', help: 'Turn rough notes into snippets, prompts or Brain items' },
+  { name: 'Translate', help: 'Put a snippet into other languages' },
+  { name: 'Suggest labels', help: 'Organize snippets faster' },
+  { name: 'Improve with AI', help: 'Make a snippet clearer and better' },
+  { name: 'Read a picture', help: 'Turn screenshots and photos into Brain text on your phone' },
+] as const;
+
 export const BILLING_TEXT = {
   tab: 'Plan & billing',
   title: 'Your plan',
@@ -28,15 +44,48 @@ export const BILLING_TEXT = {
   freePlan: 'Free',
   proPlan: 'Pro',
   freeLine: 'Every day you get free uses of snippets, prompts and Brains.',
-  proFeatures: [
-    'Unlimited snippets, prompts and Brains. Pro uses are never counted.',
-    'The AI features: FiboChat, Draft with AI, Translate, Suggest labels and Improve with AI.',
+  perMonth: '/ month',
+  priceNote: 'VAT included. Cancel any time.',
+  founding: 'Founding Member',
+  proHeadline: 'Use Fibonax without daily limits',
+  proLead: 'Every snippet, prompt and Brain, as often as you need, plus all the AI tools.',
+  trustLabel: 'What to expect when you upgrade',
+  trust: {
+    secure: 'Secure checkout by Stripe',
+    instant: 'Pro switches on when you return',
+    invoice: 'VAT invoice included automatically',
+    cancel: 'Cancel any time and keep Pro until the end of the paid period',
+  },
+  unlimitedTitle: 'Unlimited daily use',
+  unlimited: [
+    'Unlimited snippet, prompt and Brain uses',
+    'In the Chrome extension, the web dashboard and on your phone',
+    'Uses are never counted, and FiboTokens you own stay untouched',
   ],
-  price: `${PRO_PRICE_TEXT} a month, VAT included. Cancel any time.`,
+  aiTitle: 'All AI tools included',
+  compareTitle: 'Free and Pro side by side',
+  compareFeature: 'What you get',
+  compare: [
+    {
+      label: 'Daily uses',
+      free: `${FREE_DAILY_USES.snippets} snippets, ${FREE_DAILY_USES.prompts} prompts, ${FREE_DAILY_USES.brains} Brains / day`,
+      pro: 'Unlimited',
+    },
+    { label: 'AI tools', help: PRO_AI_TOOLS.map((tool) => tool.name).join(', '), free: 'Locked', pro: 'All included' },
+    { label: 'Chrome extension, web dashboard and phone', free: 'Included', pro: 'Included' },
+    { label: 'Shared team folders', free: 'Included', pro: 'Included' },
+    { label: 'Price', free: '€0', pro: `${PRO_PRICE_TEXT} / month (VAT included)` },
+  ] as readonly { label: string; help?: string; free: string; pro: string }[],
+  memberTitle: 'Fibonax Pro',
+  activeTitle: 'Active on your plan',
+  lapsedHelp: 'Everything you saved is still here. You can restart Pro whenever you like.',
+  manageActive: ['See and download your VAT invoices', 'Change your payment method', 'Cancel your plan'],
+  manageLapsed: ['See and download your past invoices', 'Change your payment method'],
+  payAsYouGo: 'Pay as you go',
   upgrade: 'Upgrade to Pro',
   upgradeSoon: 'Upgrade is coming soon',
   manage: 'Manage billing',
-  manageHelp: 'Invoices, your card, and cancelling, on a secure Stripe page.',
+  manageHelp: 'Opens a secure Stripe page, where you can:',
   opening: 'Opening…',
   lapsed: (date: string) => `Your Pro plan ended on ${date}.`,
   active: (date: string) => `Your Pro access runs until ${date}.`,

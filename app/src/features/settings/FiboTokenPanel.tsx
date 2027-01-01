@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Coins } from 'lucide-react';
+import { ArrowRight, Coins } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { ACCENT_TEXT, BillingError, BillingHeader, Named } from '@/features/settings/billingParts';
 import { billingApi } from '@/lib/api/billingApi';
-import { BILLING_OPEN, readBillingReturn } from '@/lib/billing';
+import { BILLING_OPEN, BILLING_TEXT, readBilling, readBillingReturn } from '@/lib/billing';
 import { fiboTokenRateView } from '@/lib/fiboTokenRate';
 import {
   FIBOTOKEN_PACKS,
@@ -51,6 +52,11 @@ function savePrePurchaseBalance(balance: number | undefined): void {
   }
 }
 
+interface FiboTokenPanelProps {
+  /** Each balance read, handed on so the plan beside it can show today's free uses without a second request. */
+  onStatus?: (status: FiboTokenStatus) => void;
+}
+
 /**
  * Settings > Plan & billing: the FiboToken balance and the three packs, each one
  * a button to Stripe's payment page. Until packs go on sale (`packsFrom`) the
@@ -58,11 +64,12 @@ function savePrePurchaseBalance(balance: number | undefined): void {
  * (`?billing=done&plan=pack…`) the balance is compared with its pre-payment
  * value and polled briefly until it moves.
  */
-export function FiboTokenPanel() {
+export function FiboTokenPanel({ onStatus }: FiboTokenPanelProps) {
   const createdAt = useAuthStore((s) => s.user?.created_at);
   const showToast = useUiStore((s) => s.showToast);
   const [params, setParams] = useSearchParams();
   const founding = isFoundingMember(createdAt);
+  const { isPro } = readBilling(useAuthStore((s) => s.user?.app_metadata));
   const open = BILLING_OPEN && packsOpen();
   const soonNote = fiboTokenRateView(Date.now()).packsNote;
 
@@ -77,6 +84,7 @@ export function FiboTokenPanel() {
     try {
       const next = await billingApi.fiboTokenStatus();
       setStatus(next);
+      onStatus?.(next);
       setLoadError(false);
       return next;
     } catch {
@@ -84,7 +92,7 @@ export function FiboTokenPanel() {
       setLoadError(true);
       return null;
     }
-  }, []);
+  }, [onStatus]);
 
   useEffect(() => {
     void load();
@@ -137,11 +145,12 @@ export function FiboTokenPanel() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{FIBOTOKEN_TEXT.title}</CardTitle>
-        <CardDescription>{FIBOTOKEN_TEXT.lead}</CardDescription>
-      </CardHeader>
+    <Card className="min-w-0">
+      <BillingHeader
+        label={BILLING_TEXT.payAsYouGo}
+        title={FIBOTOKEN_TEXT.title}
+        lead={isPro ? FIBOTOKEN_TEXT.proNote : FIBOTOKEN_TEXT.lead}
+      />
       <CardContent className="grid gap-4">
         <div className="rounded-[12px] border border-line border-t-4 border-t-primary bg-bg px-4 py-3">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-subtle">{FIBOTOKEN_TEXT.balance}</p>
@@ -166,18 +175,23 @@ export function FiboTokenPanel() {
               </span>
             </p>
           )}
-          {status?.pro ? <p className="mt-1 text-xs text-ink-subtle">{FIBOTOKEN_TEXT.proNote}</p> : null}
-          {status?.leftToday ? <p className="mt-1 text-xs text-ink-subtle">{status.leftToday}</p> : null}
+          {status?.leftToday ? (
+            <p className="mt-1 text-xs text-ink-subtle">
+              <Named text={status.leftToday} />
+            </p>
+          ) : null}
         </div>
 
         {waiting ? (
           <p role="status" className="text-sm text-ink-muted">
-            {FIBOTOKEN_TEXT.waiting}
+            <Named text={FIBOTOKEN_TEXT.waiting} />
           </p>
         ) : null}
 
         <div className="grid gap-2">
-          <p className="text-sm font-semibold text-ink">{FIBOTOKEN_TEXT.buy}</p>
+          <p className="text-sm font-semibold text-ink">
+            <Named text={FIBOTOKEN_TEXT.buy} />
+          </p>
           <ul className="grid gap-2" aria-label={FIBOTOKEN_TEXT.buy}>
             {FIBOTOKEN_PACKS.map((pack) => {
               const price = founding ? pack.foundingEuros : pack.euros;
@@ -191,8 +205,8 @@ export function FiboTokenPanel() {
                     aria-label={`${FIBOTOKEN_TEXT.buy}: ${tokenCount(pack.tokens)} ${FIBOTOKEN_TEXT.unit} for ${euros(price)}`}
                     className={cn(
                       'group flex min-h-11 w-full items-center gap-3 rounded-[10px] border border-line bg-bg px-4 py-2.5 text-left transition-colors',
-                      'enabled:hover:border-primary enabled:hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-60',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                      'enabled:hover:border-primary enabled:hover:bg-bg-alt disabled:cursor-not-allowed disabled:opacity-60',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card',
                     )}
                   >
                     <span className="flex min-w-[4.5rem] items-baseline gap-1.5">
@@ -214,7 +228,7 @@ export function FiboTokenPanel() {
                       <span className="text-xs text-ink-muted">{FIBOTOKEN_TEXT.opening}</span>
                     ) : (
                       <ArrowRight
-                        className="h-4 w-4 shrink-0 text-ink-subtle group-enabled:group-hover:text-primary"
+                        className="h-4 w-4 shrink-0 text-ink-subtle group-enabled:group-hover:text-[color:var(--activity-4)]"
                         aria-hidden
                       />
                     )}
@@ -224,21 +238,18 @@ export function FiboTokenPanel() {
             })}
           </ul>
           {founding ? (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+            <p className={cn('flex items-center gap-1.5 text-xs font-semibold', ACCENT_TEXT)}>
               <Coins className="h-3.5 w-3.5" aria-hidden />
               {FIBOTOKEN_TEXT.founding}
             </p>
           ) : null}
           {!open && soonNote ? <p className="text-sm text-ink-muted">{soonNote}</p> : null}
-          <p className="text-xs text-ink-subtle">{FIBOTOKEN_TEXT.footer}</p>
+          <p className="text-xs text-ink-subtle">
+            <Named text={FIBOTOKEN_TEXT.footer} />
+          </p>
         </div>
 
-        {error ? (
-          <p role="alert" className="flex items-start gap-2 text-sm text-danger">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            {error}
-          </p>
-        ) : null}
+        {error ? <BillingError message={error} /> : null}
       </CardContent>
     </Card>
   );
