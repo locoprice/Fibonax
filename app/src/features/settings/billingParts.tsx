@@ -48,7 +48,8 @@ export function BillingHeader({ label, title, lead }: { label?: string; title: s
   );
 }
 
-export function CheckItem({ children, icon: Icon = Check }: { children: ReactNode; icon?: LucideIcon }) {
+/** One line of a list: a check, or the icon that says what the line is about. */
+export function CheckItem({ icon: Icon = Check, children }: { icon?: LucideIcon; children: ReactNode }) {
   return (
     <li className="flex items-start gap-2 text-sm text-ink">
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${ACCENT_TEXT}`} aria-hidden />

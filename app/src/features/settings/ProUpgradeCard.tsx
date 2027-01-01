@@ -1,4 +1,4 @@
-import { CalendarCheck, Infinity as InfinityIcon, Lock, Receipt, Zap } from 'lucide-react';
+import { CalendarCheck, Coins, Infinity as InfinityIcon, Lock, MonitorSmartphone, Receipt, Zap } from 'lucide-react';
 import { ProBadge } from '@/components/shared/ProBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -10,6 +10,12 @@ const TRUST = [
   { icon: Zap, text: BILLING_TEXT.trust.instant },
   { icon: Receipt, text: BILLING_TEXT.trust.invoice },
   { icon: CalendarCheck, text: BILLING_TEXT.trust.cancel },
+] as const;
+
+const UNLIMITED = [
+  { icon: InfinityIcon, text: BILLING_TEXT.unlimited.uses },
+  { icon: MonitorSmartphone, text: BILLING_TEXT.unlimited.places },
+  { icon: Coins, text: BILLING_TEXT.unlimited.fiboTokens },
 ] as const;
 
 interface ProUpgradeCardProps {
@@ -86,9 +92,9 @@ export function ProBenefits() {
       <section>
         <h4 className="text-sm font-semibold text-ink">{BILLING_TEXT.unlimitedTitle}</h4>
         <ul className="mt-2 grid gap-2">
-          {BILLING_TEXT.unlimited.map((line) => (
-            <CheckItem key={line} icon={InfinityIcon}>
-              <Named text={line} />
+          {UNLIMITED.map(({ icon, text }) => (
+            <CheckItem key={text} icon={icon}>
+              <Named text={text} />
             </CheckItem>
           ))}
         </ul>

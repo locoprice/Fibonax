@@ -57,11 +57,11 @@ export const BILLING_TEXT = {
     cancel: 'Cancel any time and keep Pro until the end of the paid period',
   },
   unlimitedTitle: 'Unlimited daily use',
-  unlimited: [
-    'Unlimited snippet, prompt and Brain uses',
-    'In the Chrome extension, the web dashboard and on your phone',
-    'Uses are never counted, and FiboTokens you own stay untouched',
-  ],
+  unlimited: {
+    uses: 'Unlimited snippet, prompt and Brain uses',
+    places: 'In the Chrome extension, the web dashboard and on your phone',
+    fiboTokens: 'Uses are never counted, and FiboTokens you own stay untouched',
+  },
   aiTitle: 'All AI tools included',
   compareTitle: 'Free and Pro side by side',
   compareFeature: 'What you get',

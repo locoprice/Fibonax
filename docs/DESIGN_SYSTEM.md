@@ -448,7 +448,7 @@ Settings > Plan & billing on the golden columns (`minmax(0,1.618fr) minmax(0,1fr
 | Part | Value |
 | --- | --- |
 | Plan strip (Free, ended Pro) | Standard card. "Your plan" 12 px semibold uppercase, the plan at 18 px extra-bold, a **Founding Member** tag (`primary` on `primary-light`, `r-pill`), today's free uses. An ended Pro adds its date in `ink`: no red, nothing to blame |
-| Pro offer | Card with a `primary` border, 4 px on top, `shadow-md`: PRO badge, headline 21 px, price 34 px, **Upgrade to Pro** 44 px tall (233 px wide at least, full width on a phone), four trust lines at 12 px with 14 px icons, then the two benefit groups |
+| Pro offer | Card with a `primary` border, 4 px on top, `shadow-md`: PRO badge, headline 21 px, price 34 px, **Upgrade to Pro** 44 px tall (233 px wide at least, full width on a phone), four trust lines at 12 px with 14 px icons, then the two benefit groups: **Unlimited daily use** with an icon per line (infinity, screens, coins), the AI tools with checks |
 | Free and Pro side by side | One table, the Pro column on `bg`. Under 640 px each row stacks with its labels |
 | Pro membership | Card with the 4 px `primary` top: PRO badge, end date, what is active. **Manage billing** follows as its own card, only with a Stripe customer |
 | Azure on a card | `--activity-4` for text and icons, never `primary`: `primary` is about 2:1 on the dark card |
