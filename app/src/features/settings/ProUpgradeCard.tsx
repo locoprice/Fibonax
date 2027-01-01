@@ -1,4 +1,4 @@
-import { CalendarCheck, Lock, Receipt, Zap } from 'lucide-react';
+import { CalendarCheck, Infinity as InfinityIcon, Lock, Receipt, Zap } from 'lucide-react';
 import { ProBadge } from '@/components/shared/ProBadge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -87,7 +87,7 @@ export function ProBenefits() {
         <h4 className="text-sm font-semibold text-ink">{BILLING_TEXT.unlimitedTitle}</h4>
         <ul className="mt-2 grid gap-2">
           {BILLING_TEXT.unlimited.map((line) => (
-            <CheckItem key={line}>
+            <CheckItem key={line} icon={InfinityIcon}>
               <Named text={line} />
             </CheckItem>
           ))}

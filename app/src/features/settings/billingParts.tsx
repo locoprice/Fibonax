@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, Check, type LucideIcon } from 'lucide-react';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 // The parts the two Plan & billing panels share, so both read as one screen.
@@ -48,10 +48,10 @@ export function BillingHeader({ label, title, lead }: { label?: string; title: s
   );
 }
 
-export function CheckItem({ children }: { children: ReactNode }) {
+export function CheckItem({ children, icon: Icon = Check }: { children: ReactNode; icon?: LucideIcon }) {
   return (
     <li className="flex items-start gap-2 text-sm text-ink">
-      <Check className={`mt-0.5 h-4 w-4 shrink-0 ${ACCENT_TEXT}`} aria-hidden />
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${ACCENT_TEXT}`} aria-hidden />
       <span className="min-w-0">{children}</span>
     </li>
   );
